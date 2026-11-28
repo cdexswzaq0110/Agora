@@ -435,7 +435,7 @@ async fn quick_preset_from_a_folder_path() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["verify"]["command"], "cargo test");
     assert_eq!(v["project_id"], Value::Null, "preview creates nothing");
-    assert_eq!(v["presets"].as_array().unwrap().len(), 2);
+    assert_eq!(v["presets"].as_array().unwrap().len(), 3);
 
     let body = json!({ "path": path, "preset": "full", "prompt": "加一個匯出功能" });
     let (s, _, v) = call(app(&st, PHONE), post_no_origin("/api/quick", "192.168.1.5:4718", body.clone())).await;

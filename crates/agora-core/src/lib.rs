@@ -15,6 +15,7 @@ pub mod grade;
 pub mod history;
 pub mod memory;
 pub mod model;
+pub mod pipeline;
 pub mod prompts;
 pub mod provider;
 pub mod quick;

@@ -157,7 +157,7 @@ async fn a_folder_maps_to_one_project() {
     let preview = e.quick_preview(None, Some(&repo.display().to_string())).unwrap();
     assert_eq!(preview.project_id.as_deref(), Some(a.id.as_str()));
     assert_eq!((preview.builder.as_str(), preview.reviewer.as_str()), ("mock-claude", "mock-gpt"));
-    assert_eq!(preview.presets.len(), 2);
+    assert_eq!(preview.presets.len(), 3);
 }
 
 #[tokio::test]

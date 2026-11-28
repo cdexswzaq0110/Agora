@@ -68,6 +68,11 @@ pub enum Event {
         session_id: String,
         workspace: Workspace,
     },
+    /// 交付流程 (v0.7): the task board changed.
+    Pipeline {
+        session_id: String,
+        pipeline: Pipeline,
+    },
     /// Daily digest progress: `running`, `done`, `failed`.
     Digest {
         status: String,
@@ -99,7 +104,8 @@ impl Event {
             | Event::Verdict { session_id, .. }
             | Event::Phase { session_id, .. }
             | Event::Plan { session_id, .. }
-            | Event::Workspace { session_id, .. } => Some(session_id),
+            | Event::Workspace { session_id, .. }
+            | Event::Pipeline { session_id, .. } => Some(session_id),
             Event::Quota { .. } | Event::Digest { .. } | Event::Workflow { .. } => None,
         }
     }

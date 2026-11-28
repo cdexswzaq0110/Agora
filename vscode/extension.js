@@ -184,6 +184,11 @@ class Controller {
         if (st && st !== last) {
           if (last) this.announce(me.rec, last);
           last = st;
+          // Some state (each review attempt) is saved without an event: once the session
+          // settles, read the full record so the acceptance table shows the verdicts.
+          if (st !== 'running') {
+            this.client.session(id).then((r) => { if (this.active === me) { me.rec = r; this.schedulePush(); } }).catch(() => {});
+          }
         }
         this.schedulePush();
       },
@@ -194,6 +199,7 @@ class Controller {
   announce(rec, prev) {
     const title = rec.title;
     if (rec.status === 'awaiting_approval') {
+      if (rec.spec.deliver) this.openPlanDoc(rec);
       vscode.window.showInformationMessage(`Agora：「${title}」的方案整理好了，等你核准。`, '檢視').then((b) => b && this.focus());
     } else if (rec.status === 'done' && prev !== 'done') {
       const head = rec.verdict ? rec.verdict.headline : '完成';
@@ -264,6 +270,40 @@ class Controller {
     if (!a || !a.diff) return;
     const doc = await vscode.workspace.openTextDocument({ content: a.diff.patch || '（沒有變更）', language: 'diff' });
     await vscode.window.showTextDocument(doc, { preview: true });
+  }
+
+  /** The document waiting for approval, as an editable Markdown tab beside the code. */
+  async openPlanDoc(rec) {
+    if (!rec.plan) return;
+    const a = this.active;
+    const key = `${rec.id}:${rec.plan.revision}`;
+    if (a && a.planDoc && a.planKey === key && !a.planDoc.isClosed) {
+      await vscode.window.showTextDocument(a.planDoc, { viewColumn: vscode.ViewColumn.Beside, preview: false });
+      return;
+    }
+    const header = `<!-- Agora：${rec.title}（第 ${rec.plan.revision + 1} 版）。可以直接修改這份文件，再回到 Agora 面板按「核准並實作」，會用你改過的版本。 -->\n\n`;
+    const doc = await vscode.workspace.openTextDocument({ content: header + rec.plan.text, language: 'markdown' });
+    if (a && a.id === rec.id) { a.planDoc = doc; a.planKey = key; a.planOriginal = doc.getText(); }
+    await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preview: false });
+  }
+
+  /** The text you edited in the document tab, or null when unchanged. */
+  editedPlan(a) {
+    if (!a || !a.planDoc || a.planDoc.isClosed) return null;
+    const now = a.planDoc.getText();
+    if (now === a.planOriginal) return null;
+    return now.replace(/^<!--[\s\S]*?-->\s*/, '').trim() || null;
+  }
+
+  /** A file Agora wrote into the workspace (e.g. the approved document). */
+  async openWorkspaceDoc(rel) {
+    const a = this.active;
+    const ws = a && a.rec && a.rec.workspace;
+    if (!ws) return;
+    const base = ws.state === 'applied' ? await this.projectPath(a.rec) : ws.path;
+    const file = path.join(base, rel);
+    if (!fs.existsSync(file)) { vscode.window.showWarningMessage(`找不到 ${rel}（worktree 可能已經丟棄）`); return; }
+    await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(file));
   }
 
   // ------------------------------------------------------------------ webview
@@ -385,7 +425,11 @@ class Controller {
         return this.pushNow();
       case 'decide':
         if (!a) return;
-        if (m.action === 'approve') await this.client.decide(a.id, { action: 'approve', verify_command: m.verify });
+        if (m.action === 'approve') {
+          const edited = this.editedPlan(a);
+          await this.client.decide(a.id, { action: 'approve', verify_command: m.verify, plan: edited || undefined });
+          if (edited) this.flash('已用你在編輯器修改過的文件核准');
+        }
         else if (m.action === 'revise') await this.client.decide(a.id, { action: 'revise', feedback: m.feedback });
         else await this.client.decide(a.id, { action: 'reject', reason: m.feedback || undefined });
         return;
@@ -397,6 +441,10 @@ class Controller {
         return;
       case 'openDiff':
         return this.openDiff(m.path);
+      case 'openPlan':
+        return a && a.rec ? this.openPlanDoc(a.rec) : undefined;
+      case 'openDoc':
+        return this.openWorkspaceDoc(m.path);
       case 'openPatch':
         return this.openPatch();
       case 'apply': {

@@ -2,6 +2,23 @@
 
 原始碼：`crates/agora-core/src/quick.rs`（預設、驗證指令偵測，純函式）、`crates/agora-core/src/engine/quick_ops.rs`（程式庫對應、選模型、開始）、`crates/agora-server/src/lib.rs`（`quick_preview`、`quick_start`）、`web/js/quick.js`（網頁入口）、`vscode/`（擴充）。決策見 [ADR 0005](../adr/0005-one-click-presets-and-vscode.md)。
 
+## 交付流程（完整流程，`deliver`）
+
+決策見 [ADR 0006](../adr/0006-delivery-pipeline.md)。是方案工作坊的一個變體（`spec.deliver`），沿用工作坊的核准關卡與 v0.6 的驗收。
+
+| 步驟 | 誰 | 權限 | 注入的方法 | 產出 |
+|---|---|---|---|---|
+| 需求分析 | lead（`participants[0]`，預設 Claude），角色「需求分析師」| 唯讀 | `harness/sd/requirements.md`（SOP Stage 0–2）、se-problem-definition、se-product-contract | `## 需求分析`（問題重述、需求清單、功能／非功能需求、不做的事、假設、**驗收標準**、第一個風險） |
+| 設計與任務分派 | 另一家（預設 Codex），角色「架構師」| 唯讀 | `harness/sd/design.md`（Stage 3–9、七條鐵律、決策卡）、se-technical-design、se-work-order | `## 設計`、`## 任務分派`（`### T1：…` ＋ 負責／檔案／依賴／對應驗收）、`## 驗證指令` |
+| ★ 核准 | 你 | — | — | 驗收標準封存成 AC1…ACn；可以先改文字；可以要求修訂（由 lead 重寫整份文件，最多 2 次） |
+| 分工實作 | 依任務指定 Claude 或 Codex，角色「執行者」| 寫入 worktree | se-minimal-implementation | 每個任務後跑驗證指令；任務看板更新 |
+| 驗收 | 做得比較少的那一家 | 唯讀 | se-spec-review、se-quality-review | 規格審查逐條、程式判定；品質審查；需要時由 lead 修訂 |
+
+- `pipeline::compose` 把兩份產出合成你核准的文件；`pipeline::parse_tasks` 從核准後的文字解析任務（最多 4 個，多的併入最後一個）。
+- 核准後文件寫進 worktree 的 `docs/agora/<專案>/需求分析與設計.md`；任務看板存在 `SessionRecord.pipeline`，事件 `pipeline`。
+- `plan_build_loop` 多了 `prebuilt`：交付流程的最後一個任務就是第一次實作，驗收從驗證開始，省一次呼叫。
+- `git` 指令一律帶 `-c core.quotePath=false`：非 ASCII 的檔名（例如這份中文文件）在 diff 清單裡保持原樣，VS Code 才打得開。
+
 ## 兩個預設
 
 | | 快速修改 `fast` | 完整交付 `full` |
@@ -63,6 +80,8 @@ test/e2e.mjs     對示範模式的伺服器跑完整流程
 | `crates/agora-core/tests/quick.rs` | 快速修改在 worktree 完成並交叉審查；完整交付停在核准、3 次規劃呼叫、核准後實作；偵測／指定／清空；同一資料夾對應同一程式庫（含 Windows 大小寫）；單一家族自我審查；錯誤請求 |
 | `crates/agora-server/tests/api.rs::quick_preset_from_a_folder_path` | 預覽不建立東西；沒有 Origin 的本機請求可以開始；未配對裝置 401；缺預設 400 |
 | `vscode/test/e2e.mjs` | 對 `--demo` 伺服器：預覽 → 快速修改（事件重建紀錄 ＝ 伺服器紀錄）→ diff 路徑 → 套用 → 完整交付（核准 → 完成）→ 丟棄 |
+| `crates/agora-core/tests/deliver.rs` | 需求分析師（Claude）→ 架構師（Codex）→ 停在核准、任務依指派解析 → 核准 → T1 Claude、T2 Codex → 驗收第一次不通過、lead 修正 → 已確認；文件與變更都在 diff；修訂後結構不變、只保留文件不實作；你改了任務分派就照你改的指派、改由另一家驗收 |
+| `vscode/test/deliver.mjs` | 用替身 `vscode` 模組驅動擴充：完整流程 → 文件開在編輯器、跳出核准通知 → 你在文件加一條驗收標準 → 核准 → 4 條全部 ✅、任務完成、文件在變更裡 → 丟棄需要確認 |
 | `vscode/test/controller.mjs` | 用替身 `vscode` 模組驅動 `extension.js` 的真實控制器：面板送出開始 → 完成 → 通知 → 套用 |
 | 面板 | 用瀏覽器載入 `media/panel.js` 與 Dark+ 主題變數，四種狀態（伺服器未執行、進行中、等核准、完成）的畫面與訊息；重繪時保留輸入 |
 | VS Code 實機 | 安裝 `.vsix` 後走完：連線 → 等核准的方案 → 核准 → 即時進度與狀態列 → 完成通知 → diff 編輯器 → 套用（[devlog v0.7](../devlog/2026-11-28-07-v0.7.md)）|

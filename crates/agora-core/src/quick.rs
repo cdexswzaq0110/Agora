@@ -20,6 +20,9 @@ use crate::model::{Access, Mode, Participant, SessionSpec};
 pub enum Preset {
     /// 快速修改 — build → verify → cross-review, ≤ 1 revision, no approval gate.
     Fast,
+    /// 完整流程 — requirements analysis → design and task split → approval → builders per
+    /// task → verify → acceptance review (`pipeline.rs`).
+    Deliver,
     /// 完整交付 — plan with acceptance criteria → approval → build → verify → criteria review.
     Full,
 }
@@ -28,6 +31,7 @@ impl Preset {
     pub fn label(self) -> &'static str {
         match self {
             Preset::Fast => "快速修改",
+            Preset::Deliver => "完整流程",
             Preset::Full => "完整交付",
         }
     }
@@ -36,11 +40,12 @@ impl Preset {
         match self {
             Preset::Fast => "執行者直接實作 → 跑專案測試 → 另一家模型審查，最多修訂一次；不停下來等你，完成後你決定要不要套用。",
             Preset::Full => "先產出附驗收條件的方案，等你核准後才實作 → 跑專案測試 → 依驗收條件逐條審查。",
+            Preset::Deliver => "Claude 寫需求分析 → Codex 做設計並把任務分派給 Claude／Codex → 你核准文件 → 執行者依任務實作 → 跑測試 → 依驗收標準逐條驗收，有問題就修。",
         }
     }
 
-    pub fn all() -> [Preset; 2] {
-        [Preset::Fast, Preset::Full]
+    pub fn all() -> [Preset; 3] {
+        [Preset::Deliver, Preset::Fast, Preset::Full]
     }
 }
 
@@ -136,6 +141,13 @@ pub fn spec_for(
 ) -> SessionSpec {
     let mut spec = match preset {
         Preset::Fast => SessionSpec::new(project_id, Mode::Relay, vec![builder, reviewer], prompt),
+        Preset::Deliver => {
+            let mut s = SessionSpec::new(project_id, Mode::Workshop, vec![builder.clone(), reviewer.clone()], prompt);
+            s.deliver = true;
+            s.builder = Some(builder);
+            s.reviewer = Some(reviewer);
+            s
+        }
         Preset::Full => {
             let mut s = SessionSpec::new(project_id, Mode::Workshop, vec![builder.clone()], prompt);
             s.builder = Some(builder);
@@ -218,11 +230,16 @@ mod tests {
         let full = spec_for(Preset::Full, "p1", "加功能", b.clone(), r.clone(), Some("  ".into()), false);
         assert_eq!(full.mode, Mode::Workshop);
         assert_eq!(full.participants, vec![b.clone()], "one planner keeps planning to three calls");
-        assert_eq!(full.builder, Some(b));
-        assert_eq!(full.reviewer, Some(r), "the other family reviews");
+        assert_eq!(full.builder, Some(b.clone()));
+        assert_eq!(full.reviewer, Some(r.clone()), "the other family reviews");
         assert!(!full.auto_approve && !full.plan_only && !full.red_team);
         assert_eq!(full.verify_command, None, "blank means no verification");
         assert!(!full.isolate);
+
+        let d = spec_for(Preset::Deliver, "p1", "做匯出", b.clone(), r.clone(), None, true);
+        assert_eq!(d.mode, Mode::Workshop);
+        assert!(d.deliver && !d.auto_approve, "the document waits for you");
+        assert_eq!(d.participants, vec![b, r], "lead analyses, the other family designs");
     }
 
     #[test]

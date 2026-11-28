@@ -76,6 +76,7 @@ flowchart TB
 | 驗收合約、兩階段審查、版本指紋、唯讀證明 | `review.rs`、`engine/modes.rs::plan_build_loop`、`git.rs::fingerprint`、`engine/ops.rs::prove_readonly` | [15](docs/tech/15-review-and-skills.md) |
 | Serendipity skill 登錄、對應、注入 | `skills.rs`、`harness/se/` | [15](docs/tech/15-review-and-skills.md) |
 | 一鍵預設（快速修改／完整交付）、驗證指令偵測、資料夾對應程式庫 | `quick.rs`、`engine/quick_ops.rs`、`web/js/quick.js` | [16](docs/tech/16-quick-presets-and-vscode.md) |
+| 交付流程（需求分析、設計與分派、分工實作、驗收）、系統設計 SOP | `pipeline.rs`、`engine/modes.rs::deliver`、`harness/sd/` | [16](docs/tech/16-quick-presets-and-vscode.md) |
 | VS Code 擴充 | `vscode/`、`scripts/package_vscode.py` | [16](docs/tech/16-quick-presets-and-vscode.md) |
 | 介面 | `web/js/*.js`、`web/app.css` | [11](docs/tech/11-frontend.md) |
 | 桌面外殼、MCP server | `src-tauri/src/main.rs`、`agora-server/src/bin/agora-mcp.rs` | [12](docs/tech/12-desktop-mobile-mcp.md) |

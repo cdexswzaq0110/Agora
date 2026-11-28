@@ -28,8 +28,9 @@ export function quickHtml(proj) {
       <span class="hint" id="quickWho" aria-live="polite"></span>
     </div>
     <div class="quick-actions">
-      <button class="btn primary" type="button" data-preset="fast">快速修改 ↗</button>
-      <button class="btn" type="button" data-preset="full">完整交付（先核准方案）↗</button>
+      <button class="btn primary" type="button" data-preset="deliver">完整流程（需求→設計→分派→驗收）↗</button>
+      <button class="btn" type="button" data-preset="fast">快速修改 ↗</button>
+      <button class="btn" type="button" data-preset="full">完整交付 ↗</button>
       <span class="hint" id="quickDesc"></span>
     </div>
   </section>`;
@@ -48,8 +49,8 @@ async function loadPreview() {
     input.title = p.verify ? `自動偵測：${p.verify.reason}` : '';
     const cast = p.builder === p.reviewer ? `${who(p.builder)} 實作並自我審查` : `${who(p.builder)} 實作 · ${who(p.reviewer)} 審查`;
     $('#quickWho').textContent = cast + (p.notes?.length ? `（${p.notes.join(' ')}）` : '');
-    const fast = p.presets.find((x) => x.id === 'fast');
-    $('#quickDesc').textContent = fast ? fast.description : '';
+    const first = p.presets.find((x) => x.id === 'deliver') || p.presets[0];
+    $('#quickDesc').textContent = first ? first.description : '';
   } catch (e) {
     if (mine === previewSeq && $('#quickWho')) $('#quickWho').textContent = `無法讀取：${e.message}`;
   }
@@ -67,7 +68,7 @@ async function start(preset, btn) {
   $$('.quick [data-preset]').forEach((b) => { b.disabled = true; });
   try {
     const r = await api('/api/quick', { method: 'POST', body: { project_id: S.projectId, preset, prompt, verify_command: verify } });
-    toast(preset === 'full' ? '已開始：方案整理好之後會停下來等你核准' : '已開始：完成後在專案頁檢查 diff 再決定是否套用');
+    toast(preset === 'fast' ? '已開始：完成後在專案頁檢查 diff 再決定是否套用' : '已開始：文件整理好之後會停下來等你核准');
     location.hash = `#/s/${r.session.id}`;
   } catch (e) {
     toast(e.message, true);

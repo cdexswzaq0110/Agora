@@ -54,3 +54,10 @@ ol.turns { padding-left: 0; list-style: none; display: grid; gap: 6px; margin-to
 ul.files li, ul.recent li { margin: 2px 0; }
 .head { margin: 4px 0; }
 summary { cursor: pointer; }
+.board { display: grid; gap: 4px; }
+ol.tasks, ul.acs { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+.task { border-left: 2px solid var(--vscode-panel-border, rgba(128,128,128,.35)); padding-left: 6px; }
+.task.running { border-left-color: var(--vscode-progressBar-background); }
+.task.done { border-left-color: var(--vscode-charts-green, #3fb950); }
+.task.failed { border-left-color: var(--vscode-errorForeground); }
+.acs .mark { display: inline-block; min-width: 1.2em; }

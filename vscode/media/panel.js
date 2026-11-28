@@ -26,10 +26,11 @@
       <input id="verify" type="text" spellcheck="false" autocomplete="off" placeholder="偵測中…">
       <p class="small muted" id="who"></p>
       <div class="row wrap">
-        <button id="fast" class="primary" type="button">快速修改</button>
+        <button id="deliver" class="primary" type="button">完整流程</button>
+        <button id="fast" type="button">快速修改</button>
         <button id="full" type="button">完整交付</button>
       </div>
-      <p class="small muted" id="desc">快速修改：直接實作 → 跑測試 → 另一家模型審查，不停下來。完整交付：先出附驗收條件的方案，等你核准才實作。</p>
+      <p class="small muted" id="desc">完整流程：需求分析 → 設計與任務分派 → 你核准文件 → 執行者分工實作 → 測試 → 依驗收標準逐條驗收。快速修改：直接實作 → 測試 → 審查，不停下來。</p>
     </section>
     <div id="flash" class="flash" hidden></div>
     <section id="active"></section>
@@ -41,6 +42,7 @@
   task.addEventListener('input', () => { draft = task.value; keep(); });
   task.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start('fast'); } });
   verify.addEventListener('input', () => { verifyTouched = true; });
+  $('#deliver').addEventListener('click', () => start('deliver'));
   $('#fast').addEventListener('click', () => start('fast'));
   $('#full').addEventListener('click', () => start('full'));
 
@@ -59,6 +61,7 @@
 
   function setButtons() {
     const up = state && state.server.state === 'up' && state.folder;
+    $('#deliver').disabled = busy || !up;
     $('#fast').disabled = busy || !up;
     $('#full').disabled = busy || !up;
   }
@@ -159,10 +162,14 @@
     const v = a.verify;
     const verifyHtml = v ? `<div class="verify ${v.ok ? 'ok' : 'bad'}"><b>${v.ok ? '✓' : '✗'} 驗證</b> <code>${esc(v.command)}</code>${v.ok ? '' : ` exit ${esc(v.exit)}${v.timedOut ? '（逾時）' : ''}`}${!v.ok && v.output ? `<pre class="text">${esc(v.output)}</pre>` : ''}</div>` : '';
 
+    const board = a.tasks ? `<div class="board"><div class="small muted">任務分派</div><ol class="tasks">${a.tasks.map((t) => `<li class="task ${esc(t.status)}"><b>${esc(t.id)}</b> ${esc(t.title)}<br><span class="small muted">${esc(t.who)}・${esc(t.statusZh)}${t.verifyOk === true ? '・測試通過' : t.verifyOk === false ? '・測試失敗' : ''}${t.acceptance ? '・驗收 ' + esc(t.acceptance) : ''}</span></li>`).join('')}</ol></div>` : '';
+    const accept = a.acceptance ? `<div class="board"><div class="small muted">驗收標準（已封存）</div><ul class="acs">${a.acceptance.map((c) => `<li><span class="mark">${esc(c.mark)}</span> <b>${esc(c.id)}</b> ${esc(c.text)}${c.evidence ? `<br><span class="small muted">${esc(c.evidence)}</span>` : ''}</li>`).join('')}</ul></div>` : '';
+    const docs = a.docs && a.docs.length ? `<p class="small">文件：${a.docs.map((d) => `<a href="#" data-doc="${esc(d)}">${esc(d.split('/').pop())}</a>`).join('、')}</p>` : '';
     let gate = '';
     if (a.status === 'awaiting_approval' && a.plan) {
       gate = `<div class="card gate">
-        <b>方案（第 ${a.plan.revision + 1} 版）等你核准</b>
+        <b>${a.preset === 'deliver' ? '需求分析與設計文件' : '方案'}（第 ${a.plan.revision + 1} 版）等你核准</b>
+        ${a.preset === 'deliver' ? '<p class="small muted">文件已在旁邊的編輯器打開，可以直接修改；按「核准並實作」會用你改過的版本。<a href="#" data-act="openPlan">重新打開</a></p>' : ''}
         <div class="plan">${planHtml(a.plan.text)}</div>
         <label class="small muted" for="approveVerify">驗證指令</label>
         <input id="approveVerify" type="text" spellcheck="false" value="${esc(keepApproveVerify != null ? keepApproveVerify : a.plan.verify)}">
@@ -196,9 +203,12 @@
 
     el.innerHTML = `<div class="card">
       <div class="row between"><b class="title">${esc(a.title)}</b><span class="chip ${esc(a.status)}">${esc(a.statusZh)}</span></div>
-      <p class="small muted">${a.preset === 'full' ? '完整交付' : a.preset === 'fast' ? '快速修改' : esc(a.preset)}${a.phase ? '・' + esc(a.phase) : ''}・<a href="#" data-act="openWeb">在 Agora 開啟</a>・<a href="#" data-act="clear">收起</a></p>
+      <p class="small muted">${a.preset === 'deliver' ? '完整流程' : a.preset === 'full' ? '完整交付' : a.preset === 'fast' ? '快速修改' : esc(a.preset)}${a.phase ? '・' + esc(a.phase) : ''}・<a href="#" data-act="openWeb">在 Agora 開啟</a>・<a href="#" data-act="clear">收起</a></p>
       ${running}
       ${gate}
+      ${board}
+      ${accept}
+      ${docs}
       ${result}
       ${verifyHtml}
       ${notes ? `<ul class="notes small">${notes}</ul>` : ''}
@@ -218,10 +228,11 @@
 
   // One delegated click handler for everything rendered with innerHTML.
   app.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-act],[data-file],[data-attach]');
+    const t = e.target.closest('[data-act],[data-file],[data-attach],[data-doc]');
     if (!t) return;
     e.preventDefault();
     if (t.dataset.file) return send({ type: 'openDiff', path: t.dataset.file });
+    if (t.dataset.doc) return send({ type: 'openDoc', path: t.dataset.doc });
     if (t.dataset.attach) return send({ type: 'attach', id: t.dataset.attach });
     const act = t.dataset.act;
     if (act === 'approve') return send({ type: 'decide', action: 'approve', verify: ($('#approveVerify') || {}).value || '' });

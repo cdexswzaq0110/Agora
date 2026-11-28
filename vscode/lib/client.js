@@ -128,12 +128,15 @@ function reduce(rec, ev) {
     case 'verdict': rec.verdict = ev.verdict; break;
     case 'plan': rec.plan = ev.plan; break;
     case 'workspace': rec.workspace = ev.workspace; break;
+    case 'pipeline': rec.pipeline = ev.pipeline; break;
     default: break;
   }
   return rec;
 }
 
-const ROLE = { builder: '執行者', reviewer: '審查者', planner: '提案者', critic: '評論者', synthesizer: '總結者', solo: '單人', panelist: '與談人', judge: '裁判' };
+const ROLE = { builder: '執行者', reviewer: '審查者', planner: '提案者', critic: '評論者', synthesizer: '總結者', solo: '單人', panelist: '與談人', judge: '裁判', analyst: '需求分析師', architect: '架構師' };
+const TASK = { pending: '等待', running: '進行中', done: '完成', failed: '失敗' };
+const AC = { pass: '✅', fail: '❌', cannot_verify: '⚠️' };
 const STATUS = { running: '進行中', awaiting_approval: '等你核准', done: '完成', failed: '失敗', cancelled: '已停止' };
 const GRADE = { confirmed: '已確認', inferred: '推論', candidate: '候選', unknown: '未知', unverified: '未驗證' };
 
@@ -152,7 +155,7 @@ function viewModel(rec, providerName = (id) => id) {
     statusZh: STATUS[rec.status] || rec.status,
     live: rec.status === 'running' || rec.status === 'awaiting_approval',
     phase: rec.phase || '',
-    preset: rec.spec.mode === 'workshop' ? 'full' : rec.spec.mode === 'relay' ? 'fast' : rec.spec.mode,
+    preset: rec.spec.deliver ? 'deliver' : rec.spec.mode === 'workshop' ? 'full' : rec.spec.mode === 'relay' ? 'fast' : rec.spec.mode,
     turns: turns.map((t) => ({
       index: t.index,
       role: ROLE[t.role] || t.role,
@@ -167,9 +170,24 @@ function viewModel(rec, providerName = (id) => id) {
     verify: vr ? { command: vr.command, ok: vr.ok, exit: vr.exit_code, timedOut: vr.timed_out, output: tail(vr.output_tail, 800) } : null,
     verdict: rec.verdict ? { headline: rec.verdict.headline, grade: GRADE[rec.verdict.grade] || rec.verdict.grade, outcome: rec.verdict.outcome, issues: rec.verdict.open_issues || [] } : null,
     plan: rec.plan ? { text: rec.plan.text, revision: rec.plan.revision, approved: rec.plan.approved, verify: rec.plan.verify_command || '' } : null,
-    workspace: ws ? { kind: ws.kind, state: ws.state, message: ws.message || '', branch: ws.branch || '' } : null,
+    workspace: ws ? { kind: ws.kind, state: ws.state, message: ws.message || '', branch: ws.branch || '', path: ws.path || '' } : null,
+    tasks: rec.pipeline ? rec.pipeline.tasks.map((t) => ({ id: t.id, title: t.title, who: providerName(t.provider), status: t.status, statusZh: TASK[t.status] || t.status, verifyOk: t.verify_ok == null ? null : t.verify_ok, files: t.files || '', acceptance: t.acceptance || '' })) : null,
+    docs: rec.pipeline ? rec.pipeline.docs || [] : [],
+    acceptance: acceptanceTable(rec),
     error: rec.error || '',
   };
+}
+
+/** The sealed criteria with the latest accepted spec review's verdicts (or none yet). */
+function acceptanceTable(rec) {
+  const contract = rec.plan && rec.plan.contract;
+  if (!contract) return null;
+  const reviews = (rec.reviews || []).filter((r) => r.stage === 'spec' && r.outcome === 'accepted');
+  const last = reviews[reviews.length - 1];
+  return contract.criteria.map((c) => {
+    const v = last && last.verdicts.find((x) => x.id === c.id);
+    return { id: c.id, text: c.text, mark: v ? AC[v.verdict] || v.verdict : '…', evidence: v ? v.evidence || v.reason || '' : '' };
+  });
 }
 
 /**

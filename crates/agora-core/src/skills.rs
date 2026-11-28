@@ -211,6 +211,10 @@ pub enum Op {
     Fix,
     SpecReview,
     QualityReview,
+    /// 交付流程 (v0.7): the requirements analyst.
+    Analyze,
+    /// 交付流程 (v0.7): the architect designs and assigns tasks.
+    Design,
 }
 
 pub fn stage_skill(kind: StageKind) -> &'static str {
@@ -236,6 +240,8 @@ pub fn skills_for(stage: Option<(StageKind, bool)>, op: Op) -> Vec<&'static str>
             }
         }
         (_, Op::Plan) => vec!["se-work-order"],
+        (_, Op::Analyze) => vec!["se-problem-definition", "se-product-contract"],
+        (_, Op::Design) => vec!["se-technical-design", "se-work-order"],
         (_, Op::Build) => vec!["se-minimal-implementation"],
         (_, Op::Fix) => vec!["se-minimal-implementation", "se-debug"],
         (_, Op::SpecReview) => vec!["se-spec-review"],
@@ -258,7 +264,7 @@ pub fn used_by(name: &str) -> Vec<String> {
             v.push(format!("團隊・{}（{}）", k.label(), ops.join("、")));
         }
     }
-    for (op, label) in [(Op::Plan, "工作坊・方案"), (Op::Build, "工作坊・實作"), (Op::Fix, "工作坊・修訂實作"), (Op::SpecReview, "工作坊・規格審查"), (Op::QualityReview, "工作坊・品質審查")] {
+    for (op, label) in [(Op::Plan, "工作坊・方案"), (Op::Build, "工作坊・實作"), (Op::Fix, "工作坊・修訂實作"), (Op::SpecReview, "工作坊・規格審查"), (Op::QualityReview, "工作坊・品質審查"), (Op::Analyze, "交付流程・需求分析"), (Op::Design, "交付流程・設計與分派")] {
         if skills_for(None, op).contains(&name) {
             v.push(label.into());
         }
