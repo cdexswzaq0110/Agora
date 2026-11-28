@@ -13,6 +13,20 @@
 
 ---
 
+## v0.7 重點：一鍵交辦、VS Code 擴充
+
+- **一鍵交辦**：不用先選模式、參與者和一堆選項。「專案」頁最上方寫下要做的事，按其中一個：
+  - **快速修改**：Claude 實作 → 跑專案測試 → Codex 審查，最多修訂一次，不停下來等你；
+  - **完整交付**：先產出附驗收條件的方案，**你核准後**才實作 → 測試 → 逐條審查。
+- **驗證指令自動偵測**：`cargo test`、`npm test`／`pnpm test`／`yarn test`、`pytest`、`go test ./...`，可以改或清空。
+- **VS Code 擴充**（[`vscode/`](vscode/README.md)）：在編輯器側邊欄交辦目前資料夾的工作，即時看每一則發言與驗證結果，在面板核准方案，用 VS Code 的 diff 編輯器比對每個檔案，再按「套用」。編輯器選取程式碼 → 右鍵就能把檔案與行號帶進任務。
+- 兩者都在隔離的 worktree 寫入，**套用仍由你決定**，Agora 不 commit。設計：[ADR 0005](docs/adr/0005-one-click-presets-and-vscode.md)、[技術說明 16](docs/tech/16-quick-presets-and-vscode.md)。
+
+```bash
+python -I scripts/package_vscode.py                      # → target/agora-vscode-0.7.0.vsix（只用標準函式庫）
+code --install-extension target/agora-vscode-0.7.0.vsix
+```
+
 ## v0.6 重點：可稽核的審查、Serendipity skill
 
 - **審查結論由程式判定**（參考 [review-bridge](https://github.com/fortes1219/review-bridge)）：方案核准時，驗收條件被切成 AC1…ACn 並封存；實作後先做**規格審查**（逐條判定，通過一定要有證據），全部通過才做**品質審查**。缺條件、沒證據、版本對不上的審查回覆一律不算數。專案頁直接看得到每一條的判定與證據。

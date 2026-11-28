@@ -145,6 +145,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/workflows/{id}/export", post(export_workflow))
         .route("/api/projects", get(list_projects).post(create_project))
         .route("/api/projects/{id}", patch(update_project))
+        .route("/api/quick", post(quick_start))
+        .route("/api/quick/preview", get(quick_preview))
         .route("/api/sessions", get(list_sessions).post(create_session))
         .route("/api/sessions/{id}", get(get_session))
         .route("/api/sessions/{id}/events", get(session_events))
@@ -387,6 +389,21 @@ struct SessionQuery {
 
 async fn list_sessions(State(st): State<AppState>, Query(q): Query<SessionQuery>) -> Json<Value> {
     Json(json!(st.engine.sessions(q.project.as_deref(), q.q.as_deref()).await))
+}
+
+#[derive(Deserialize)]
+struct QuickPreviewQuery {
+    project_id: Option<String>,
+    path: Option<String>,
+}
+
+/// 一鍵預設 (v0.7): who would build/review, which verify command, the two presets.
+async fn quick_preview(State(st): State<AppState>, Query(q): Query<QuickPreviewQuery>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.quick_preview(q.project_id.as_deref(), q.path.as_deref())?)))
+}
+
+async fn quick_start(State(st): State<AppState>, Json(b): Json<agora_core::quick::QuickRequest>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.start_quick(b).await?)))
 }
 
 async fn create_session(State(st): State<AppState>, Json(spec): Json<SessionSpec>) -> ApiResult<Value> {

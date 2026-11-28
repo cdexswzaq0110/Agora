@@ -1,0 +1,81 @@
+"""Package vscode/ as a .vsix (a zip in the Open Packaging Conventions layout) with the
+standard library only — no npm, no vsce download.
+
+    python -I scripts/package_vscode.py          -> target/agora-vscode-<version>.vsix
+    code --install-extension target/agora-vscode-<version>.vsix
+
+Only the runtime files are shipped (package.json, extension.js, lib/, media/, README.md);
+test/ stays out.
+"""
+import json
+import sys
+import zipfile
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "vscode"
+SHIP = ["package.json", "extension.js", "README.md", "lib", "media"]
+
+CONTENT_TYPES = """<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension=".json" ContentType="application/json"/>
+<Default Extension=".js" ContentType="application/javascript"/>
+<Default Extension=".css" ContentType="text/css"/>
+<Default Extension=".svg" ContentType="image/svg+xml"/>
+<Default Extension=".md" ContentType="text/markdown"/>
+<Default Extension=".vsixmanifest" ContentType="text/xml"/>
+</Types>
+"""
+
+
+def manifest(pkg: dict) -> str:
+    v = lambda k: escape(str(pkg.get(k, "")))
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+  <Metadata>
+    <Identity Language="en-US" Id="{v('name')}" Version="{v('version')}" Publisher="{v('publisher')}"/>
+    <DisplayName>{v('displayName')}</DisplayName>
+    <Description xml:space="preserve">{v('description')}</Description>
+    <Categories>{escape(','.join(pkg.get('categories', [])))}</Categories>
+    <GalleryFlags>Public</GalleryFlags>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{escape(pkg['engines']['vscode'])}"/>
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value=""/>
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value=""/>
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="{escape(','.join(pkg.get('extensionKind', ['workspace'])))}"/>
+      <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value=""/>
+    </Properties>
+  </Metadata>
+  <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
+  <Dependencies/>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
+    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
+  </Assets>
+</PackageManifest>
+"""
+
+
+def main() -> int:
+    pkg = json.loads((SRC / "package.json").read_text(encoding="utf-8"))
+    files = []
+    for item in SHIP:
+        p = SRC / item
+        if not p.exists():
+            print(f"missing: {p}", file=sys.stderr)
+            return 1
+        files += [p] if p.is_file() else sorted(f for f in p.rglob("*") if f.is_file())
+    out = ROOT / "target" / f"agora-vscode-{pkg['version']}.vsix"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", CONTENT_TYPES)
+        z.writestr("extension.vsixmanifest", manifest(pkg))
+        for f in files:
+            z.write(f, "extension/" + f.relative_to(SRC).as_posix())
+    print(f"{out}  ({len(files)} files)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

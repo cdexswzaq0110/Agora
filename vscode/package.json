@@ -1,0 +1,70 @@
+{
+  "name": "agora-vscode",
+  "displayName": "Agora Agent",
+  "description": "在 VS Code 裡把寫程式的工作交給 Agora：Claude Code 實作、Codex 審查，在隔離的 git worktree 完成並驗證，你看過 diff 再套用。只用 CLI 訂閱額度。",
+  "version": "0.7.0",
+  "publisher": "cdexswzaq0110",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/cdexswzaq0110/Agora" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["AI", "Other"],
+  "main": "./extension.js",
+  "extensionKind": ["workspace"],
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "agora", "title": "Agora", "icon": "media/agora.svg" }
+      ]
+    },
+    "views": {
+      "agora": [
+        { "type": "webview", "id": "agora.panel", "name": "交辦給 Agent" }
+      ]
+    },
+    "commands": [
+      { "command": "agora.focus", "title": "開啟面板", "category": "Agora" },
+      { "command": "agora.delegateSelection", "title": "把選取的程式碼交辦給 Agent…", "category": "Agora" },
+      { "command": "agora.startServer", "title": "啟動伺服器", "category": "Agora" },
+      { "command": "agora.openWeb", "title": "在瀏覽器開啟完整介面", "category": "Agora" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "agora.delegateSelection", "when": "editorHasSelection", "group": "9_agora" }
+      ]
+    },
+    "keybindings": [
+      { "command": "agora.focus", "key": "ctrl+alt+a", "mac": "cmd+alt+a" }
+    ],
+    "configuration": {
+      "title": "Agora",
+      "properties": {
+        "agora.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:4717",
+          "description": "Agora 伺服器的網址（只接受本機）。桌面版預設是 http://127.0.0.1:4717。"
+        },
+        "agora.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "伺服器沒有在執行時要啟動的程式：agora-server.exe（背景執行）或 agora-desktop.exe（開視窗）。留空會自動尋找。"
+        },
+        "agora.builder": {
+          "type": "string",
+          "default": "",
+          "description": "負責實作的提供者 id（例如 claude、codex）。留空＝Claude。"
+        },
+        "agora.reviewer": {
+          "type": "string",
+          "default": "",
+          "description": "負責審查的提供者 id。留空＝另一家模型（Codex）。"
+        },
+        "agora.isolate": {
+          "type": "boolean",
+          "default": true,
+          "description": "在隔離的 git worktree 實作，看過 diff 再套用（建議）。關閉後會直接修改資料夾裡的檔案。"
+        }
+      }
+    }
+  }
+}

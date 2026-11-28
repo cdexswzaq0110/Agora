@@ -11,10 +11,12 @@ mod ops;
 mod runner;
 mod assistant;
 mod team_ops;
+mod quick_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
 pub use ops::Experiment;
 pub use team_ops::{NewWorkflow, OverCap};
+pub use quick_ops::{PresetInfo, QuickPreview, QuickStarted};
 
 use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};

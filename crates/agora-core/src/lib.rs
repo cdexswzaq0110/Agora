@@ -17,6 +17,7 @@ pub mod memory;
 pub mod model;
 pub mod prompts;
 pub mod provider;
+pub mod quick;
 pub mod quota;
 pub mod repo;
 pub mod scheduler;
