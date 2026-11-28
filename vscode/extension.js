@@ -11,6 +11,8 @@ const path = require('path');
 const { AgoraClient, reduce, viewModel, diffSides, versionAtLeast } = require('./lib/client');
 
 const MIN_SERVER = '0.7.0';
+/** agora-server's FALLBACK_PORT (v0.6.1), where the desktop app moves when 4717 is unavailable. */
+const FALLBACK_PORT = 47170;
 const EMPTY_SCHEME = 'agora-empty';
 const cfg = () => vscode.workspace.getConfiguration('agora');
 
@@ -68,25 +70,39 @@ class Controller {
     return p ? p.name : id;
   }
 
+  /** The configured URL, then Agora's fallback port (v0.6.1: Windows may reserve 4717 at boot). */
+  candidates() {
+    const url = cfg().get('serverUrl');
+    const out = [url];
+    try {
+      const u = new URL(url);
+      if (u.port !== String(FALLBACK_PORT)) out.push(`${u.protocol}//${u.hostname}:${FALLBACK_PORT}`);
+    } catch { /* invalid URL: only the configured one, which fails below */ }
+    return out;
+  }
+
   async checkServer() {
     const url = cfg().get('serverUrl');
     if (!isLoopback(url)) {
       this.server = { state: 'down', version: '', message: 'agora.serverUrl 只能是本機位址（127.0.0.1 或 localhost）。' };
       return false;
     }
-    this.client = new AgoraClient(url);
-    try {
-      const who = await this.client.whoami();
+    for (const base of this.candidates()) {
+      const client = new AgoraClient(base);
+      let who;
+      try { who = await client.whoami(); } catch { continue; }
+      this.client = client;
       if (!versionAtLeast(who.version, MIN_SERVER)) {
         this.server = { state: 'old', version: who.version, message: `執行中的 Agora 是 ${who.version}，一鍵交辦需要 ${MIN_SERVER} 以上。請關掉舊版再重新啟動。` };
         return false;
       }
-      this.server = { state: 'up', version: who.version, message: who.demo ? '示範模式（模擬模型）' : '' };
+      const moved = base !== url ? `使用備用連接埠 ${FALLBACK_PORT}` : '';
+      this.server = { state: 'up', version: who.version, message: [who.demo ? '示範模式（模擬模型）' : '', moved].filter(Boolean).join('・') };
       return true;
-    } catch {
-      this.server = { state: 'down', version: '', message: '' };
-      return false;
     }
+    this.client = new AgoraClient(url);
+    this.server = { state: 'down', version: '', message: '' };
+    return false;
   }
 
   /** agora.serverPath, a build inside an open folder, or the desktop install. */
@@ -124,10 +140,24 @@ class Controller {
     const headless = /agora-server/i.test(path.basename(exe));
     let port = '4717';
     try { port = new URL(cfg().get('serverUrl')).port || '4717'; } catch { /* default */ }
-    try {
-      const child = cp.spawn(exe, headless ? ['--port', port] : [], { detached: true, stdio: 'ignore', windowsHide: headless });
+    // The headless server exits at once when its port cannot be bound (in use, or reserved by
+    // Windows for Hyper-V / WSL): then try Agora's fallback port, which checkServer also probes.
+    const launch = (p, retry) => {
+      const child = cp.spawn(exe, headless ? ['--port', String(p)] : [], { detached: true, stdio: 'ignore', windowsHide: headless });
       child.on('error', (e) => vscode.window.showErrorMessage(`無法啟動 Agora：${e.message}`));
+      if (headless && retry) {
+        child.on('exit', (code) => {
+          if (code !== 0) {
+            this.server = { state: 'starting', version: '', message: `連接埠 ${p} 無法使用，改用 ${FALLBACK_PORT}…` };
+            this.pushNow();
+            try { launch(FALLBACK_PORT, false); } catch (e) { vscode.window.showErrorMessage(`無法啟動 Agora：${e.message}`); }
+          }
+        });
+      }
       child.unref();
+    };
+    try {
+      launch(port, String(port) !== String(FALLBACK_PORT));
     } catch (e) {
       vscode.window.showErrorMessage(`無法啟動 Agora：${e.message}`);
       return false;

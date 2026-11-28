@@ -69,6 +69,7 @@ test/e2e.mjs     對示範模式的伺服器跑完整流程
 - **即時進度**：`/api/sessions/{id}/events`；斷線時若專案仍在進行就重連，重連會先收到完整快照，所以不會漏。`reduce` 和網頁版的規則相同（`delta` 依 `seq` 去重）。端到端測試確認「只靠事件重建的紀錄」和伺服器的紀錄一致。
 - **diff**：API 的路徑相對於 worktree 根目錄；程式庫可能是 repo 的子資料夾，所以 `diffSides` 先算出子資料夾的相對路徑，再對應回原本的 repo 根目錄。新檔案或刪除的檔案用空白的虛擬文件（`agora-empty:`）當另一側。
 - **套用**：呼叫既有的 `workspace/apply`，變更成為未 commit 的修改（已加入暫存區）。丟棄要先在對話框確認。
+- **備用連接埠**（v0.6.1 合併後）：先試 `agora.serverUrl`，找不到再試 47170；自己啟動的 `agora-server` 綁不上就結束，擴充改用 47170 再啟動一次（`vscode/test/fallback.mjs`）。
 - **伺服器**：`agora.serverPath` → 開啟中資料夾的 `target/release`、`target/debug` → `%LOCALAPPDATA%\Agora`；`agora-server` 在背景啟動（`detached`，關掉 VS Code 不會中斷進行中的專案），桌面版則開視窗。版本 < 0.7.0 時提示更新。
 - **打包**：`python -I scripts/package_vscode.py` 用標準函式庫產生 `.vsix`（OPC zip：`[Content_Types].xml`、`extension.vsixmanifest`、`extension/…`），不需要 npm 或 vsce。
 

@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
-export function loadExtension({ base, folder, isolate = true }) {
-  const settings = { serverUrl: base, serverPath: '', builder: '', reviewer: '', isolate };
+export function loadExtension({ base, folder, isolate = true, settings: extra = {} }) {
+  const settings = { serverUrl: base, serverPath: '', builder: '', reviewer: '', isolate, ...extra };
   const posted = [];
   const shown = [];
   const opened = []; // documents opened in an editor tab: { text, isClosed, getText() }

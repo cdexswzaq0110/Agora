@@ -22,11 +22,12 @@
 
 ## 伺服器
 
-擴充呼叫本機的 Agora 伺服器（預設 `http://127.0.0.1:4717`，只接受本機位址）。沒有在執行時，面板會提供「啟動伺服器」：
+擴充呼叫本機的 Agora 伺服器（預設 `http://127.0.0.1:4717`，只接受本機位址）。找不到時也會試 Agora 的備用連接埠 **47170**（Windows 開機時可能把 4717 保留給 Hyper-V／WSL，桌面版這時會改用 47170，見 `docs/TROUBLESHOOTING.md`）。沒有在執行時，面板會提供「啟動伺服器」：
 
 - `agora.serverPath` 指定的程式（`agora-server.exe` 在背景執行；`agora-desktop.exe` 會開視窗）；
 - 沒設定時，依序找開啟中資料夾的 `target/release`、`target/debug`，以及 `%LOCALAPPDATA%\Agora`；
 - 都找不到就請你選擇檔案，並記在設定裡。
+- `agora-server` 綁不上設定的連接埠會立刻結束；擴充這時改用 47170 再啟動一次。
 
 一鍵交辦需要伺服器 **0.7.0 以上**；版本太舊時面板會提示。
 

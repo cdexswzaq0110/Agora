@@ -6,6 +6,10 @@
 //! - The always-on-top usage widget (tray → 用量小工具) shows the HP bars.
 //! - A native notification fires when a session finishes while the window is not focused.
 //!
+//! - One instance only: opening the exe again brings the existing window back.
+//! - If the configured port cannot be bound and no Agora answers there (Windows reserves port
+//!   ranges for Hyper-V / WSL at boot), the server moves to another port and says why.
+//!
 //! The pages are loaded from `http://127.0.0.1:<port>` with no Tauri IPC exposed to them.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -13,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use agora_core::{Engine, Event, Status, Store};
-use agora_server::{serve, spawn_background, AppState};
+use agora_server::{bind_desktop, serve, spawn_background, AppState, DesktopBind, FALLBACK_PORT};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -21,6 +25,9 @@ use tauri_plugin_notification::NotificationExt;
 use tokio::sync::broadcast::error::RecvError;
 
 static HIDE_HINT_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// The URL the window loads (known after setup binds the server).
+struct Base(String);
 
 fn base_url(port: u16) -> String {
     format!("http://127.0.0.1:{port}")
@@ -141,16 +148,22 @@ fn build_tray(app: &tauri::App, base: String) -> tauri::Result<()> {
 
 fn main() {
     tauri::Builder::default()
+        // Must be the first plugin: a second launch hands over to the running instance and exits
+        // (before this, every click on the exe left another windowless process behind).
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(base) = app.try_state::<Base>() {
+                open_main(app, &base.0);
+            }
+        }))
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let store = Store::open(Store::default_root())?;
             let engine = Engine::new(store)?;
-            let port = engine.settings().port;
-            let base = base_url(port);
-            // Bind synchronously so the window never races the server. If the port is taken,
-            // another Agora (desktop or headless) is already serving: use it as a client.
-            match std::net::TcpListener::bind(("127.0.0.1", port)) {
-                Ok(listener) => {
+            let configured = engine.settings().port;
+            // Bind synchronously so the window never races the server. A refused bind is not proof
+            // that another Agora is serving — Windows may have reserved the port — so ask it first.
+            let port = match bind_desktop(configured, &[FALLBACK_PORT, 0]) {
+                DesktopBind::Own { listener, port, moved } => {
                     listener.set_nonblocking(true)?;
                     let state = AppState::new(engine.clone(), port);
                     tauri::async_runtime::spawn(async move {
@@ -165,9 +178,31 @@ fn main() {
                         }
                     });
                     notify_on_finish(app.handle().clone(), engine);
+                    if let Some(why) = moved {
+                        eprintln!("{why}，改用 {port}");
+                        let _ = app
+                            .notification()
+                            .builder()
+                            .title(format!("Agora 改用連接埠 {port}"))
+                            .body(format!("{why}。這次照常可用；手機（Tailscale）的連線仍指向 {configured}，要恢復請看 Agora 的 docs/TROUBLESHOOTING.md。"))
+                            .show();
+                    }
+                    port
                 }
-                Err(e) => eprintln!("連接埠 {port} 已被使用（{e}），改為連到現有的 Agora"),
-            }
+                DesktopBind::Existing { port } => port,
+                DesktopBind::Failed { reason } => {
+                    eprintln!("Agora 無法啟動伺服器：{reason}");
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title("Agora 無法啟動")
+                        .body(format!("{reason}，備用的連接埠也都無法使用。請看 Agora 的 docs/TROUBLESHOOTING.md。"))
+                        .show();
+                    configured
+                }
+            };
+            let base = base_url(port);
+            app.manage(Base(base.clone()));
             open_main(app.handle(), &base);
             build_tray(app, base)?;
             Ok(())

@@ -93,6 +93,70 @@ impl AppState {
     }
 }
 
+/// Second choice when the configured port cannot be bound. It sits outside both Windows'
+/// default dynamic range (49152–65535) and the low ranges some machines are set to (e.g.
+/// 1024–15000), which are what Hyper-V / WSL reserve blocks from at boot.
+pub const FALLBACK_PORT: u16 = 47170;
+
+/// Why a port could not be bound, in words the user can act on.
+pub fn port_problem(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::AddrInUse => "已被其他程式佔用".into(),
+        // WSAEACCES (10013): the port is inside a range Windows reserved (Hyper-V / WSL / Docker).
+        std::io::ErrorKind::PermissionDenied => {
+            "被 Windows 保留（Hyper-V／WSL 開機時保留的連接埠範圍；用 `netsh interface ipv4 show excludedportrange protocol=tcp` 可以看到）".into()
+        }
+        _ => format!("無法使用（{e}）"),
+    }
+}
+
+/// Does an Agora server answer on this loopback port? A refused bind alone does not mean so:
+/// a port Windows reserved refuses every bind while nothing listens on it.
+pub fn agora_answers(port: u16) -> bool {
+    use std::io::{Read, Write};
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(400)) else { return false };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(1500)));
+    if s.write_all(b"GET /api/whoami HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").is_err() {
+        return false;
+    }
+    let mut buf = Vec::new();
+    let _ = s.take(64 * 1024).read_to_end(&mut buf);
+    let text = String::from_utf8_lossy(&buf);
+    text.starts_with("HTTP/1.") && text.lines().next().is_some_and(|l| l.contains(" 200")) && text.contains("\"version\"")
+}
+
+/// Where the desktop app's server ended up.
+#[derive(Debug)]
+pub enum DesktopBind {
+    /// We serve on `port`; `moved` explains why it is not the configured one.
+    Own { listener: std::net::TcpListener, port: u16, moved: Option<String> },
+    /// Another Agora already serves on the configured port: be its window.
+    Existing { port: u16 },
+    /// Nothing could be bound and no Agora answers.
+    Failed { reason: String },
+}
+
+/// Bind the loopback listener for the desktop app: the configured port, else (when no Agora
+/// is already there) the first of `fallbacks` that binds (`0` = any free port).
+pub fn bind_desktop(port: u16, fallbacks: &[u16]) -> DesktopBind {
+    let e = match std::net::TcpListener::bind(("127.0.0.1", port)) {
+        Ok(listener) => return DesktopBind::Own { listener, port, moved: None },
+        Err(e) => e,
+    };
+    if agora_answers(port) {
+        return DesktopBind::Existing { port };
+    }
+    let reason = format!("連接埠 {port} {}", port_problem(&e));
+    for &p in fallbacks {
+        if let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", p)) {
+            let actual = listener.local_addr().map(|a| a.port()).unwrap_or(p);
+            return DesktopBind::Own { listener, port: actual, moved: Some(reason) };
+        }
+    }
+    DesktopBind::Failed { reason }
+}
+
 /// Serve on an already-bound loopback listener until the process exits.
 pub async fn serve(state: AppState, listener: tokio::net::TcpListener) -> anyhow::Result<()> {
     if state.engine.settings().lan_enabled {
@@ -669,7 +733,11 @@ struct NetworkBody {
 async fn set_network(State(st): State<AppState>, Json(b): Json<NetworkBody>) -> Result<Json<Value>, ApiError> {
     st.engine.update_settings(|s| s.lan_enabled = b.lan_enabled)?;
     if b.lan_enabled {
-        st.start_lan().await.map_err(|e| ApiError::bad(format!("無法開啟區網連線埠：{e}")))?;
+        st.start_lan().await.map_err(|e| {
+            let port = st.engine.settings().lan_port;
+            let why = e.downcast_ref::<std::io::Error>().map(port_problem).unwrap_or_else(|| e.to_string());
+            ApiError::bad(format!("無法開啟區網連線埠 {port}：{why}。可在設定檔改用其他 lan_port。"))
+        })?;
     } else {
         st.stop_lan().await;
     }
