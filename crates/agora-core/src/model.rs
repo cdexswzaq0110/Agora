@@ -247,6 +247,14 @@ pub struct SessionSpec {
     /// your approval → builders per task → verify → acceptance review (`deliver()` in modes.rs).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deliver: bool,
+    /// 維護 (v0.8): this session changes an earlier delivery (fix, extension, refactor). Set
+    /// only by the maintenance endpoints; applying it records a delivery in the same line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<crate::maintenance::MaintenanceLink>,
+    /// 回歸驗收 (v0.8): a read-only single-reviewer check of this delivery's conditions against
+    /// the current code (`recheck()` in modes.rs). Set only by the engine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recheck: Option<String>,
 }
 
 impl SessionSpec {
@@ -274,6 +282,8 @@ impl SessionSpec {
             template: None,
             stage: None,
             deliver: false,
+            maintenance: None,
+            recheck: None,
         }
     }
 }

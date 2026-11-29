@@ -454,3 +454,44 @@ async fn quick_preset_from_a_folder_path() {
     let (s, _, _) = call(app(&st, LOCAL), post(&format!("/api/sessions/{id}/cancel"), h, json!({}))).await;
     assert_eq!(s, StatusCode::OK);
 }
+
+/// 維護 (v0.8): the maintenance view, the backlog and the guards around them.
+#[tokio::test]
+async fn maintenance_api() {
+    let st = state();
+    let h = "127.0.0.1:4717";
+    let (_, _, projects) = call(app(&st, LOCAL), get("/api/projects", h)).await;
+    let pid = projects[0]["id"].as_str().unwrap().to_string();
+
+    let (s, _, v) = call(app(&st, LOCAL), get(&format!("/api/projects/{pid}/maintenance"), h)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["deliveries"].as_array().unwrap().len(), 0);
+    assert_eq!(v["health"]["criteria"], 0);
+
+    let (s, _, v) = call(app(&st, PHONE), get(&format!("/api/projects/{pid}/maintenance"), "192.168.1.5:4718")).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "an unpaired device sees nothing: {v}");
+
+    let (s, _, item) = call(app(&st, LOCAL), post(&format!("/api/projects/{pid}/items"), h, json!({ "title": "登入後畫面空白", "detail": "Chrome 才會", "kind": "corrective" }))).await;
+    assert_eq!(s, StatusCode::OK, "{item}");
+    assert_eq!(item["source"], "user");
+    assert_eq!(item["status"], "open");
+    let iid = item["id"].as_str().unwrap().to_string();
+    let (s, _, v) = call(app(&st, LOCAL), post(&format!("/api/items/{iid}"), h, json!({ "status": "dismissed" }))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "dismissed");
+    let (s, _, _) = call(app(&st, LOCAL), post(&format!("/api/items/{iid}"), h, json!({ "status": "in_progress" }))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "in progress only by starting work");
+
+    let (s, _, _) = call(app(&st, LOCAL), get("/api/deliveries/d-0123", h)).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, _) = call(app(&st, LOCAL), get("/api/deliveries/..%2Fsettings", h)).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "ids are validated before touching the disk");
+    let (s, _, v) = call(app(&st, LOCAL), get(&format!("/api/projects/{pid}/impact?path=src%2Fa.rs"), h)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["hits"].as_array().unwrap().len(), 0);
+
+    // The generic session API cannot forge a regression check.
+    let spec = json!({ "project_id": pid, "mode": "solo", "participants": [{ "provider": "mock-claude" }], "prompt": "x", "recheck": "d-0123" });
+    let (s, _, v) = call(app(&st, LOCAL), post("/api/sessions", h, spec)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}

@@ -72,6 +72,9 @@ pub struct QuickRequest {
     pub isolate: Option<bool>,
     #[serde(default)]
     pub title: Option<String>,
+    /// 維護 (v0.8): set by the maintenance endpoints only, never read from a request body.
+    #[serde(skip)]
+    pub maintenance: Option<crate::maintenance::MaintenanceLink>,
 }
 
 /// A verification command guessed from the project's own files, and why.

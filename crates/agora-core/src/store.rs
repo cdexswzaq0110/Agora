@@ -347,6 +347,56 @@ impl Store {
         v
     }
 
+    /// 維護 (v0.8): delivery records, `deliveries/<id>.json` (ids are `d-` + hex only).
+    pub fn save_delivery(&self, d: &crate::maintenance::Delivery) -> Result<()> {
+        if !crate::maintenance::valid_delivery_id(&d.id) {
+            bail!("無效的交付 id");
+        }
+        let dir = self.root.join("deliveries");
+        fs::create_dir_all(&dir)?;
+        let _g = self.write_lock.lock().unwrap();
+        write_atomic(&dir.join(format!("{}.json", d.id)), &serde_json::to_vec_pretty(d)?)
+    }
+
+    pub fn load_delivery(&self, id: &str) -> Option<crate::maintenance::Delivery> {
+        if !crate::maintenance::valid_delivery_id(id) {
+            return None;
+        }
+        serde_json::from_str(&fs::read_to_string(self.root.join("deliveries").join(format!("{id}.json"))).ok()?).ok()
+    }
+
+    /// Every delivery of a project, oldest first.
+    pub fn deliveries(&self, project_id: &str) -> Vec<crate::maintenance::Delivery> {
+        let mut v: Vec<crate::maintenance::Delivery> = fs::read_dir(self.root.join("deliveries"))
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+                    .filter_map(|e| fs::read_to_string(e.path()).ok())
+                    .filter_map(|r| serde_json::from_str::<crate::maintenance::Delivery>(&r).ok())
+                    .filter(|d| d.project_id == project_id)
+                    .collect()
+            })
+            .unwrap_or_default();
+        v.sort_by_key(|d| d.created_at);
+        v
+    }
+
+    /// The maintenance backlog of one project (`maintenance/<project id>.json`).
+    pub fn work_items(&self, project_id: &str) -> Vec<crate::maintenance::WorkItem> {
+        if !project_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return vec![];
+        }
+        self.read_json(&format!("maintenance/{project_id}.json")).unwrap_or_default()
+    }
+
+    pub fn save_work_items(&self, project_id: &str, items: &[crate::maintenance::WorkItem]) -> Result<()> {
+        if !project_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            bail!("無效的程式庫 id");
+        }
+        fs::create_dir_all(self.root.join("maintenance"))?;
+        self.write_json(&format!("maintenance/{project_id}.json"), &items)
+    }
+
     pub fn experiments(&self) -> Vec<crate::engine::Experiment> {
         let mut v: Vec<crate::engine::Experiment> = fs::read_dir(self.root.join("experiments"))
             .map(|rd| rd.flatten().filter_map(|e| fs::read_to_string(e.path()).ok()).filter_map(|r| serde_json::from_str(&r).ok()).collect())

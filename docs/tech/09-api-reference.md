@@ -65,6 +65,21 @@
 | GET | `/api/quick/preview?project_id=\|path=` | P | `{project_id, path, verify:{command,reason}\|null, builder, reviewer, presets:[{id,label,description}], notes}`；不建立任何東西（`path` 還不是程式庫時 `project_id` 是 null） |
 | POST | `/api/quick` | P | `{project_id? \| path?, preset:"fast"\|"full", prompt, verify_command?, builder?, reviewer?, isolate?, title?}` → `{session, project, preset, verify_command, verify_source:"detected"\|"given"\|"none", verify_reason, notes}`。`verify_command` 沒帶或 null＝偵測、`""`＝不驗證；`path` 找不到對應的程式庫時以資料夾名稱建立 |
 
+## 維護（v0.8）
+
+設計見 [17 · 交付之後的維護](17-maintenance.md)。維護專案與回歸驗收開始後就是一般的專案。
+
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/projects/{id}/maintenance` | P | `{project, is_repo, head, branch, deliveries[], items[], health:{lines,criteria,pass,fail,unverified,last_check_at,open_items}, drift[], imported}`；會先匯入程式庫 `docs/agora/*/delivery.json` 裡 Agora 還沒有的紀錄 |
+| GET | `/api/projects/{id}/impact?path=` | P | `{path, hits:[{delivery_id,title,criteria[],tasks[],changed}]}` |
+| POST | `/api/projects/{id}/items` | P | `{title, detail?, kind?, delivery_id?, criteria?, files?}` → 你回報的維護待辦 |
+| POST | `/api/items/{id}` | P | `{status:"open"\|"done"\|"dismissed"}`；「處理中」只能由開工設定 |
+| POST | `/api/items/{id}/start` | P | `{preset?}` → 和 `/api/quick` 相同的回應；修正預設快速修改、其他預設完整流程；`notes` 可能有「交付還沒 commit」的提醒 |
+| GET | `/api/deliveries/{id}` | P | `{delivery, project, lineage[], contract_owner, items[], drift[]}` |
+| POST | `/api/deliveries/{id}/recheck` | P | 開始回歸驗收（唯讀）→ 專案紀錄 |
+| POST | `/api/deliveries/{id}/change` | P | `{kind:"corrective"\|"adaptive"\|"perfective"\|"preventive", prompt, preset?}` → 和 `/api/quick` 相同的回應 |
+
 ## 比較實驗、情報、排程
 
 | 方法 | 路徑 | 權限 | 說明 |
@@ -128,4 +143,4 @@
 | `quota` | `snapshot` | 額度更新 |
 | `lagged` | — | 用戶端跟不上，應該重新抓一次紀錄 |
 
-`/api/events`（全域串流）只送低頻事件：先送 `hello`（附目前所有額度），之後是 `status`、`quota`、`digest`、`workflow`。`digest` 的欄位是 `status`（running、done、failed）、`date`、`error`。`workflow`（v0.5）的欄位是 `workflow_id`、`title`、`status`（active、stopped、done）、`next`（下一個要處理的階段）、`awaiting`（等你核准的階段專案 id）。
+`/api/events`（全域串流）只送低頻事件：先送 `hello`（附目前所有額度），之後是 `status`、`quota`、`digest`、`workflow`、`maintenance`（v0.8，欄位 `project_id`：交付或待辦有變動）。`digest` 的欄位是 `status`（running、done、failed）、`date`、`error`。`workflow`（v0.5）的欄位是 `workflow_id`、`title`、`status`（active、stopped、done）、`next`（下一個要處理的階段）、`awaiting`（等你核准的階段專案 id）。

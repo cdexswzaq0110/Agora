@@ -64,6 +64,35 @@ pub async fn toplevel(path: &Path) -> Result<PathBuf> {
     Ok(PathBuf::from(git(path, &["rev-parse", "--show-toplevel"]).await?))
 }
 
+/// Paths staged against `base` in a worktree (after `apply` ran `git add -A`), repo-relative.
+pub async fn changed_paths(wt_root: &Path, base: &str) -> Result<Vec<String>> {
+    let raw = git_bytes(wt_root, &["diff", "--cached", "--name-only", "-z", base]).await?;
+    Ok(String::from_utf8_lossy(&raw).split('\0').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect())
+}
+
+/// Git blob hashes of repo-relative paths as they are on disk now (`None` = missing).
+pub async fn hash_files(top: &Path, paths: &[String]) -> std::collections::HashMap<String, Option<String>> {
+    let mut out: std::collections::HashMap<String, Option<String>> = paths.iter().map(|p| (p.clone(), None)).collect();
+    let present: Vec<&String> = paths.iter().filter(|p| top.join(p.as_str()).is_file()).collect();
+    for chunk in present.chunks(80) {
+        let mut args = vec!["hash-object", "--"];
+        args.extend(chunk.iter().map(|s| s.as_str()));
+        if let Ok(text) = git(top, &args).await {
+            for (p, h) in chunk.iter().zip(text.lines()) {
+                out.insert((*p).clone(), Some(h.trim().to_string()));
+            }
+        }
+    }
+    out
+}
+
+/// `HEAD` (full hash) and the current branch, when the folder is a repo with a commit.
+pub async fn head(path: &Path) -> (Option<String>, Option<String>) {
+    let commit = git(path, &["rev-parse", "HEAD"]).await.ok();
+    let branch = git(path, &["rev-parse", "--abbrev-ref", "HEAD"]).await.ok().filter(|b| b != "HEAD");
+    (commit, branch)
+}
+
 #[derive(Clone, Debug)]
 pub struct Worktree {
     /// Worktree root.

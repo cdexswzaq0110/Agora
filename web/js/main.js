@@ -14,6 +14,7 @@ import { initShortcuts } from './shortcuts.js';
 import { initMotion, pageEnter } from './motion.js';
 import { initCommandPalette } from './cmdk.js';
 import { renderSkills } from './skills.js';
+import { renderRepo, renderDelivery, onMaintenanceEvent, leaveMaintenance } from './repo.js';
 
 const view = () => $('#view');
 window.__agora = S; // debugging aid (state of this page only)
@@ -37,10 +38,13 @@ async function route() {
   S.route = hash;
   if (S.whoami && !S.whoami.paired) { setNav(''); renderPair(boot); return; }
   window.scrollTo({ top: 0 });
+  leaveMaintenance();
   let m;
   if ((m = hash.match(/^#\/s\/([\w-]+)/))) { setNav('home'); await renderSession(m[1]); }
   else if ((m = hash.match(/^#\/x\/([\w-]+)/))) { setNav('home'); await renderExperiment(m[1]); }
   else if ((m = hash.match(/^#\/w\/([\w-]+)/))) { setNav('team'); await renderWorkflow(m[1]); }
+  else if ((m = hash.match(/^#\/d\/([\w-]+)/))) { setNav('repo'); await renderDelivery(m[1]); }
+  else if (hash.startsWith('#/repo')) { setNav('repo'); await renderRepo(); }
   else if (hash.startsWith('#/sessions')) { setNav('home'); await renderHome(); }
   else if (hash.startsWith('#/digest')) { setNav('digest'); await renderDigest(); }
   else if (hash.startsWith('#/usage')) { setNav('usage'); await renderUsage(); }
@@ -70,6 +74,7 @@ function openGlobal() {
     if (ev.type === 'lagged') { scheduleAttention(); refreshDigestState(); if ($('#sessions')) loadSessions(); }
     if (ev.type === 'quota') setQuotaInUsage(ev.snapshot);
     if (ev.type === 'workflow') onWorkflowEvent(ev);
+    if (ev.type === 'maintenance') onMaintenanceEvent(ev);
     if (ev.type === 'digest') {
       onDigestEvent(ev);
       if (ev.status === 'done') notify('Agora · 每日技術情報', `${ev.date} 的技術情報已整理好`, '#/digest', `digest-${ev.date}`);

@@ -12,11 +12,13 @@ mod runner;
 mod assistant;
 mod team_ops;
 mod quick_ops;
+mod maint_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
 pub use ops::Experiment;
 pub use team_ops::{NewWorkflow, OverCap};
 pub use quick_ops::{PresetInfo, QuickPreview, QuickStarted};
+pub use maint_ops::{ChangeRequest, DeliveryView, MaintenanceView, NewItem, RepoHealth};
 
 use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};
@@ -564,6 +566,12 @@ impl Engine {
                     bail!("單人模式需要選一個模型");
                 }
                 spec.participants.truncate(1);
+                if spec.recheck.is_some() {
+                    // 回歸驗收: judge the code as it is, never change it.
+                    spec.access = Access::ReadOnly;
+                    spec.isolate = false;
+                    spec.seed = None;
+                }
             }
             Mode::Relay | Mode::Debate => {
                 if n == 0 {
@@ -660,6 +668,8 @@ impl Engine {
         let rounds = modes::rounds_for(spec);
         let n = spec.participants.len() as u32;
         let computed = match spec.mode {
+            // 回歸驗收: the review and its one format retry.
+            Mode::Solo if spec.recheck.is_some() => 2,
             Mode::Solo => 1,
             Mode::Relay => 2 * rounds + 2,
             Mode::Roundtable => n * rounds + 1,
@@ -679,6 +689,9 @@ impl Engine {
     pub async fn start(self: &Arc<Self>, spec: SessionSpec) -> Result<SessionRecord> {
         if spec.stage.is_some() {
             bail!("團隊階段只能從專案團隊的工作流開始");
+        }
+        if spec.maintenance.is_some() || spec.recheck.is_some() {
+            bail!("維護工作只能從程式庫的「維護」頁開始");
         }
         self.start_session(spec).await
     }

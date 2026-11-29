@@ -137,7 +137,35 @@ impl MockProvider {
         format!("（模擬 {}）\n```review.result\n{{\"findings\":[{}]}}\n```", self.family.label(), findings.join(","))
     }
 
+    /// v0.8 regression check: every condition passes, unless a delivered file was changed or
+    /// deleted afterwards — then AC1 fails (deterministic, for the end-to-end tests).
+    fn regression_answer(&self, prompt: &str) -> String {
+        let sha = prompt.split("contract_sha256：").nth(1).and_then(|r| r.lines().next()).unwrap_or("").trim().to_string();
+        let drifted = prompt.contains("（交付後被修改）") || prompt.contains("（交付後被刪除）");
+        let mut ids: Vec<String> = Vec::new();
+        for part in prompt.split("\"id\": \"").skip(1) {
+            let id: String = part.chars().take_while(|c| *c != '"').collect();
+            if id.starts_with("AC") && !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let verdicts: Vec<String> = ids
+            .iter()
+            .map(|id| {
+                if id == "AC1" && drifted {
+                    format!("{{\"id\":\"{id}\",\"verdict\":\"fail\",\"evidence\":\"模擬：交付後的修改讓這條條件不再成立\"}}")
+                } else {
+                    format!("{{\"id\":\"{id}\",\"verdict\":\"pass\",\"evidence_kind\":\"doc\",\"evidence\":\"模擬回歸：對照目前程式碼確認\"}}")
+                }
+            })
+            .collect();
+        format!("（模擬 {}）回歸驗收如下。\n```review.result\n{{\"contract_sha256\":\"{sha}\",\"verdicts\":[{}]}}\n```", self.family.label(), verdicts.join(","))
+    }
+
     fn answer(&self, prompt: &str) -> String {
+        if prompt.contains("【回歸驗收】") {
+            return self.regression_answer(prompt);
+        }
         if prompt.contains("【規格審查】") {
             return self.spec_review_answer(prompt);
         }
