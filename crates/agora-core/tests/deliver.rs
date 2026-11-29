@@ -145,3 +145,39 @@ async fn edited_document_reassigns_tasks() {
     let reviewers: Vec<&str> = r.turns.iter().filter(|t| t.role == Role::Reviewer).map(|t| t.provider.as_str()).collect();
     assert!(reviewers.iter().all(|p| *p == "mock-claude"), "Codex built everything, so Claude accepts: {reviewers:?}");
 }
+
+/// The desktop's auto-update restarts Agora only when nothing would be interrupted: a session
+/// that is building counts, one parked at the approval gate does not (it survives a restart).
+#[tokio::test]
+async fn busy_only_while_work_would_be_interrupted() {
+    let e = engine("busy");
+    let repo = git_repo("busy-repo");
+    assert_eq!(e.busy().await, None, "a fresh engine has nothing to interrupt");
+
+    let started = e.start_quick(deliver(&repo, "[mock:write] 加一個匯出 CSV 的功能")).await.unwrap();
+    assert_eq!(e.busy().await, Some("有專案正在進行"), "analysis is running");
+    let r = at_gate(&e, &started.session.id).await;
+    assert_eq!(r.status, Status::AwaitingApproval, "{:?}", r.error);
+    assert_eq!(e.busy().await, None, "waiting for approval survives a restart");
+
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    // The runner picks the decision up asynchronously; once it reports running, it is busy.
+    let mut saw_building = false;
+    for _ in 0..400 {
+        let s = e.session(&r.id).await.unwrap().status;
+        if s == Status::Running {
+            saw_building = e.busy().await == Some("有專案正在進行");
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(saw_building, "building after approval counts as busy");
+    wait_until(&e, &r.id, |r| !r.status.is_live()).await;
+    for _ in 0..200 {
+        if e.busy().await.is_none() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    panic!("still busy after the session finished");
+}

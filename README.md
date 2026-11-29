@@ -177,6 +177,8 @@ cargo build -p agora-desktop --release
 
 產出 `target/release/agora-desktop.exe`。要做成安裝檔（NSIS），先 `cargo install tauri-cli --version "^2"`，再在 `src-tauri/` 執行 `cargo tauri build`。
 
+**自動更新**（0.7.0 起）：桌面版啟動、再次開啟、常駐每 6 小時會檢查 GitHub Releases 的最新版，驗過簽章後自動安裝並重新開啟；有專案正在進行時會等它結束（等核准的不算）。系統匣有「檢查更新」，紀錄在資料夾的 `update.log`；`AGORA_NO_UPDATE=1` 可關閉。0.6.1 以前的版本要手動裝一次 0.7.0。發布新版：調高 `Cargo.toml` 與 `src-tauri/tauri.conf.json` 的版本號、commit 並 push，再執行 `python -I scripts/release.py --publish`（需要簽章私鑰，見 [ADR-0007](docs/adr/0007-desktop-auto-update.md)）。
+
 **手機**：桌面版的「設定 → 手機連線」會顯示 6 位數配對碼。
 
 - 同一個 Wi-Fi：勾選「允許區網連線」，手機打開畫面上的區網網址。

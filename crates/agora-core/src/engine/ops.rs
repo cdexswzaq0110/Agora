@@ -364,6 +364,26 @@ impl Engine {
         self.digest_running.load(Ordering::SeqCst)
     }
 
+    /// What a restart would interrupt right now, if anything. The desktop's auto-update waits
+    /// for this to clear: a restart marks running sessions as interrupted (`recover_interrupted`).
+    /// Sessions waiting at the approval gate are not counted — they survive a restart.
+    pub async fn busy(&self) -> Option<&'static str> {
+        // A live runner parked at the gate stays in `running` but is `AwaitingApproval`.
+        let live: Vec<_> = self.running.lock().await.values().cloned().collect();
+        for ctl in live {
+            if ctl.record.lock().await.status == Status::Running {
+                return Some("有專案正在進行");
+            }
+        }
+        if self.digest_running() {
+            return Some("每日技術情報正在整理");
+        }
+        if self.assistant_running.load(Ordering::SeqCst) {
+            return Some("助理正在回答");
+        }
+        None
+    }
+
     pub async fn run_digest(self: &Arc<Self>) -> Result<Digest> {
         if self.digest_running.swap(true, Ordering::SeqCst) {
             bail!("今日技術情報正在整理中");

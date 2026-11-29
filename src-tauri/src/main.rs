@@ -7,11 +7,15 @@
 //! - A native notification fires when a session finishes while the window is not focused.
 //!
 //! - One instance only: opening the exe again brings the existing window back.
+//! - Auto-update (v0.7, `update.rs`): every opening runs the latest release, without
+//!   interrupting a running session.
 //! - If the configured port cannot be bound and no Agora answers there (Windows reserves port
 //!   ranges for Hyper-V / WSL at boot), the server moves to another port and says why.
 //!
 //! The pages are loaded from `http://127.0.0.1:<port>` with no Tauri IPC exposed to them.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod update;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -116,16 +120,21 @@ fn build_tray(app: &tauri::App, base: String) -> tauri::Result<()> {
     let digest = MenuItem::with_id(app, "digest", "今日技術情報", true, None::<&str>)?;
     let widget = MenuItem::with_id(app, "widget", "用量小工具（置頂）", true, None::<&str>)?;
     let browser = MenuItem::with_id(app, "browser", "在瀏覽器開啟", true, None::<&str>)?;
+    let version = app.package_info().version.to_string();
+    let check = MenuItem::with_id(app, "update", format!("檢查更新（目前 {version}）"), true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "結束 Agora", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &digest, &widget, &browser, &sep, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &digest, &widget, &browser, &check, &sep, &quit])?;
     let mut tray = TrayIconBuilder::with_id("agora").tooltip("Agora — 多模型協作平台").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
     let menu_base = base.clone();
     tray.on_menu_event(move |app, event| match event.id.as_ref() {
-        "open" => open_main(app, &menu_base),
+        "open" => {
+            open_main(app, &menu_base);
+            update::on_reopen(app);
+        }
         "digest" => {
             open_main(app, &menu_base);
             if let Some(w) = app.get_webview_window("main") {
@@ -134,12 +143,14 @@ fn build_tray(app: &tauri::App, base: String) -> tauri::Result<()> {
         }
         "widget" => toggle_widget(app, &menu_base),
         "browser" => open_in_browser(&format!("{menu_base}/")),
+        "update" => update::check(app, update::Why::Manual),
         "quit" => app.exit(0),
         _ => {}
     })
     .on_tray_icon_event(move |tray, event| {
         if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
             open_main(tray.app_handle(), &base);
+            update::on_reopen(tray.app_handle());
         }
     })
     .build(app)?;
@@ -154,12 +165,17 @@ fn main() {
             if let Some(base) = app.try_state::<Base>() {
                 open_main(app, &base.0);
             }
+            update::on_reopen(app);
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            let store = Store::open(Store::default_root())?;
+            let root = Store::default_root();
+            let store = Store::open(root.clone())?;
             let engine = Engine::new(store)?;
             let configured = engine.settings().port;
+            // Only an Agora that serves its own engine has sessions a restart could interrupt.
+            let mut serving: Option<Arc<Engine>> = None;
             // Bind synchronously so the window never races the server. A refused bind is not proof
             // that another Agora is serving — Windows may have reserved the port — so ask it first.
             let port = match bind_desktop(configured, &[FALLBACK_PORT, 0]) {
@@ -177,6 +193,7 @@ fn main() {
                             Err(e) => eprintln!("Agora 無法啟動伺服器：{e}"),
                         }
                     });
+                    serving = Some(engine.clone());
                     notify_on_finish(app.handle().clone(), engine);
                     if let Some(why) = moved {
                         eprintln!("{why}，改用 {port}");
@@ -205,6 +222,8 @@ fn main() {
             app.manage(Base(base.clone()));
             open_main(app.handle(), &base);
             build_tray(app, base)?;
+            app.manage(Arc::new(update::AutoUpdate::new(serving, root)));
+            update::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
