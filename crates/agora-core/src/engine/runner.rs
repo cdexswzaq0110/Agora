@@ -80,6 +80,8 @@ const PLANNING_ROLES: &[Role] = &[
     Role::Proponent,
     Role::Opponent,
     Role::Judge,
+    Role::Analyst,
+    Role::Architect,
 ];
 
 impl Runner {
@@ -472,6 +474,13 @@ impl Runner {
         plan.blocks = prompts::plan_blocks(&plan.text);
         self.ctl.record.lock().await.plan = Some(plan.clone());
         self.engine.emit(Event::Plan { session_id: self.session_id.clone(), plan });
+        self.persist().await;
+    }
+
+    /// 交付流程 (v0.7): replace the task board, persist and broadcast it.
+    pub async fn set_pipeline(&self, p: Pipeline) {
+        self.ctl.record.lock().await.pipeline = Some(p.clone());
+        self.engine.emit(Event::Pipeline { session_id: self.session_id.clone(), pipeline: p });
         self.persist().await;
     }
 

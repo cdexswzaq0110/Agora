@@ -56,6 +56,15 @@
 | GET | `/api/sessions/{id}/export.md` | P | 下載 Markdown（`Content-Disposition: attachment`） |
 | POST | `/api/sessions/{id}/export` | L | `{kind:"adr"\|"lesson"}` → 寫進專案的 `docs/adr/` 或 `docs/lessons/` |
 
+## 一鍵預設（v0.7）
+
+設計見 [16 · 一鍵預設與 VS Code 擴充](16-quick-presets-and-vscode.md)。開始後就是一般的專案：用上面的 events、decide、diff、apply、discard 跟進。
+
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/quick/preview?project_id=\|path=` | P | `{project_id, path, verify:{command,reason}\|null, builder, reviewer, presets:[{id,label,description}], notes}`；不建立任何東西（`path` 還不是程式庫時 `project_id` 是 null） |
+| POST | `/api/quick` | P | `{project_id? \| path?, preset:"fast"\|"full", prompt, verify_command?, builder?, reviewer?, isolate?, title?}` → `{session, project, preset, verify_command, verify_source:"detected"\|"given"\|"none", verify_reason, notes}`。`verify_command` 沒帶或 null＝偵測、`""`＝不驗證；`path` 找不到對應的程式庫時以資料夾名稱建立 |
+
 ## 比較實驗、情報、排程
 
 | 方法 | 路徑 | 權限 | 說明 |

@@ -49,5 +49,10 @@
 | 指紋 | `git::fingerprint` | 驗證前、審查前、審查後各取一次的工作區版本 hash |
 | 唯讀證明 | `Settings.readonly_proofs` | 實際請 CLI 在唯讀模式寫檔、確認寫不進去；沒有證明時結論上限為推論 |
 | skill | `skills.rs` / `harness/se/` | Serendipity 的方法說明（Agent Skills 標準），Agora 依階段與操作確定性地注入，並留下收據 |
+| 一鍵預設 | `quick::Preset` | v0.7 的兩種交辦方式：快速修改 `fast`（協做，不停）、完整交付 `full`（單一提案者的工作坊，停在核准）；網頁的「一鍵交辦」與 VS Code 擴充共用 |
+| 交付流程 | `spec.deliver` / `pipeline.rs` / `Runner::deliver` | 需求分析師（lead）→ 架構師（另一家）設計並分派任務 → 你核准文件 → 執行者依任務實作 → 驗收（v0.6 的程式判定審查）；一個專案、一次核准（ADR 0006） |
+| 任務看板 | `SessionRecord.pipeline` / `PipelineTask` | 程式從文件的「任務分派」解析出的任務、負責的模型與進度；事件 `pipeline` |
+| 系統設計 SOP | `harness/sd/` | 使用者《系統設計SOP》的濃縮版，注入需求分析與設計兩個步驟 |
+| 驗證指令偵測 | `quick::suggest_verify` | 依專案的標記檔猜測試指令（cargo／npm／pnpm／yarn／pytest／go），不執行任何程式 |
 
 名詞對照（v0.6 起）：介面的「專案」＝ API 與資料裡的 session；「程式庫」＝ project。API 路徑與欄位名稱不變。

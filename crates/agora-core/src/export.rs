@@ -242,6 +242,7 @@ mod tests {
             workspace: None,
             phase: None,
             reviews: vec![],
+            pipeline: None,
         }
     }
 

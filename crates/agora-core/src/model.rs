@@ -106,6 +106,10 @@ pub enum Role {
     Critic,
     Summarizer,
     Probe,
+    /// 交付流程 (v0.7): turns the request into a requirements document.
+    Analyst,
+    /// 交付流程 (v0.7): designs and splits the work into tasks for the builders.
+    Architect,
 }
 
 impl Role {
@@ -122,6 +126,8 @@ impl Role {
             Role::Planner => "提案者",
             Role::Critic => "評論者",
             Role::Summarizer => "情報編輯",
+            Role::Analyst => "需求分析師",
+            Role::Architect => "架構師",
             Role::Probe => "探測",
         }
     }
@@ -237,6 +243,10 @@ pub struct SessionSpec {
     /// modes.rs). Set only by the workflow engine; refused on sessions created directly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<crate::team::StageSpec>,
+    /// 交付流程 (v0.7): this workshop runs requirements analysis → design and task split →
+    /// your approval → builders per task → verify → acceptance review (`deliver()` in modes.rs).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deliver: bool,
 }
 
 impl SessionSpec {
@@ -263,6 +273,7 @@ impl SessionSpec {
             group_id: None,
             template: None,
             stage: None,
+            deliver: false,
         }
     }
 }
@@ -485,6 +496,43 @@ pub struct SessionRecord {
     /// restart or a stop never loses which step was reached and on which version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reviews: Vec<ReviewRecord>,
+    /// 交付流程 (v0.7): the task board — who builds what, and how far it got.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pipeline: Option<Pipeline>,
+}
+
+/// 交付流程 (v0.7): the tasks the architect assigned, as the program tracks them.
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
+pub struct Pipeline {
+    pub tasks: Vec<PipelineTask>,
+    /// Files Agora wrote into the workspace (relative paths), e.g. the approved document.
+    #[serde(default)]
+    pub docs: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
+pub struct PipelineTask {
+    /// `T1`, `T2`, …
+    pub id: String,
+    pub title: String,
+    /// Family named in the document (`Claude` / `Codex`), as written.
+    pub owner: String,
+    /// The provider that actually builds it (resolved from `owner`).
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default)]
+    pub files: String,
+    #[serde(default)]
+    pub depends: String,
+    #[serde(default)]
+    pub acceptance: String,
+    /// `pending` → `running` → `done` | `failed`.
+    pub status: String,
+    /// The project's check after this task, when there is one.
+    #[serde(default)]
+    pub verify_ok: Option<bool>,
+    #[serde(default)]
+    pub turn: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

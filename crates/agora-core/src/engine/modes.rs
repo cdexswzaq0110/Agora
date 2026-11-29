@@ -16,6 +16,7 @@ use super::{GateDecision, MAX_PLAN_REVISIONS};
 use crate::compact;
 use crate::grade::EvidenceGrade;
 use crate::model::*;
+use crate::pipeline;
 use crate::prompts::{self, ReviewDecision, Winner};
 use crate::skills::{self, Op};
 use crate::team;
@@ -201,10 +202,14 @@ impl Runner {
     /// format retry) → quality review only when every condition passed → revise or deliver.
     /// Every review attempt is persisted as it happens (red-team #2). Without a contract the v0.5
     /// text review runs instead and says so.
-    async fn plan_build_loop(self: &Arc<Self>, builder: &Participant, reviewer: &Participant, verify_cmd: Option<String>) -> Result<()> {
+    async fn plan_build_loop(self: &Arc<Self>, builder: &Participant, reviewer: &Participant, verify_cmd: Option<String>, prebuilt: Option<Turn>) -> Result<()> {
         let Some(contract) = self.current_plan().await.contract.clone() else {
+            if prebuilt.is_some() {
+                self.note(NoteLevel::Warn, "文件裡切不出驗收標準：改用文字審查，執行者會再依文件整體檢查一次。".into()).await;
+            }
             return self.build_loop(BuildKind::Plan, builder, reviewer, verify_cmd, Access::Write).await;
         };
+        let mut prebuilt = prebuilt;
         let max_revisions = rounds_for(&self.spec);
         let fam = |p: &Participant| self.engine.provider(&p.provider).map(|x| x.family());
         let same_family = fam(builder) == fam(reviewer);
@@ -214,17 +219,24 @@ impl Runner {
         let mut build_no = 0;
         loop {
             build_no += 1;
-            self.set_phase(if revisions == 0 { "實作" } else { "修訂實作" }).await;
-            let round = self.next_round().await;
-            let last_verify = { self.ctl.record.lock().await.verify_runs.last().cloned() };
-            let ask = match &feedback {
-                None => prompts::ask_build_from_plan(),
-                Some(f) => prompts::ask_builder_fix(f, last_verify.as_ref()),
+            // 交付流程: the task builders already produced build 1; acceptance starts at verify.
+            let (round, b) = match prebuilt.take() {
+                Some(t) => (self.next_round().await, t),
+                None => {
+                    self.set_phase(if revisions == 0 { "實作" } else { "修訂實作" }).await;
+                    let round = self.next_round().await;
+                    let last_verify = { self.ctl.record.lock().await.verify_runs.last().cloned() };
+                    let ask = match &feedback {
+                        None => prompts::ask_build_from_plan(),
+                        Some(f) => prompts::ask_builder_fix(f, last_verify.as_ref()),
+                    };
+                    let b = self.turn(self.plan(builder, Role::Builder, round, ask, Access::Write).with_skills(skills::skills_for(None, if feedback.is_some() { Op::Fix } else { Op::Build })), self.visible_now().await).await?;
+                    if !b.ok {
+                        bail!("執行者發言失敗：{}", b.error.unwrap_or_default());
+                    }
+                    (round, b)
+                }
             };
-            let b = self.turn(self.plan(builder, Role::Builder, round, ask, Access::Write).with_skills(skills::skills_for(None, if feedback.is_some() { Op::Fix } else { Op::Build })), self.visible_now().await).await?;
-            if !b.ok {
-                bail!("執行者發言失敗：{}", b.error.unwrap_or_default());
-            }
             let fp_verify = crate::git::fingerprint(&self.cwd()).await.ok().flatten();
             let verify = match &verify_cmd {
                 Some(c) => {
@@ -574,6 +586,9 @@ impl Runner {
         if let Some(st) = self.spec.stage.clone() {
             return self.team_stage(&st).await;
         }
+        if self.spec.deliver {
+            return self.deliver().await;
+        }
         let synth = self.synthesizer();
         let resumed = self.resume.lock().unwrap().take();
         if resumed.is_none() {
@@ -637,7 +652,153 @@ impl Runner {
         if verify_cmd.is_none() {
             self.note(NoteLevel::Warn, "沒有設定驗證指令：審查通過最多只能算「推論」。".into()).await;
         }
-        self.plan_build_loop(&builder, &reviewer, verify_cmd).await
+        self.plan_build_loop(&builder, &reviewer, verify_cmd, None).await
+    }
+
+    // ------------------------------------------------------------------ 交付流程 (v0.7)
+
+    /// 交付流程: requirements analyst (lead) → architect (the other family) designs and assigns
+    /// tasks → **your approval** (the acceptance criteria are sealed here) → one builder turn per
+    /// task, as assigned, in one worktree, each followed by the project's check → acceptance by
+    /// the v0.6 loop (verify → spec review → quality review → bounded fixes by the lead).
+    pub(super) async fn deliver(self: &Arc<Self>) -> Result<()> {
+        let lead = self.spec.participants[0].clone();
+        let other = self.spec.participants.get(1).cloned().unwrap_or_else(|| lead.clone());
+        let resumed = self.resume.lock().unwrap().take();
+        if resumed.is_none() {
+            self.set_phase("需求分析").await;
+            let r1 = self.next_round().await;
+            let req = self
+                .turn(self.plan(&lead, Role::Analyst, r1, pipeline::ask_requirements(), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Analyze)), self.visible_now().await)
+                .await?;
+            if !req.ok {
+                bail!("需求分析失敗：{}", req.error.unwrap_or_default());
+            }
+            self.set_phase("設計與任務分派").await;
+            let r2 = self.next_round().await;
+            let design = self
+                .turn(self.plan(&other, Role::Architect, r2, pipeline::ask_design(&self.builder_names(&lead, &other)), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Design)), self.visible_now().await)
+                .await?;
+            if !design.ok {
+                self.note(NoteLevel::Warn, "架構師發言失敗：文件只有需求分析，執行者會依需求分析直接實作。".into()).await;
+            }
+            let text = pipeline::compose(&req.text, design.ok.then_some(design.text.as_str()));
+            let tasks = self.assign(pipeline::parse_tasks(&text), &lead, &other);
+            self.set_plan(Plan { text, verify_command: self.spec.verify_command.clone(), ..Default::default() }).await;
+            self.set_pipeline(Pipeline { tasks, docs: vec![] }).await;
+        }
+
+        // ★ The document goes to you; approving seals AC1…ACn (approval_loop).
+        if !self.approval_loop(&lead, resumed).await? {
+            return Ok(());
+        }
+
+        self.ensure_workspace().await;
+        let plan = self.current_plan().await;
+        // The approved text may have been edited or revised: the board comes from it.
+        let mut board = Pipeline { tasks: self.assign(pipeline::parse_tasks(&plan.text), &lead, &other), docs: vec![] };
+        let rel = pipeline::doc_path(&self.session_id);
+        let title = self.ctl.record.lock().await.title.clone();
+        let file = self.cwd().join(&rel);
+        let written = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&file, format!("# {title}\n\n{}\n", plan.text.trim())));
+        match written {
+            Ok(()) => {
+                board.docs.push(rel.clone());
+                self.note(NoteLevel::Info, format!("核准的文件已寫入工作區：{rel}")).await;
+            }
+            Err(e) => self.note(NoteLevel::Warn, format!("無法寫入文件 {rel}：{e}")).await,
+        }
+        self.set_pipeline(board.clone()).await;
+        let verify_cmd = plan.verify_command.clone().or_else(|| self.spec.verify_command.clone());
+        if verify_cmd.is_none() {
+            self.note(NoteLevel::Warn, "沒有設定驗證指令：審查通過最多只能算「推論」。".into()).await;
+        }
+
+        let mut last_ok: Option<Turn> = None;
+        for i in 0..board.tasks.len() {
+            let task = board.tasks[i].clone();
+            let worker = self.worker_for(&task, &lead, &other);
+            board.tasks[i].status = "running".into();
+            self.set_pipeline(board.clone()).await;
+            self.set_phase(&format!("實作 {}", task.id)).await;
+            let round = self.next_round().await;
+            let t = self
+                .turn(self.plan(&worker, Role::Builder, round, pipeline::ask_build_task(&task, &board.tasks), Access::Write).with_skills(skills::skills_for(None, Op::Build)), self.visible_now().await)
+                .await?;
+            let verify = match (&verify_cmd, t.ok) {
+                (Some(c), true) => {
+                    self.set_phase("驗證").await;
+                    Some(self.verify(c, round).await?)
+                }
+                _ => None,
+            };
+            board.tasks[i].status = if t.ok { "done" } else { "failed" }.into();
+            board.tasks[i].verify_ok = verify.as_ref().map(|v| v.ok);
+            board.tasks[i].turn = Some(t.index);
+            let level = if t.ok { NoteLevel::Info } else { NoteLevel::Warn };
+            self.note(level, pipeline::task_note(&task, family_name(self.family_of(&worker)), t.ok, verify.as_ref())).await;
+            self.set_pipeline(board.clone()).await;
+            if t.ok {
+                last_ok = Some(t);
+            }
+        }
+        let Some(last) = last_ok else {
+            bail!("所有任務的執行者都失敗");
+        };
+        let reviewer = self.acceptance_reviewer(&board, &lead, &other);
+        self.note(
+            NoteLevel::Info,
+            format!("驗收：由 {} 依封存的驗收標準逐條審查；需要修訂時由 {} 修正。", family_name(self.family_of(&reviewer)), family_name(self.family_of(&lead))),
+        )
+        .await;
+        self.plan_build_loop(&lead, &reviewer, verify_cmd, Some(last)).await
+    }
+
+    fn family_of(&self, p: &Participant) -> Family {
+        self.engine.provider(&p.provider).map(|x| x.family()).unwrap_or(Family::Claude)
+    }
+
+    /// Who the architect may assign, by the names the document uses.
+    fn builder_names(&self, lead: &Participant, other: &Participant) -> String {
+        let (a, b) = (family_name(self.family_of(lead)), family_name(self.family_of(other)));
+        if a == b {
+            a.to_string()
+        } else {
+            format!("{a}、{b}")
+        }
+    }
+
+    /// Resolve each task's named owner (Claude / Codex) to one of the two participants.
+    fn assign(&self, mut tasks: Vec<PipelineTask>, lead: &Participant, other: &Participant) -> Vec<PipelineTask> {
+        for t in tasks.iter_mut() {
+            t.provider = self.worker_for(t, lead, other).provider;
+        }
+        tasks
+    }
+
+    fn worker_for(&self, task: &PipelineTask, lead: &Participant, other: &Participant) -> Participant {
+        let want = match task.owner.as_str() {
+            "Claude" => Some(Family::Claude),
+            "Codex" => Some(Family::Gpt),
+            _ => None,
+        };
+        match want {
+            Some(f) if self.family_of(other) == f && self.family_of(lead) != f => other.clone(),
+            _ => lead.clone(),
+        }
+    }
+
+    /// The participant that built fewer tasks reviews (the other family on a tie).
+    fn acceptance_reviewer(&self, board: &Pipeline, lead: &Participant, other: &Participant) -> Participant {
+        if lead.provider == other.provider {
+            return other.clone();
+        }
+        let built = |p: &Participant| board.tasks.iter().filter(|t| t.provider == p.provider && t.status == "done").count();
+        if built(other) > built(lead) {
+            lead.clone()
+        } else {
+            other.clone()
+        }
     }
 
     // ------------------------------------------------------------------ 專案團隊
@@ -757,6 +918,7 @@ impl Runner {
                     let r = self.next_round().await;
                     let turn_plan = match &self.spec.stage {
                         Some(st) => self.team_plan(synth, Role::Synthesizer, r, team::ask_revise(st, &request), &st.owner().roles).with_skills(skills::skills_for(Some((st.kind, st.integrator.is_some())), Op::Revise)),
+                        None if self.spec.deliver => self.plan(synth, Role::Analyst, r, pipeline::ask_revise(&request, &plan.text), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Analyze)),
                         None => self.plan(synth, Role::Synthesizer, r, prompts::ask_plan_revise(&request), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Plan)),
                     };
                     let s = self.turn(turn_plan, self.visible_now().await).await?;
@@ -796,5 +958,12 @@ impl Runner {
             memory_hint: None,
         })
         .await;
+    }
+}
+
+fn family_name(f: Family) -> &'static str {
+    match f {
+        Family::Claude => "Claude",
+        Family::Gpt => "Codex",
     }
 }

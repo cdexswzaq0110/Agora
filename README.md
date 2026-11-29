@@ -13,6 +13,21 @@
 
 ---
 
+## v0.7 重點：一鍵交辦、VS Code 擴充
+
+- **完整流程（交付流程）**：在 VS Code 把題目交給 Agora，Claude 先寫**需求分析**（套用你的系統設計 SOP），Codex 再做**設計並把任務分派**給 Claude／Codex；文件開在編輯器裡給你改、按核准才動工；執行者依任務分工實作、每個任務後跑測試；最後依封存的驗收標準**逐條驗收**（程式判定），有問題由 lead 修。每一則發言都記錄用了哪個 Serendipity skill。設計：[ADR 0006](docs/adr/0006-delivery-pipeline.md)。
+- **一鍵交辦**：不用先選模式、參與者和一堆選項。「專案」頁最上方寫下要做的事，按其中一個：
+  - **快速修改**：Claude 實作 → 跑專案測試 → Codex 審查，最多修訂一次，不停下來等你；
+  - **完整交付**：先產出附驗收條件的方案，**你核准後**才實作 → 測試 → 逐條審查。
+- **驗證指令自動偵測**：`cargo test`、`npm test`／`pnpm test`／`yarn test`、`pytest`、`go test ./...`，可以改或清空。
+- **VS Code 擴充**（[`vscode/`](vscode/README.md)）：在編輯器側邊欄交辦目前資料夾的工作，即時看每一則發言與驗證結果，在面板核准方案，用 VS Code 的 diff 編輯器比對每個檔案，再按「套用」。編輯器選取程式碼 → 右鍵就能把檔案與行號帶進任務。
+- 兩者都在隔離的 worktree 寫入，**套用仍由你決定**，Agora 不 commit。設計：[ADR 0005](docs/adr/0005-one-click-presets-and-vscode.md)、[技術說明 16](docs/tech/16-quick-presets-and-vscode.md)。
+
+```bash
+python -I scripts/package_vscode.py                      # → target/agora-vscode-0.7.0.vsix（只用標準函式庫）
+code --install-extension target/agora-vscode-0.7.0.vsix
+```
+
 ## v0.6 重點：可稽核的審查、Serendipity skill
 
 - **審查結論由程式判定**（參考 [review-bridge](https://github.com/fortes1219/review-bridge)）：方案核准時，驗收條件被切成 AC1…ACn 並封存；實作後先做**規格審查**（逐條判定，通過一定要有證據），全部通過才做**品質審查**。缺條件、沒證據、版本對不上的審查回覆一律不算數。專案頁直接看得到每一條的判定與證據。
@@ -161,6 +176,8 @@ cargo build -p agora-desktop --release
 ```
 
 產出 `target/release/agora-desktop.exe`。要做成安裝檔（NSIS），先 `cargo install tauri-cli --version "^2"`，再在 `src-tauri/` 執行 `cargo tauri build`。
+
+**自動更新**（0.7.0 起）：桌面版啟動、再次開啟、常駐每 6 小時會檢查 GitHub Releases 的最新版，驗過簽章後自動安裝並重新開啟；有專案正在進行時會等它結束（等核准的不算）。系統匣有「檢查更新」，紀錄在資料夾的 `update.log`；`AGORA_NO_UPDATE=1` 可關閉。0.6.1 以前的版本要手動裝一次 0.7.0。發布新版：調高 `Cargo.toml` 與 `src-tauri/tauri.conf.json` 的版本號、commit 並 push，再執行 `python -I scripts/release.py --publish`（需要簽章私鑰，見 [ADR-0007](docs/adr/0007-desktop-auto-update.md)）。
 
 **手機**：桌面版的「設定 → 手機連線」會顯示 6 位數配對碼。
 

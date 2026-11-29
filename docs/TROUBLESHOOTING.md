@@ -35,3 +35,14 @@ netsh int ipv6 set dynamic tcp start=49152 num=16384
 ## 區網（LAN）連線打不開
 
 LAN 用的是 `lan_port`（預設 4718），一樣可能被 Windows 保留。錯誤訊息會寫出原因。可以照上面的方式根治，或在資料夾 `%APPDATA%\Agora\settings.json` 把 `lan_port` 改成例如 47180。
+
+## 打開還是舊版／沒有自動更新
+
+1. 系統匣 → 「檢查更新（目前 x.y.z）」看目前版本，並立刻檢查一次。
+2. 看 `%APPDATA%\Agora\update.log`（每一行開頭是時間戳）：
+   - `已是最新版`：GitHub 上最新的 Release 就是這一版；新程式碼還沒發布（`python -I scripts/release.py --publish`）。
+   - `Could not fetch a valid release JSON`：最新的 Release 沒有 `latest.json`（例如還沒用發布腳本發過版），或連不上 GitHub。
+   - `有專案正在進行，等結束再安裝`：已下載好，進行中的專案結束後會自己更新。
+   - `signature verification failed`：安裝檔和簽章對不上，不會安裝；請重新發布。
+3. 0.6.1 以前的版本沒有自動更新，要手動裝一次 0.7.0 以上。
+4. 開發版（`cargo run`、debug build）預設不檢查更新；`AGORA_NO_UPDATE=1` 也會關閉。

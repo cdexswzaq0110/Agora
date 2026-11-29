@@ -1,0 +1,64 @@
+// A minimal stand-in for the `vscode` module, enough to load extension.js and drive its
+// controller from Node (see controller.mjs, deliver.mjs). Records what the extension shows.
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
+export function loadExtension({ base, folder, isolate = true, settings: extra = {} }) {
+  const settings = { serverUrl: base, serverPath: '', builder: '', reviewer: '', isolate, ...extra };
+  const posted = [];
+  const shown = [];
+  const opened = []; // documents opened in an editor tab: { text, isClosed, getText() }
+  let provider = null;
+  const disposable = { dispose() {} };
+  const stub = {
+    StatusBarAlignment: { Left: 1 },
+    ConfigurationTarget: { Global: 1 },
+    ViewColumn: { Beside: -2 },
+    Uri: { joinPath: (...p) => ({ p }), parse: (s) => ({ s }), file: (f) => ({ fsPath: f }) },
+    workspace: {
+      workspaceFolders: [{ uri: { fsPath: folder }, name: 'repo' }],
+      getConfiguration: () => ({ get: (k) => settings[k], update: async () => {} }),
+      getWorkspaceFolder: () => null,
+      registerTextDocumentContentProvider: () => disposable,
+      onDidChangeConfiguration: () => disposable,
+      onDidChangeWorkspaceFolders: () => disposable,
+      openTextDocument: async ({ content }) => {
+        const doc = { text: content, isClosed: false, getText() { return this.text; } };
+        opened.push(doc);
+        return doc;
+      },
+    },
+    window: {
+      activeTextEditor: null,
+      createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
+      registerWebviewViewProvider: (_id, p) => { provider = p; return disposable; },
+      showTextDocument: async () => ({}),
+      showInformationMessage: (m) => { shown.push(m); return Promise.resolve(undefined); },
+      showWarningMessage: (m) => { shown.push(m); return Promise.resolve(undefined); },
+      showErrorMessage: (m) => { shown.push(m); return Promise.resolve(undefined); },
+    },
+    commands: { registerCommand: () => disposable, executeCommand: async () => {} },
+    env: { openExternal: async () => {} },
+  };
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = function (req, ...rest) { return req === 'vscode' ? stub : load.call(this, req, ...rest); };
+  const ext = require('../extension.js');
+  const store = new Map();
+  ext.activate({ subscriptions: [], extensionUri: {}, workspaceState: { get: (k) => store.get(k), update: async (k, v) => store.set(k, v) } });
+  if (!provider) throw new Error('the panel provider was not registered');
+  provider.view = { webview: { postMessage: (m) => posted.push(m) } };
+
+  const lastState = () => [...posted].reverse().find((m) => m.type === 'state');
+  const until = async (ok, what, ms = 60000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (ok()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const a = lastState() && lastState().active;
+    throw new Error(`timeout waiting for ${what}; last: ${a && a.status} ${a && a.phase} ${a && a.error}`);
+  };
+  return { provider, posted, shown, opened, lastState, until };
+}

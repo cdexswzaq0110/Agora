@@ -24,6 +24,9 @@ pub const MAX_PATCH_BYTES: usize = 400_000;
 
 fn git_cmd(cwd: &Path) -> Command {
     let mut c = Command::new("git");
+    // Non-ASCII paths (e.g. Chinese file names) verbatim instead of "\351\234…"-escaped, so
+    // numstat paths match the files on disk (the diff list, VS Code's diff, review evidence).
+    c.args(["-c", "core.quotePath=false"]);
     c.current_dir(cwd)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0")

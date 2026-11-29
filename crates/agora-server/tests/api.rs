@@ -415,3 +415,42 @@ async fn skills_are_listed_verified_and_readonly_proof_is_local_only() {
     assert_eq!(gpt["readonly_proven"], true);
     assert_eq!(gpt["readonly_proof"]["ok"], true);
 }
+
+/// What the VS Code extension sends: Node's fetch, no Origin header, JSON body.
+fn post_no_origin(path: &str, host: &str, body: Value) -> Request<Body> {
+    Request::post(path).header(header::HOST, host).header(header::CONTENT_TYPE, "application/json").body(Body::from(body.to_string())).unwrap()
+}
+
+#[tokio::test]
+async fn quick_preset_from_a_folder_path() {
+    let st = state();
+    let h = "127.0.0.1:4717";
+    let dir = std::env::temp_dir().join(format!("agora-api-quick-{}", random_hex(4)));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Cargo.toml"), "[package]\n").unwrap();
+    let path = dir.display().to_string();
+    let enc = path.replace('\\', "%5C").replace(':', "%3A").replace(' ', "%20");
+
+    let (s, _, v) = call(app(&st, LOCAL), get(&format!("/api/quick/preview?path={enc}"), h)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["verify"]["command"], "cargo test");
+    assert_eq!(v["project_id"], Value::Null, "preview creates nothing");
+    assert_eq!(v["presets"].as_array().unwrap().len(), 3);
+
+    let body = json!({ "path": path, "preset": "full", "prompt": "加一個匯出功能" });
+    let (s, _, v) = call(app(&st, PHONE), post_no_origin("/api/quick", "192.168.1.5:4718", body.clone())).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "an unpaired device cannot start work");
+    let (s, _, v2) = call(app(&st, LOCAL), post_no_origin("/api/quick", h, body)).await;
+    assert_eq!(s, StatusCode::OK, "{v} {v2}");
+    assert_eq!(v2["preset"], "full");
+    assert_eq!(v2["verify_source"], "detected");
+    assert_eq!(v2["session"]["spec"]["mode"], "workshop");
+    let id = v2["session"]["id"].as_str().unwrap().to_string();
+    let rec = wait_status(&st, &id, "awaiting_approval").await;
+    assert!(rec["plan"]["text"].as_str().unwrap().contains("驗收標準"));
+
+    let (s, _, v) = call(app(&st, LOCAL), post_no_origin("/api/quick", h, json!({ "path": path, "prompt": "x" }))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a preset is required: {v}");
+    let (s, _, _) = call(app(&st, LOCAL), post(&format!("/api/sessions/{id}/cancel"), h, json!({}))).await;
+    assert_eq!(s, StatusCode::OK);
+}

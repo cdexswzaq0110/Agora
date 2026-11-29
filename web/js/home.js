@@ -8,6 +8,7 @@ import {
 } from './state.js';
 import { voiceButton, bindVoice } from './voice.js';
 import { attentionHtml, refreshAttention } from './attention.js';
+import { quickHtml, bindQuick } from './quick.js';
 
 const view = () => $('#view');
 const SHORT = { workshop: '方案工作坊', solo: '單人', relay: '協做', roundtable: '討論', debate: '辯論' };
@@ -249,6 +250,8 @@ export async function renderHome() {
 
   <div id="attention">${attentionHtml()}</div>
 
+  ${quickHtml(proj)}
+
   <section class="composer" aria-label="開新專案">
     <div class="composer-top">
       <label class="field inline"><span>程式庫</span><select id="projSel">${projects.map((p) => `<option value="${esc(p.id)}"${p.id === S.projectId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__new">＋ 新增程式庫…</option></select></label>
@@ -300,6 +303,7 @@ export async function renderHome() {
   </section>`;
   paintSummary();
   bindHome();
+  bindQuick();
   bindVoice(view());
   loadSessions();
   refreshAttention();

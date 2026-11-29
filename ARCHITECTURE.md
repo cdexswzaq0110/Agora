@@ -47,7 +47,7 @@ flowchart TB
    - 檢查 Claude 的 `apiKeySource`；
    - 確認 Codex 的帳號類型；
    - 無法確認時不執行（fail closed）。
-2. **先討論、人核准、再實作**（[ADR 0003](docs/adr/0003-workshop-approval-gate.md)）。最花額度、最有風險的實作階段，一定排在人的判斷之後。
+2. **先討論、人核准、再實作**（[ADR 0003](docs/adr/0003-workshop-approval-gate.md)）。最花額度、最有風險的實作階段，一定排在人的判斷之後。例外是 v0.7 的「快速修改」：它是沒有關卡的協做模式，由使用者在交辦時選擇；改動仍留在 worktree，套用由人決定（[ADR 0005](docs/adr/0005-one-click-presets-and-vscode.md)）。
 3. **寫入要隔離，套用由人決定**（[ADR 0004](docs/adr/0004-worktree-without-commits.md)）。模型在 git worktree 裡改檔；Agora 從不替你 commit。
 4. **成本一定有上限**：發言上限（硬上限 24）、修訂上限、方案修訂上限（2 次），以及在呼叫前就攔下的額度保護與改派。到達上限時交付目前的結果並記錄原因。
 5. **不默默丟資料**：記憶壓縮、記憶檢索、防護觸發、改派、被拒的模型、失敗的情報來源，全部留下紀錄。
@@ -75,6 +75,9 @@ flowchart TB
 | 助理聊天（角色人設可由本機擴充替換） | `engine/assistant.rs`；本機擴充的載入見 `agora-server/src/lib.rs::local_extensions`、`web/js/main.js::loadExtensions` | [09](docs/tech/09-api-reference.md) |
 | 驗收合約、兩階段審查、版本指紋、唯讀證明 | `review.rs`、`engine/modes.rs::plan_build_loop`、`git.rs::fingerprint`、`engine/ops.rs::prove_readonly` | [15](docs/tech/15-review-and-skills.md) |
 | Serendipity skill 登錄、對應、注入 | `skills.rs`、`harness/se/` | [15](docs/tech/15-review-and-skills.md) |
+| 一鍵預設（快速修改／完整交付）、驗證指令偵測、資料夾對應程式庫 | `quick.rs`、`engine/quick_ops.rs`、`web/js/quick.js` | [16](docs/tech/16-quick-presets-and-vscode.md) |
+| 交付流程（需求分析、設計與分派、分工實作、驗收）、系統設計 SOP | `pipeline.rs`、`engine/modes.rs::deliver`、`harness/sd/` | [16](docs/tech/16-quick-presets-and-vscode.md) |
+| VS Code 擴充 | `vscode/`、`scripts/package_vscode.py` | [16](docs/tech/16-quick-presets-and-vscode.md) |
 | 介面 | `web/js/*.js`、`web/app.css` | [11](docs/tech/11-frontend.md) |
 | 桌面外殼、MCP server | `src-tauri/src/main.rs`、`agora-server/src/bin/agora-mcp.rs` | [12](docs/tech/12-desktop-mobile-mcp.md) |
 

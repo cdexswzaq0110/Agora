@@ -625,6 +625,17 @@ table.data th { font: 600 0.66rem/1.2 var(--font-display); letter-spacing: 0.12e
 .adjust { border-top: 1px dashed var(--line); padding-top: 0.8rem; display: grid; gap: 0.8rem; }
 h3.sub { margin: 0; font: 600 0.66rem/1.2 var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
 .composer .composer-foot { margin-top: 0; }
+
+/* 一鍵交辦 (v0.7) */
+.composer.quick { border-style: dashed; margin-bottom: 1rem; }
+.quick-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; }
+.quick-title { margin: 0; font: 600 0.78rem/1.2 var(--font-display); letter-spacing: 0.12em; color: var(--ink); }
+.composer textarea.quick-prompt { min-height: 4.2rem; }
+.quick-row { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1rem; }
+.quick-row .field.inline.grow { flex: 1 1 18rem; }
+.quick-row input { min-height: 2.3rem; padding: 0.35rem 0.6rem; font-family: var(--font-mono); }
+.quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; }
+.quick-actions .hint { flex: 1 1 16rem; }
 .empty-state.wide { grid-column: 1 / -1; border: 0; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); color: var(--muted); }
 .session-card.attention-card { box-shadow: inset 3px 0 0 var(--hp-o); }
 

@@ -11,10 +11,12 @@ mod ops;
 mod runner;
 mod assistant;
 mod team_ops;
+mod quick_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
 pub use ops::Experiment;
 pub use team_ops::{NewWorkflow, OverCap};
+pub use quick_ops::{PresetInfo, QuickPreview, QuickStarted};
 
 use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};
@@ -594,6 +596,26 @@ impl Engine {
                 spec.access = Access::ReadOnly;
                 spec.seed = None;
             }
+            Mode::Workshop if spec.deliver => {
+                // 交付流程: participants[0] leads (analysis, fixes), participants[1] designs and
+                // reviews; always builds, never red-teamed, gated by you (ADR 0003).
+                if n == 0 {
+                    bail!("交付流程需要至少一個模型");
+                }
+                spec.participants.truncate(2);
+                if spec.participants.len() == 1 || same_family(&spec.participants) {
+                    notes.push("需求分析、設計與驗收都是同一家模型：建議 Claude 與 Codex 各負責一部分。".into());
+                }
+                spec.plan_only = false;
+                spec.red_team = false;
+                spec.access = Access::Write;
+                let wanted = modes::rounds_for(&spec);
+                let fit = (HARD_TURN_CAP.saturating_sub(Self::deliver_planning()) / BUILD_ROUND_CALLS).saturating_sub(1);
+                if wanted > fit {
+                    spec.rounds = Some(fit);
+                    notes.push(format!("驗收後的修訂次數從 {wanted} 降為 {fit}：整個流程不能超過 {HARD_TURN_CAP} 次呼叫。"));
+                }
+            }
             Mode::Workshop => {
                 if n == 0 {
                     bail!("方案工作坊需要至少一位提案者");
@@ -629,6 +651,11 @@ impl Engine {
         Ok((spec, project, notes))
     }
 
+    /// 交付流程 calls before acceptance: analysis, design, plan revisions, one per task.
+    fn deliver_planning() -> u32 {
+        2 + MAX_PLAN_REVISIONS + crate::pipeline::MAX_TASKS as u32
+    }
+
     pub(crate) fn turn_budget(spec: &SessionSpec) -> u32 {
         let rounds = modes::rounds_for(spec);
         let n = spec.participants.len() as u32;
@@ -638,6 +665,9 @@ impl Engine {
             Mode::Roundtable => n * rounds + 1,
             Mode::Debate => 2 * rounds + 2,
             Mode::Workshop if spec.stage.is_some() => spec.stage.as_ref().map_or(1, |st| st.calls() as u32) + MAX_PLAN_REVISIONS,
+            // Analysis + design + revisions + one call per task; the first acceptance round
+            // reuses the last task's build, so it costs one call less than a full round.
+            Mode::Workshop if spec.deliver => Self::deliver_planning() + (rounds + 1) * BUILD_ROUND_CALLS - 1,
             Mode::Workshop => {
                 let planning = 2 * n + 1 + if spec.red_team { 2 } else { 0 } + MAX_PLAN_REVISIONS;
                 planning + if spec.plan_only { 0 } else { (rounds + 1) * BUILD_ROUND_CALLS }
@@ -698,6 +728,7 @@ impl Engine {
             workspace: None,
             phase: None,
             reviews: vec![],
+            pipeline: None,
         };
         rec.notes.push(Note { at: now, level: NoteLevel::Info, text: format!("本專案最多 {max_turns} 次模型發言（成本上限）。") });
         if let Some(n) = fork_note {
