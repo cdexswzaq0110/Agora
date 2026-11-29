@@ -12,6 +12,7 @@
 | `crates/agora-core/src/git.rs` | `changed_paths`（worktree 相對 base 的檔案）、`hash_files`（git blob hash）、`head` |
 | `crates/agora-server/src/maint_api.rs` | HTTP 端點 |
 | `web/js/repo.js` | 「維護」頁與交付詳情 |
+| `vscode/extension.js`、`vscode/media/panel.js` | VS Code 面板的「這個檔案」區塊、回報問題、回歸驗收（v0.8.1） |
 
 ## 生命週期
 
@@ -48,4 +49,5 @@
 - `maintenance.rs` 單元測試：路徑與 AC 解析、漂移以最新交付為準、回歸結果與待辦的對帳、影響分析、維護背景與 INDEX。
 - `crates/agora-core/tests/maintenance.rs`（模擬模型、真的 git）：交付 → 套用 → 紀錄寫進程式庫 → 影響分析 → 回歸全部通過 → 手動修改造成漂移 → 回歸 AC1 失敗 → 待辦 → 帶背景以快速修改修正 → 套用 → 同一條功能線、待辦完成；以及回報／不處理／重新打開、延伸走完整流程、沒有 commit 的提醒、公開 API 不能偽造、取消的維護專案讓待辦回到待處理。
 - `crates/agora-server/tests/api.rs` → `maintenance_api`：端點、配對保護、id 驗證。
-- 實機（示範模式＋瀏覽器）：見 [devlog](../devlog/2026-11-29-09-v0.8.md)。
+- `vscode/test/maintenance.mjs`（替身 vscode 模組＋示範伺服器）：交付 → 「這個檔案」顯示 AC1、AC2 與結果 → 沒有交付涉及的檔案、資料夾外的檔案 → 從編輯器回報問題並交給 Agora（帶入行號與條件）→ 從面板回歸驗收。
+- 實機（示範模式＋瀏覽器）：見 [devlog](../devlog/2026-11-29-09-v0.8.md)；VS Code 實機見 [devlog v0.8.1](../devlog/2026-11-29-10-v0.8.1.md)。

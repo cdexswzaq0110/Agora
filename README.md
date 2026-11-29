@@ -19,6 +19,7 @@
 - **「維護」頁**：健康狀態（條件通過幾條、哪些失敗或沒有證據、哪些檔案在交付後被改過）、維護待辦、依功能線分組的交付、影響分析（改這個檔案要重驗哪些條件）。
 - **交給 Agora**：待辦按一下就開工，自動帶入原交付的需求、條件與檔案；修正走快速修改（先寫會失敗的測試），延伸功能與重構走完整流程（舊條件仍要成立、重構行為不變）。
 - **回歸驗收**：唯讀，對照目前的程式碼逐條判定（沿用 v0.6 的程式判定），失敗的條件自動成為待辦、通過的自動關閉。
+- **VS Code「這個檔案」**（0.8.1）：在編輯器切到哪個檔案，Agora 面板就顯示它屬於哪些交付、涉及哪些驗收條件與最近結果，可以直接回歸驗收；右鍵「Agora：回報這段程式的問題…」會帶入檔案與行號，加入待辦後可以馬上交給 Agora。
 - 決策見 [ADR-0008](docs/adr/0008-maintenance-after-delivery.md)、[技術說明 17](docs/tech/17-maintenance.md)。
 
 ## v0.7 重點：一鍵交辦、VS Code 擴充
@@ -32,8 +33,8 @@
 - 兩者都在隔離的 worktree 寫入，**套用仍由你決定**，Agora 不 commit。設計：[ADR 0005](docs/adr/0005-one-click-presets-and-vscode.md)、[技術說明 16](docs/tech/16-quick-presets-and-vscode.md)。
 
 ```bash
-python -I scripts/package_vscode.py                      # → target/agora-vscode-0.7.0.vsix（只用標準函式庫）
-code --install-extension target/agora-vscode-0.7.0.vsix
+python -I scripts/package_vscode.py                      # → target/agora-vscode-0.8.1.vsix（只用標準函式庫）
+code --install-extension target/agora-vscode-0.8.1.vsix
 ```
 
 ## v0.6 重點：可稽核的審查、Serendipity skill

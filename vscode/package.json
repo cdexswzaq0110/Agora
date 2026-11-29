@@ -2,7 +2,7 @@
   "name": "agora-vscode",
   "displayName": "Agora Agent",
   "description": "在 VS Code 裡把寫程式的工作交給 Agora：Claude Code 實作、Codex 審查，在隔離的 git worktree 完成並驗證，你看過 diff 再套用。只用 CLI 訂閱額度。",
-  "version": "0.7.0",
+  "version": "0.8.1",
   "publisher": "cdexswzaq0110",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/cdexswzaq0110/Agora" },
@@ -25,12 +25,14 @@
     "commands": [
       { "command": "agora.focus", "title": "開啟面板", "category": "Agora" },
       { "command": "agora.delegateSelection", "title": "把選取的程式碼交辦給 Agent…", "category": "Agora" },
+      { "command": "agora.reportSelection", "title": "回報這段程式的問題…", "category": "Agora" },
       { "command": "agora.startServer", "title": "啟動伺服器", "category": "Agora" },
       { "command": "agora.openWeb", "title": "在瀏覽器開啟完整介面", "category": "Agora" }
     ],
     "menus": {
       "editor/context": [
-        { "command": "agora.delegateSelection", "when": "editorHasSelection", "group": "9_agora" }
+        { "command": "agora.delegateSelection", "when": "editorHasSelection", "group": "9_agora" },
+        { "command": "agora.reportSelection", "when": "resourceScheme == file", "group": "9_agora" }
       ]
     },
     "keybindings": [

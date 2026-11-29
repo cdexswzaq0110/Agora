@@ -33,6 +33,7 @@
       <p class="small muted" id="desc">完整流程：需求分析 → 設計與任務分派 → 你核准文件 → 執行者分工實作 → 測試 → 依驗收標準逐條驗收。快速修改：直接實作 → 測試 → 審查，不停下來。</p>
     </section>
     <div id="flash" class="flash" hidden></div>
+    <section id="file"></section>
     <section id="active"></section>
     <section id="recent"></section>`;
 
@@ -218,6 +219,27 @@
     if (live) live.scrollTop = live.scrollHeight;
   }
 
+  /** 這個檔案 (v0.8.1): the deliveries and conditions the active editor's file is tied to. */
+  function renderFile(f) {
+    const el = $('#file');
+    if (!f) { el.innerHTML = ''; el.dataset.key = ''; return; }
+    const key = JSON.stringify(f);
+    if (el.dataset.key === key) return; // unchanged: keep focus and scroll
+    el.dataset.key = key;
+    const mark = { pass: ['✓', 'ok'], fail: ['✗', 'bad'], cannot_verify: ['?', 'warn'], none: ['?', 'warn'] };
+    const hits = f.hits.map((h) => `
+      <li class="hit">
+        <div class="row between"><a href="#" data-delivery="${esc(h.id)}" title="在 Agora 開啟交付紀錄">${esc(h.title)}</a><span class="chip">${esc(h.kind)}</span></div>
+        ${h.conditions.length ? `<ul class="acs">${h.conditions.map((c) => { const [m, cls] = mark[c.verdict] || mark.none; return `<li><span class="mark ${cls}">${m}</span> <b>${esc(c.id)}</b> ${esc(c.text)}</li>`; }).join('')}</ul>` : `<p class="small muted">${h.changed ? '這次交付改過這個檔案，沒有對應的驗收條件' : '沒有對應的驗收條件'}${h.tasks.length ? `（任務 ${esc(h.tasks.join('、'))}）` : ''}</p>`}
+        <div class="row wrap"><button type="button" data-recheck="${esc(h.id)}" title="唯讀：對照目前的程式碼重驗這條功能線的條件">回歸驗收</button></div>
+      </li>`).join('');
+    el.innerHTML = `<div class="card filectx">
+      <div class="row between"><b>這個檔案</b><span class="small muted mono path" title="${esc(f.path)}">${esc(f.path)}</span></div>
+      ${f.hits.length ? `<p class="small muted">改它之前，這些條件要重新驗證：</p><ul class="hits">${hits}</ul>` : '<p class="small muted">沒有交付紀錄涉及這個檔案。</p>'}
+      <div class="row wrap"><button type="button" data-act="reportFile">回報這個檔案的問題…</button></div>
+    </div>`;
+  }
+
   function renderRecent(st) {
     const el = $('#recent');
     const list = (st.sessions || []).filter((s) => !st.active || s.id !== st.active.id);
@@ -228,9 +250,11 @@
 
   // One delegated click handler for everything rendered with innerHTML.
   app.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-act],[data-file],[data-attach],[data-doc]');
+    const t = e.target.closest('[data-act],[data-file],[data-attach],[data-doc],[data-recheck],[data-delivery]');
     if (!t) return;
     e.preventDefault();
+    if (t.dataset.recheck) return send({ type: 'recheck', id: t.dataset.recheck });
+    if (t.dataset.delivery) return send({ type: 'openDelivery', id: t.dataset.delivery });
     if (t.dataset.file) return send({ type: 'openDiff', path: t.dataset.file });
     if (t.dataset.doc) return send({ type: 'openDoc', path: t.dataset.doc });
     if (t.dataset.attach) return send({ type: 'attach', id: t.dataset.attach });
@@ -257,6 +281,7 @@
       state = m;
       renderServer(m.server);
       renderComposer(m);
+      renderFile(m.file);
       renderActive(m.active);
       renderRecent(m);
     } else if (m.type === 'flash') {

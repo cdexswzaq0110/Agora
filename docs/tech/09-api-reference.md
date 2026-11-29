@@ -72,7 +72,7 @@
 | 方法 | 路徑 | 權限 | 說明 |
 |---|---|---|---|
 | GET | `/api/projects/{id}/maintenance` | P | `{project, is_repo, head, branch, deliveries[], items[], health:{lines,criteria,pass,fail,unverified,last_check_at,open_items}, drift[], imported}`；會先匯入程式庫 `docs/agora/*/delivery.json` 裡 Agora 還沒有的紀錄 |
-| GET | `/api/projects/{id}/impact?path=` | P | `{path, hits:[{delivery_id,title,criteria[],tasks[],changed}]}` |
+| GET | `/api/projects/{id}/impact?path=` | P | `{path, hits:[{delivery_id,title,kind,criteria[],conditions:[{id,text,verdict}],tasks[],changed}]}`（`conditions` 從 0.8.1 起） |
 | POST | `/api/projects/{id}/items` | P | `{title, detail?, kind?, delivery_id?, criteria?, files?}` → 你回報的維護待辦 |
 | POST | `/api/items/{id}` | P | `{status:"open"\|"done"\|"dismissed"}`；「處理中」只能由開工設定 |
 | POST | `/api/items/{id}/start` | P | `{preset?}` → 和 `/api/quick` 相同的回應；修正預設快速修改、其他預設完整流程；`notes` 可能有「交付還沒 commit」的提醒 |

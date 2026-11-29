@@ -61,3 +61,12 @@ ol.tasks, ul.acs { margin: 0; padding-left: 0; list-style: none; display: grid; 
 .task.done { border-left-color: var(--vscode-charts-green, #3fb950); }
 .task.failed { border-left-color: var(--vscode-errorForeground); }
 .acs .mark { display: inline-block; min-width: 1.2em; }
+/* 這個檔案 (v0.8.1) */
+.filectx .path { overflow-wrap: anywhere; text-align: right; min-width: 0; }
+ul.hits { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.hit { border-left: 2px solid var(--vscode-panel-border, rgba(128,128,128,.35)); padding-left: 6px; display: grid; gap: 4px; }
+.hit a { overflow-wrap: anywhere; min-width: 0; }
+.acs li { overflow-wrap: anywhere; }
+.acs .mark.ok { color: var(--vscode-charts-green, #3fb950); }
+.acs .mark.bad { color: var(--vscode-errorForeground); }
+.acs .mark.warn { color: var(--vscode-editorWarning-foreground); }

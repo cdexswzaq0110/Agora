@@ -2,6 +2,10 @@
 // Agora's one-click presets (POST /api/quick): 快速修改 runs without stopping, 完整交付 stops
 // for your approval of the plan. Agents write in an isolated git worktree; you review the
 // diff in VS Code's diff editor and apply it as uncommitted changes. Agora never commits.
+//
+// v0.8.1「這個檔案」: for the file in the active editor, the deliveries and acceptance
+// conditions it is tied to (server 0.8.0+, ADR-0008), a regression check per delivery, and
+// reporting a problem in the file or selection to the maintenance backlog.
 'use strict';
 
 const vscode = require('vscode');
@@ -11,6 +15,9 @@ const path = require('path');
 const { AgoraClient, reduce, viewModel, diffSides, versionAtLeast } = require('./lib/client');
 
 const MIN_SERVER = '0.7.0';
+/** 維護 (delivery records, impact, backlog) arrived in 0.8.0; older servers just hide「這個檔案」. */
+const MAINTENANCE_SERVER = '0.8.0';
+const KIND_ZH = { initial: '初次交付', corrective: '修正', adaptive: '調適', perfective: '改善', preventive: '預防' };
 /** agora-server's FALLBACK_PORT (v0.6.1), where the desktop app moves when 4717 is unavailable. */
 const FALLBACK_PORT = 47170;
 const EMPTY_SCHEME = 'agora-empty';
@@ -45,6 +52,9 @@ class Controller {
     this.projects = [];
     this.active = null; // { id, rec, stop, diff, diffKey }
     this.pushTimer = null;
+    this.fileCtx = null; // { path, hits } for the active editor's file (server 0.8.0+)
+    this.fileTimer = null;
+    this.fileSeq = 0;
     this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     this.status.command = 'agora.focus';
     ctx.subscriptions.push(this.status, { dispose: () => this.detach() });
@@ -189,7 +199,78 @@ class Controller {
       }
       if (this.active && !this.active.stop) this.attach(this.active.id);
     }
+    await this.loadFileContext();
     this.pushNow();
+  }
+
+  // ------------------------------------------------------------------ 這個檔案 (v0.8.1)
+
+  /** The active editor's file relative to the chosen folder, with the selected lines. */
+  editorFile() {
+    const ed = vscode.window.activeTextEditor;
+    if (!ed || !this.folder || !ed.document || !ed.document.uri || ed.document.uri.scheme !== 'file') return null;
+    const rel = path.relative(this.folder, ed.document.uri.fsPath);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+    const s = ed.selection;
+    const lines = s && !s.isEmpty ? [s.start.line + 1, s.end.line + 1] : null;
+    return { rel: rel.split(path.sep).join('/'), lines };
+  }
+
+  scheduleFileContext() {
+    clearTimeout(this.fileTimer);
+    this.fileTimer = setTimeout(() => { this.loadFileContext().then(() => this.schedulePush()); }, 250);
+  }
+
+  async loadFileContext() {
+    const seq = ++this.fileSeq;
+    const f = this.editorFile();
+    const pid = this.preview && this.preview.project_id;
+    if (!f || !pid || this.server.state !== 'up' || !versionAtLeast(this.server.version, MAINTENANCE_SERVER)) {
+      this.fileCtx = null;
+      return;
+    }
+    try {
+      const r = await this.client.impact(pid, f.rel);
+      if (seq === this.fileSeq) this.fileCtx = { path: f.rel, hits: r.hits || [] };
+    } catch {
+      if (seq === this.fileSeq) this.fileCtx = null;
+    }
+  }
+
+  /** Report a problem in the active file (and selection) to the backlog; optionally start on it. */
+  async reportIssue() {
+    const f = this.editorFile();
+    if (!f) throw new Error('請先在編輯器打開這個資料夾裡的檔案');
+    const pid = this.preview && this.preview.project_id;
+    if (!pid) throw new Error('這個資料夾還沒有交付過；先用上面的流程交辦一次工作');
+    const kinds = [
+      { label: '修正', description: '缺陷：先寫會失敗的測試再修（快速修改）', kind: 'corrective' },
+      { label: '改善', description: '新功能或行為改變：舊條件仍要成立（完整流程）', kind: 'perfective' },
+      { label: '預防', description: '重構、補測試、還技術債：行為不能變（完整流程）', kind: 'preventive' },
+      { label: '調適', description: '環境、相依套件或外部介面改變（完整流程）', kind: 'adaptive' },
+    ];
+    const kind = await vscode.window.showQuickPick(kinds, { title: `回報 ${f.rel} 的問題`, placeHolder: '類型' });
+    if (!kind) return;
+    const title = await vscode.window.showInputBox({ title: `回報 ${f.rel} 的問題`, prompt: '標題：一句話說清楚問題', validateInput: (v) => (v.trim() ? null : '請寫下標題') });
+    if (!title || !title.trim()) return;
+    const detail = await vscode.window.showInputBox({ title: `回報 ${f.rel} 的問題`, prompt: '症狀、重現步驟、預期結果（選填）' });
+    if (detail === undefined) return;
+    const hits = (this.fileCtx && this.fileCtx.path === f.rel ? this.fileCtx.hits : []) || [];
+    const hit = hits.find((h) => h.criteria.length) || hits[0];
+    const where = f.lines ? `位置：${f.rel} 第 ${f.lines[0]}–${f.lines[1]} 行` : `位置：${f.rel}`;
+    const body = { title: title.trim(), detail: [detail.trim(), where].filter(Boolean).join('\n'), kind: kind.kind, files: [f.rel] };
+    if (hit) { body.delivery_id = hit.delivery_id; body.criteria = hit.criteria; }
+    const item = await this.client.reportItem(pid, body);
+    const next = await vscode.window.showQuickPick([
+      { label: '交給 Agora 處理', description: '自動帶入交付的需求、條件與檔案', go: true },
+      { label: '只加入待辦', description: '之後在「維護」頁處理', go: false },
+    ], { title: `已加入維護待辦：${item.title}` });
+    if (!next || !next.go) { this.flash('已加入維護待辦'); return; }
+    await this.focus();
+    const r = await this.client.startItem(item.id);
+    for (const note of r.notes || []) this.flash(note);
+    this.attach(r.session.id);
+    this.refreshSessions();
   }
 
   // ------------------------------------------------------------------ sessions
@@ -232,6 +313,8 @@ class Controller {
       if (rec.spec.deliver) this.openPlanDoc(rec);
       vscode.window.showInformationMessage(`Agora：「${title}」的方案整理好了，等你核准。`, '檢視').then((b) => b && this.focus());
     } else if (rec.status === 'done' && prev !== 'done') {
+      // A regression check or an applied fix changes what the open file is tied to.
+      this.loadFileContext().then(() => this.schedulePush());
       const head = rec.verdict ? rec.verdict.headline : '完成';
       const hasDiff = rec.workspace && rec.workspace.state === 'active';
       vscode.window.showInformationMessage(`Agora：「${title}」${head}`, ...(hasDiff ? ['檢視 diff'] : []), '開啟面板').then((b) => {
@@ -396,6 +479,11 @@ class Controller {
       isolate: cfg().get('isolate'),
       sessions: this.sessions.map((s) => ({ id: s.id, title: s.title, status: s.status, mode: s.mode })),
       active: vm,
+      file: this.fileCtx && {
+        path: this.fileCtx.path,
+        hits: this.fileCtx.hits.map((h) => ({ id: h.delivery_id, title: h.title, kind: KIND_ZH[h.kind] || h.kind || '', changed: h.changed, tasks: h.tasks, // Server 0.8.0 lists only the ids; 0.8.1+ adds the text and last result.
+          conditions: (h.conditions || (h.criteria || []).map((id) => ({ id, text: '', verdict: 'none' }))).map((c) => ({ id: c.id, text: c.text, verdict: c.verdict })) })),
+      },
     });
   }
 
@@ -482,6 +570,7 @@ class Controller {
         await this.client.apply(a.id);
         a.rec = await this.client.session(a.id);
         vscode.window.showInformationMessage('已套用：變更已加入你的資料夾（暫存區，尚未 commit）。');
+        await this.loadFileContext();
         return this.pushNow();
       }
       case 'discard': {
@@ -494,6 +583,17 @@ class Controller {
       }
       case 'openWeb':
         return vscode.env.openExternal(vscode.Uri.parse(`${this.client.base}/${a ? `#/s/${encodeURIComponent(a.id)}` : '#/sessions'}`));
+      case 'openDelivery':
+        return vscode.env.openExternal(vscode.Uri.parse(`${this.client.base}/#/d/${encodeURIComponent(m.id)}`));
+      case 'recheck': {
+        const s = await this.client.recheck(m.id);
+        this.flash('回歸驗收開始（唯讀）：對照目前的程式碼逐條判定');
+        this.attach(s.id);
+        this.refreshSessions();
+        return;
+      }
+      case 'reportFile':
+        return this.reportIssue();
       case 'settings':
         return vscode.commands.executeCommand('workbench.action.openSettings', 'agora.');
       default:
@@ -525,6 +625,8 @@ function activate(ctx) {
     vscode.workspace.registerTextDocumentContentProvider(EMPTY_SCHEME, { provideTextDocumentContent: () => '' }),
     vscode.commands.registerCommand('agora.focus', () => c.focus()),
     vscode.commands.registerCommand('agora.delegateSelection', () => c.delegateSelection()),
+    vscode.commands.registerCommand('agora.reportSelection', () => c.reportIssue().catch((e) => vscode.window.showErrorMessage(`Agora：${e.message}`))),
+    vscode.window.onDidChangeActiveTextEditor(() => c.scheduleFileContext()),
     vscode.commands.registerCommand('agora.startServer', async () => { await c.focus(); await c.refresh({ start: true }); }),
     vscode.commands.registerCommand('agora.openWeb', () => vscode.env.openExternal(vscode.Uri.parse(`${c.client.base}/#/sessions`))),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agora')) c.refresh(); }),

@@ -4,7 +4,15 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
-export function loadExtension({ base, folder, isolate = true, settings: extra = {} }) {
+/** A text editor showing `file` (absolute path); `lines` = [first, last] selected (1-based). */
+export function editorFor(file, lines = null) {
+  return {
+    document: { uri: { scheme: 'file', fsPath: file }, fileName: file },
+    selection: lines ? { isEmpty: false, start: { line: lines[0] - 1 }, end: { line: lines[1] - 1 } } : { isEmpty: true, start: { line: 0 }, end: { line: 0 } },
+  };
+}
+
+export function loadExtension({ base, folder, isolate = true, settings: extra = {}, editor = null, answers = { quickPick: [], input: [] } }) {
   const settings = { serverUrl: base, serverPath: '', builder: '', reviewer: '', isolate, ...extra };
   const posted = [];
   const shown = [];
@@ -19,7 +27,7 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
     workspace: {
       workspaceFolders: [{ uri: { fsPath: folder }, name: 'repo' }],
       getConfiguration: () => ({ get: (k) => settings[k], update: async () => {} }),
-      getWorkspaceFolder: () => null,
+      getWorkspaceFolder: (uri) => (uri && uri.fsPath && uri.fsPath.startsWith(folder) ? { uri: { fsPath: folder }, name: 'repo' } : null),
       registerTextDocumentContentProvider: () => disposable,
       onDidChangeConfiguration: () => disposable,
       onDidChangeWorkspaceFolders: () => disposable,
@@ -30,7 +38,11 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
       },
     },
     window: {
-      activeTextEditor: null,
+      activeTextEditor: editor,
+      onDidChangeActiveTextEditor: () => disposable,
+      // Scripted answers: quick picks by label, input boxes in order (undefined = cancelled).
+      showQuickPick: async (items) => { const want = answers.quickPick.shift(); return items.find((i) => i.label === want); },
+      showInputBox: async () => answers.input.shift(),
       createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
       registerWebviewViewProvider: (_id, p) => { provider = p; return disposable; },
       showTextDocument: async () => ({}),
@@ -60,5 +72,5 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
     const a = lastState() && lastState().active;
     throw new Error(`timeout waiting for ${what}; last: ${a && a.status} ${a && a.phase} ${a && a.error}`);
   };
-  return { provider, posted, shown, opened, lastState, until };
+  return { provider, posted, shown, opened, lastState, until, stub };
 }
