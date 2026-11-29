@@ -561,10 +561,21 @@ pub fn drift(deliveries: &[Delivery], current: &dyn Fn(&str) -> Option<String>) 
 pub struct ImpactHit {
     pub delivery_id: String,
     pub title: String,
+    pub kind: ChangeKind,
     pub criteria: Vec<String>,
+    /// The same conditions with their text and last result (v0.8.1, for the VS Code panel).
+    pub conditions: Vec<ImpactCondition>,
     pub tasks: Vec<String>,
     /// The delivery changed this file itself.
     pub changed: bool,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct ImpactCondition {
+    pub id: String,
+    pub text: String,
+    /// `pass` | `fail` | `cannot_verify` | `none`.
+    pub verdict: String,
 }
 
 /// Which deliveries and conditions a file (or folder) is tied to — what to re-verify before
@@ -573,10 +584,15 @@ pub fn impact(deliveries: &[Delivery], query: &str) -> Vec<ImpactHit> {
     let mut out: Vec<ImpactHit> = deliveries
         .iter()
         .filter_map(|d| {
-            let criteria: Vec<String> = d.criteria.iter().filter(|c| c.files.iter().any(|f| path_matches(f, query))).map(|c| c.id.clone()).collect();
+            let hit: Vec<&DeliveredCriterion> = d.criteria.iter().filter(|c| c.files.iter().any(|f| path_matches(f, query))).collect();
+            let criteria: Vec<String> = hit.iter().map(|c| c.id.clone()).collect();
+            let conditions = hit
+                .iter()
+                .map(|c| ImpactCondition { id: c.id.clone(), text: c.text.clone(), verdict: c.last.as_ref().map_or("none".to_string(), |l| l.verdict.clone()) })
+                .collect();
             let tasks: Vec<String> = d.tasks.iter().filter(|t| t.files.iter().any(|f| path_matches(f, query))).map(|t| t.id.clone()).collect();
             let changed = d.files.iter().any(|f| path_matches(&f.path, query));
-            (changed || !criteria.is_empty() || !tasks.is_empty()).then(|| ImpactHit { delivery_id: d.id.clone(), title: d.title.clone(), criteria, tasks, changed })
+            (changed || !criteria.is_empty() || !tasks.is_empty()).then(|| ImpactHit { delivery_id: d.id.clone(), title: d.title.clone(), kind: d.kind, criteria, conditions, tasks, changed })
         })
         .collect();
     out.sort_by(|a, b| b.criteria.len().cmp(&a.criteria.len()));
@@ -784,6 +800,7 @@ mod tests {
         let hits = impact(std::slice::from_ref(&d), "src/answer.rs");
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].criteria, vec!["AC1"]);
+        assert_eq!(hits[0].conditions, vec![ImpactCondition { id: "AC1".into(), text: "回答附引用".into(), verdict: "none".into() }]);
         assert!(impact(std::slice::from_ref(&d), "src/other.rs").is_empty());
         let p = context_prompt(Some(&d), None, ChangeKind::Corrective, "引用重複出現兩次", None);
         assert!(p.contains("AC1：回答附引用") && p.contains("先寫一個能重現問題") && p.contains("引用重複出現兩次"));

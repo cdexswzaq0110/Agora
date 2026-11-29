@@ -53,6 +53,11 @@ class AgoraClient {
   diff(id) { return this.request(`/api/sessions/${encodeURIComponent(id)}/diff`, { timeoutMs: 60000 }); }
   apply(id) { return this.request(`/api/sessions/${encodeURIComponent(id)}/workspace/apply`, { method: 'POST', body: {}, timeoutMs: 60000 }); }
   discard(id) { return this.request(`/api/sessions/${encodeURIComponent(id)}/workspace/discard`, { method: 'POST', body: {}, timeoutMs: 60000 }); }
+  // 維護 (server 0.8.0+): which deliveries and conditions a file is tied to, and acting on them.
+  impact(projectId, rel) { return this.request(`/api/projects/${encodeURIComponent(projectId)}/impact?path=${encodeURIComponent(rel)}`); }
+  reportItem(projectId, body) { return this.request(`/api/projects/${encodeURIComponent(projectId)}/items`, { method: 'POST', body }); }
+  startItem(id) { return this.request(`/api/items/${encodeURIComponent(id)}/start`, { method: 'POST', body: {}, timeoutMs: 60000 }); }
+  recheck(deliveryId) { return this.request(`/api/deliveries/${encodeURIComponent(deliveryId)}/recheck`, { method: 'POST', body: {}, timeoutMs: 60000 }); }
 
   /**
    * Follow a session's SSE stream. `onEvent` gets every event (the first is `snapshot`).
