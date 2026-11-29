@@ -8,9 +8,11 @@
 //! - State-changing requests must be same-origin JSON (CSRF / rebinding defence).
 
 mod auth;
+mod maint_api;
 mod team_api;
 mod v2;
 
+use maint_api::*;
 use team_api::*;
 use v2::*;
 
@@ -209,6 +211,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/workflows/{id}/export", post(export_workflow))
         .route("/api/projects", get(list_projects).post(create_project))
         .route("/api/projects/{id}", patch(update_project))
+        .route("/api/projects/{id}/maintenance", get(project_maintenance))
+        .route("/api/projects/{id}/impact", get(project_impact))
+        .route("/api/projects/{id}/items", post(report_item))
+        .route("/api/items/{id}", post(update_item))
+        .route("/api/items/{id}/start", post(start_item))
+        .route("/api/deliveries/{id}", get(get_delivery))
+        .route("/api/deliveries/{id}/recheck", post(recheck_delivery))
+        .route("/api/deliveries/{id}/change", post(change_delivery))
         .route("/api/quick", post(quick_start))
         .route("/api/quick/preview", get(quick_preview))
         .route("/api/sessions", get(list_sessions).post(create_session))
@@ -297,7 +307,7 @@ async fn assistant_ask(State(st): State<AppState>, Json(b): Json<AssistantAskBod
     }).map(|Json(a)| Json(json!(a)))
 }
 
-type ApiResult<T> = Result<Json<T>, ApiError>;
+pub(crate) type ApiResult<T> = Result<Json<T>, ApiError>;
 
 // ================================================================ guard
 

@@ -210,8 +210,19 @@ impl Engine {
         let (root, base, branch) = Self::worktree_parts(&ws)?;
         let project = PathBuf::from(&self.project(&r.spec.project_id).ok_or_else(|| anyhow!("找不到程式庫"))?.path);
         let n = git::apply(&project, &root, &base).await?;
+        // 維護 (v0.8): what landed, read from the worktree before it is removed.
+        let changed = git::changed_paths(&root, &base).await.unwrap_or_default();
         git::remove(&project, &root, &branch).await?;
-        self.update_workspace(r, WorkspaceState::Applied, format!("已把 {n} 個檔案的變更套用到程式庫（尚未 commit，請檢查後自行 commit）；隔離工作區已移除。")).await
+        let delivery = self.record_delivery(&r, changed, &base).await;
+        let mut rec = self.update_workspace(r, WorkspaceState::Applied, format!("已把 {n} 個檔案的變更套用到程式庫（尚未 commit，請檢查後自行 commit）；隔離工作區已移除。")).await?;
+        let note = match delivery {
+            Ok(d) => Note { at: now_ms(), level: NoteLevel::Info, text: format!("已建立交付紀錄 {}（docs/agora/{}/delivery.json），之後可在程式庫的「維護」頁回歸驗收、回報問題或延伸。", d.id, rec.id) },
+            Err(e) => Note { at: now_ms(), level: NoteLevel::Warn, text: format!("變更已套用，但交付紀錄沒有建立：{e:#}") },
+        };
+        rec.notes.push(note.clone());
+        self.store.save_session(&rec)?;
+        self.emit(Event::Note { session_id: rec.id.clone(), note });
+        Ok(rec)
     }
 
     pub async fn discard_workspace(&self, id: &str) -> Result<SessionRecord> {

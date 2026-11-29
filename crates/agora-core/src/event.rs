@@ -88,6 +88,10 @@ pub enum Event {
         /// The stage session waiting for your approval, if any.
         awaiting: Option<String>,
     },
+    /// 維護 (v0.8): a project's deliveries or backlog changed.
+    Maintenance {
+        project_id: String,
+    },
 }
 
 impl Event {
@@ -106,12 +110,12 @@ impl Event {
             | Event::Plan { session_id, .. }
             | Event::Workspace { session_id, .. }
             | Event::Pipeline { session_id, .. } => Some(session_id),
-            Event::Quota { .. } | Event::Digest { .. } | Event::Workflow { .. } => None,
+            Event::Quota { .. } | Event::Digest { .. } | Event::Workflow { .. } | Event::Maintenance { .. } => None,
         }
     }
 
     /// Events worth sending on the global (non-session) stream: low volume only.
     pub fn is_global(&self) -> bool {
-        matches!(self, Event::Status { .. } | Event::Quota { .. } | Event::Digest { .. } | Event::Workflow { .. })
+        matches!(self, Event::Status { .. } | Event::Quota { .. } | Event::Digest { .. } | Event::Workflow { .. } | Event::Maintenance { .. })
     }
 }

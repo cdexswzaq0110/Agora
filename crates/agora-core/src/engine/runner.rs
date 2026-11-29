@@ -105,6 +105,7 @@ impl Runner {
 
     pub async fn run(self: Arc<Self>) {
         let result = match self.spec.mode {
+            Mode::Solo if self.spec.recheck.is_some() => self.recheck().await,
             Mode::Solo => self.solo().await,
             Mode::Relay => self.relay().await,
             Mode::Roundtable => self.roundtable().await,

@@ -52,6 +52,101 @@ enum BuildKind {
 impl Runner {
     // ------------------------------------------------------------------ 單人
 
+    // ------------------------------------------------------------------ 回歸驗收 (v0.8)
+
+    /// Judge a delivery's conditions against the code as it is now: run the verification
+    /// command, then one read-only spec review (and its one format retry) with the v0.6
+    /// program-checked format. Never writes; the results go back to the delivery record.
+    pub(super) async fn recheck(self: &Arc<Self>) -> Result<()> {
+        let id = self.spec.recheck.clone().unwrap_or_default();
+        let d = self.engine.store().load_delivery(&id).ok_or_else(|| anyhow::anyhow!("找不到交付紀錄 {id}"))?;
+        let contract = crate::maintenance::contract_of(&d);
+        {
+            // Shown like an approved plan, so the session page lists the conditions.
+            let text = format!(
+                "## 回歸驗收：{}\n\n### 驗收標準\n{}",
+                d.title,
+                d.criteria.iter().enumerate().map(|(i, c)| format!("{}. {}：{}", i + 1, c.id, c.text)).collect::<Vec<_>>().join("\n")
+            );
+            let mut r = self.ctl.record.lock().await;
+            r.plan = Some(Plan {
+                text,
+                approved: true,
+                verify_command: self.spec.verify_command.clone(),
+                decided_at: Some(now_ms()),
+                contract: (!contract.criteria.is_empty()).then(|| contract.clone()),
+                ..Default::default()
+            });
+        }
+        self.persist().await;
+        let verify = match self.spec.verify_command.clone() {
+            Some(cmd) => Some(self.verify(&cmd, 1).await?),
+            None => None,
+        };
+        let verify_ok = verify.as_ref().map(|v| v.ok);
+        if contract.criteria.is_empty() {
+            let ok = verify_ok == Some(true);
+            let grade = if ok { EvidenceGrade::Confirmed } else { EvidenceGrade::Unverified };
+            self.set_verdict(Verdict {
+                outcome: if ok { "verified" } else { "verify_failed" }.into(),
+                headline: if ok { "回歸驗收：沒有驗收條件，驗證指令通過".into() } else { "回歸驗收：驗證指令失敗".into() },
+                grade,
+                summary: "這筆交付沒有驗收條件，只跑了驗證指令。".into(),
+                open_issues: vec![],
+                memory_hint: None,
+            })
+            .await;
+            self.engine.record_recheck(&id, &self.session_id, None, verify_ok, grade).await?;
+            return Ok(());
+        }
+        let fp_verify = crate::git::fingerprint(&self.cwd()).await.ok().flatten();
+        let changed = self.engine.drift_note(&d).await;
+        let ask = prompts::ask_regression_review(&contract, verify.as_ref(), &changed);
+        let reviewer = self.spec.participants[0].clone();
+        let Some(rec) = self.review_attempts(ReviewStage::Spec, 1, &reviewer, &ask, &contract, fp_verify, false).await? else {
+            self.review_unusable(&contract).await?;
+            self.engine.record_recheck(&id, &self.session_id, None, verify_ok, EvidenceGrade::Unverified).await?;
+            return Ok(());
+        };
+        let n = contract.criteria.len();
+        let pass = rec.verdicts.iter().filter(|v| v.verdict == crate::review::AcVerdict::Pass).count();
+        let failed: Vec<String> = rec
+            .verdicts
+            .iter()
+            .filter(|v| v.verdict != crate::review::AcVerdict::Pass)
+            .map(|v| {
+                let text = contract.criteria.iter().find(|c| c.id == v.id).map(|c| c.text.clone()).unwrap_or_default();
+                let why = if v.verdict == crate::review::AcVerdict::Fail { "未通過" } else { "無法確認" };
+                format!("{}【{why}】{}{}", v.id, prompts::headline(&text, 60), if v.evidence.is_empty() && v.reason.is_empty() { String::new() } else { format!("：{}", prompts::headline(if v.evidence.is_empty() { &v.reason } else { &v.evidence }, 80)) })
+            })
+            .collect();
+        let proven = self.engine.reviewer_proven(&reviewer.provider);
+        let all = failed.is_empty() && verify_ok != Some(false);
+        let grade = match (all, verify_ok, proven) {
+            (true, Some(true), true) => EvidenceGrade::Confirmed,
+            (true, _, _) => EvidenceGrade::Inferred,
+            _ => EvidenceGrade::Unverified,
+        };
+        self.set_verdict(Verdict {
+            outcome: if all { "approved" } else { "open_issues" }.into(),
+            headline: format!(
+                "回歸驗收：{pass}/{n} 條通過{}",
+                match verify_ok {
+                    Some(true) => "，驗證指令通過",
+                    Some(false) => "，驗證指令失敗",
+                    None => "（沒有驗證指令）",
+                }
+            ),
+            grade,
+            summary: if all { "目前的程式碼仍符合這筆交付的所有驗收條件。".into() } else { "有條件不再成立：已加入程式庫的維護待辦。".into() },
+            open_issues: failed,
+            memory_hint: None,
+        })
+        .await;
+        self.engine.record_recheck(&id, &self.session_id, Some(&rec.verdicts), verify_ok, grade).await?;
+        Ok(())
+    }
+
     pub(super) async fn solo(self: &Arc<Self>) -> Result<()> {
         if self.spec.access == Access::Write {
             self.ensure_workspace().await;

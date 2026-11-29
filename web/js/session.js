@@ -427,6 +427,7 @@ function workspaceHtml(r) {
       ${ws.state === 'active' ? `<button class="btn small" type="button" id="diffBtn"${S.diffLoading ? ' disabled aria-busy="true"' : ''}>${S.diffLoading ? '載入 diff 中…' : d ? '重新整理 diff' : '查看 diff'}</button>` : ''}
       ${canAct ? '<button class="btn small primary" type="button" id="applyBtn">套用到程式庫（不 commit）</button><button class="btn small danger" type="button" id="discardBtn">丟棄</button>' : ''}
       ${wt && ws.state === 'active' && live(r) ? '<span class="muted">專案結束後才能套用或丟棄</span>' : ''}
+      ${wt && ws.state === 'applied' && r.notes.some((n) => n.text.includes('已建立交付紀錄')) ? `<a class="btn small" href="#/d/d-${esc(r.id.replace(/^s-/, ''))}">交付紀錄與維護 ↗</a>` : ''}
     </div>
     ${d ? diffHtml(d) : ''}
   </section>`;
@@ -531,6 +532,15 @@ function railHtml(r, isLive) {
     <details class="log-box"${logOpen ? ' open' : ''}><summary><h3>過程紀錄 <span class="muted">${log.length}${guards ? ` · 防護 ${guards}` : ''}</span></h3></summary><div class="log">${log.map((l) => `<div class="item ${esc(l.cls)}"><time>${esc(stamp(l.at).slice(11))}</time>${esc(l.text)}</div>`).join('') || '<div class="item">—</div>'}</div></details>`;
 }
 
+/** 維護 (v0.8): a fix, extension or regression check links back to the delivery it is about. */
+function maintCrumb(r) {
+  const KIND = { corrective: '修正', adaptive: '調適', perfective: '改善', preventive: '預防' };
+  const target = r.spec.recheck || r.spec.maintenance?.delivery_id;
+  if (!target && !r.spec.maintenance) return '';
+  const what = r.spec.recheck ? '回歸驗收' : `維護・${KIND[r.spec.maintenance.kind] || ''}`;
+  return `<nav class="team-breadcrumb" aria-label="麵包屑"><a href="#/repo">維護</a><span>›</span>${target ? `<a href="#/d/${esc(target)}">交付紀錄</a><span>›</span>` : ''}<span aria-current="page">${esc(what)}</span></nav>`;
+}
+
 function headHtml(r, isLive) {
   const proj = S.projects.find((p) => p.id === r.spec.project_id);
   const m = MODES[r.spec.mode];
@@ -540,6 +550,7 @@ function headHtml(r, isLive) {
   const stageName = stage ? S.teamInfo?.stages.find((s) => s.kind === stage.kind)?.label || stage.kind : '';
   return `<a class="back" href="#/sessions">← 專案</a>
     ${stage ? `<nav class="team-breadcrumb" aria-label="麵包屑"><a href="#/team">專案團隊</a><span>›</span><a href="#/w/${esc(stage.workflow_id)}">${esc(S.stageWorkflowTitle || stage.workflow_id)}</a><span>›</span><span aria-current="page">${esc(stageName)}</span></nav>` : ''}
+    ${maintCrumb(r)}
     <p class="eyebrow">${m.en} · ${m.zh}${proj ? ' · ' + esc(proj.name) : ''} · ${esc(stamp(r.created_at))}${r.spec.blind ? ' · 盲審' : ''}${r.spec.group_id ? ` · <a href="#/x/${esc(r.spec.group_id)}">同題比較 ↗</a>` : ''}</p>
     <h1 id="sTitle" tabindex="-1">${esc(r.title)}</h1>
     <div class="toolbar">

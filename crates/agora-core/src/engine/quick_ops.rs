@@ -173,7 +173,9 @@ impl Engine {
         };
         let mut spec = quick::spec_for(preset, &project.id, &req.prompt, builder, reviewer, verify_command.clone(), req.isolate.unwrap_or(true));
         spec.title = req.title.clone();
-        let session = self.start(spec).await?;
+        spec.maintenance = req.maintenance.clone();
+        // Maintenance sessions are started by the engine itself (`start_maintenance`).
+        let session = if spec.maintenance.is_some() { self.start_session(spec).await? } else { self.start(spec).await? };
         Ok(QuickStarted { session, project, preset, verify_command, verify_source, verify_reason, notes })
     }
 }
