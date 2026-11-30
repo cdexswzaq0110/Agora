@@ -11,16 +11,18 @@ let active = 0;
 let commands = [];
 
 const base = () => [
-  { id: 'home', label: '前往專案', search: 'sessions 專案 session', run: () => { location.hash = '#/sessions'; } },
-  { id: 'team', label: '前往團隊', search: 'team 專案 工作流 workflow home 首頁', run: () => { location.hash = '#/'; } },
+  { id: 'home', label: '前往專案', search: 'home sessions 專案 session 首頁 交付 deliver', run: () => { location.hash = '#/'; } },
+  { id: 'issues', label: '前往議題', search: 'issues idea 議題 想法 討論', run: () => { location.hash = '#/issues'; } },
+  { id: 'repo', label: '前往維護', search: 'repo maintenance 維護 交付紀錄 回歸', run: () => { location.hash = '#/repo'; } },
+  { id: 'team', label: '深入規劃（18 人專案團隊）', search: 'team 團隊 工作流 workflow 深入 規劃', run: () => { location.hash = '#/team'; } },
   { id: 'digest', label: '前往情報', search: 'digest 技術情報', run: () => { location.hash = '#/digest'; } },
   { id: 'usage', label: '前往用量', search: 'usage 配額', run: () => { location.hash = '#/usage'; } },
   { id: 'skills', label: 'Skills', search: 'skills 方法 能力 審查', run: () => { location.hash = '#/skills'; } },
   { id: 'phone', label: '手機連線（步驟、QR code、配對碼）', search: 'phone mobile iphone android tailscale qr 手機 配對 連線', run: () => { location.hash = '#/settings/phone'; } },
   { id: 'settings', label: '前往設定', search: 'settings preferences', run: () => { location.hash = '#/settings'; } },
   { id: 'new', label: '開新專案', search: 'new session prompt 新增 開始', run: () => {
-    location.hash = '#/sessions';
-    const focus = () => document.querySelector('#prompt')?.focus();
+    location.hash = '#/';
+    const focus = () => document.querySelector('#quickPrompt')?.focus();
     setTimeout(focus, 0); setTimeout(focus, 250);
   } },
   { id: 'theme', label: '切換主題', search: 'theme light dark 自動 淺色 深色', run: () => document.dispatchEvent(new CustomEvent('agora:cycletheme')) },

@@ -2,20 +2,20 @@
 
 在 VS Code 裡把寫程式的工作交給 Agora：**Claude Code 實作、Codex 審查**，在隔離的 git worktree 完成並跑專案自己的測試；你在 VS Code 的 diff 編輯器看過變更，再按「套用」。只用你的 CLI 訂閱額度，Agora 不替你 commit。
 
-## 兩種一鍵預設
+## 兩個按鈕（0.9）
 
-| 預設 | 流程 | 會停下來等你嗎 |
+| 按鈕 | 流程 | 會停下來等你嗎 |
 |---|---|---|
-| **快速修改** | 執行者實作 → 跑測試 → 另一家模型審查，最多修訂一次 | 不會。完成後你決定要不要套用 |
-| **完整交付** | 先產出附驗收條件的方案 → **你核准** → 實作 → 跑測試 → 依驗收條件逐條審查 | 會，在方案完成時 |
+| **交給 Agent 團隊**（專案） | 需求分析 → 垂直切片設計 → **你核准** → 每片實作並跑測試 → 依驗收標準逐條驗收 | 預設會，在文件完成時；取消勾選「核准後才實作」就全自動（需要伺服器 0.9.0 以上） |
+| **小修改** | 執行者實作 → 跑測試 → 另一家模型審查，最多修訂一次 | 不會。完成後你決定要不要套用 |
 
 驗證指令會依專案自動偵測（`Cargo.toml` → `cargo test`、`package.json` 的 `scripts.test` → `npm test`／`pnpm test`／`yarn test`、Python → `pytest`、`go.mod` → `go test ./...`），可以在面板裡修改；清空＝不驗證（結論最高只到「推論」）。
 
 ## 使用
 
 1. 左側活動列點 **Agora** 圖示（或 `Ctrl+Alt+A`）。
-2. 寫下要做的事，按「快速修改」或「完整交付」。`Ctrl+Enter`＝快速修改。
-3. 面板即時顯示每一則發言、驗證結果與審查結論；完整交付會在方案完成時跳出通知，在面板裡核准、要求修訂或只保留方案。
+2. 寫下要做什麼、做完長什麼樣，按「交給 Agent 團隊」或「小修改」。`Ctrl+Enter`＝小修改。
+3. 面板即時顯示每一則發言、驗證結果與審查結論；專案會在需求分析與設計文件完成時跳出通知（文件開在編輯器裡可以直接改），在面板裡核准、要求修訂或只保留文件。
 4. 完成後點變更的檔案，用 VS Code 的 diff 編輯器比較「目前 ↔ Agent 的版本」；按「套用到資料夾」會變成未 commit 的修改（已加入暫存區），或按「丟棄」。
 
 編輯器裡選取程式碼 → 右鍵「Agora：把選取的程式碼交辦給 Agent…」，會把檔案與行號帶進任務。
@@ -56,7 +56,7 @@
 
 ```bash
 python -I scripts/package_vscode.py                       # → target/agora-vscode-<版本>.vsix（只用標準函式庫）
-code --install-extension target/agora-vscode-0.8.1.vsix
+code --install-extension target/agora-vscode-0.9.0.vsix
 # 端到端測試：示範模式（模擬模型，不花額度）
 cargo run -p agora-server -- --demo --port 4799 --data <暫存資料夾>
 node vscode/test/e2e.mjs http://127.0.0.1:4799 <一個 git 程式庫資料夾>

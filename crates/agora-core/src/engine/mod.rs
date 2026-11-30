@@ -13,12 +13,16 @@ mod assistant;
 mod team_ops;
 mod quick_ops;
 mod maint_ops;
+mod delete_ops;
+mod issue_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
 pub use ops::Experiment;
 pub use team_ops::{NewWorkflow, OverCap};
 pub use quick_ops::{PresetInfo, QuickPreview, QuickStarted};
 pub use maint_ops::{ChangeRequest, DeliveryView, MaintenanceView, NewItem, RepoHealth};
+pub use delete_ops::Deleted;
+pub use issue_ops::{NewIssue, PromoteIssue};
 
 use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};

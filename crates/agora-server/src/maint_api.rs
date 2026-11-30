@@ -64,3 +64,60 @@ pub(crate) async fn recheck_delivery(State(st): State<AppState>, Path(id): Path<
 pub(crate) async fn change_delivery(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<ChangeRequest>) -> ApiResult<Value> {
     Ok(Json(json!(st.engine.start_change(&id, b).await?)))
 }
+
+// ------------------------------------------------------------------ deleting (v0.8.2)
+// Only Agora's records go; folders and files on disk are never touched.
+
+pub(crate) async fn delete_session(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.delete_session(&id).await?)))
+}
+
+pub(crate) async fn delete_workflow(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.delete_workflow(&id).await?)))
+}
+
+pub(crate) async fn delete_project(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.delete_project(&id).await?)))
+}
+
+// ------------------------------------------------------------------ 議題 (v0.9)
+
+#[derive(Deserialize)]
+pub(crate) struct IssueQuery {
+    #[serde(default)]
+    project: Option<String>,
+}
+
+pub(crate) async fn list_issues(State(st): State<AppState>, Query(q): Query<IssueQuery>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.issues(q.project.as_deref()))))
+}
+
+pub(crate) async fn create_issue(State(st): State<AppState>, Json(b): Json<agora_core::engine::NewIssue>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.create_issue(b)?)))
+}
+
+pub(crate) async fn get_issue(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+    st.engine.issue(&id).map(|i| Json(json!(i))).map_err(|e| ApiError::not_found(format!("{e:#}")))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct IssuePatch {
+    status: agora_core::issues::IssueStatus,
+}
+
+pub(crate) async fn update_issue(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<IssuePatch>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.set_issue_status(&id, b.status)?)))
+}
+
+pub(crate) async fn delete_issue(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+    st.engine.delete_issue(&id)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+pub(crate) async fn discuss_issue(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.discuss_issue(&id).await?)))
+}
+
+pub(crate) async fn promote_issue(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<agora_core::engine::PromoteIssue>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.promote_issue(&id, b).await?)))
+}

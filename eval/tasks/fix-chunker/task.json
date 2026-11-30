@@ -1,0 +1,8 @@
+{
+  "id": "fix-chunker",
+  "title": "切塊漏掉最後一段、重疊會無窮迴圈",
+  "size": "small",
+  "kind": "bugfix",
+  "time_limit_min": 15,
+  "verify": "python -m pytest -q"
+}

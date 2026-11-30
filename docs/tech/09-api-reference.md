@@ -63,7 +63,31 @@
 | 方法 | 路徑 | 權限 | 說明 |
 |---|---|---|---|
 | GET | `/api/quick/preview?project_id=\|path=` | P | `{project_id, path, verify:{command,reason}\|null, builder, reviewer, presets:[{id,label,description}], notes}`；不建立任何東西（`path` 還不是程式庫時 `project_id` 是 null） |
-| POST | `/api/quick` | P | `{project_id? \| path?, preset:"fast"\|"full", prompt, verify_command?, builder?, reviewer?, isolate?, title?}` → `{session, project, preset, verify_command, verify_source:"detected"\|"given"\|"none", verify_reason, notes}`。`verify_command` 沒帶或 null＝偵測、`""`＝不驗證；`path` 找不到對應的程式庫時以資料夾名稱建立 |
+| POST | `/api/quick` | P | `{project_id? \| path?, preset:"deliver"\|"fast"\|"full", prompt, verify_command?, builder?, reviewer?, isolate?, title?, auto_approve?}` → `{session, project, preset, verify_command, verify_source:"detected"\|"given"\|"none", verify_reason, notes}`。`verify_command` 沒帶或 null＝偵測、`""`＝不驗證；`path` 找不到對應的程式庫時以資料夾名稱建立。`deliver`（專案）沒有驗證指令時改用設計文件「驗證指令」段落的第一個指令；`auto_approve: true`（v0.9，只對 `deliver`）不停在核准關卡 |
+
+## 議題（v0.9）
+
+議題是還說不出「做完長什麼樣」的想法：`{id, project_id, title, text, status:"idea"|"discussing"|"promoted"|"closed", discussions:[session id], project_session, created_at, updated_at}`，存在 `issues/<id>.json`。
+
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/issues?project=` | P | 新的在前；`project` 只列一個程式庫 |
+| POST | `/api/issues` | P | `{project_id?, title?, text}` → 議題；沒帶程式庫用第一個，沒帶標題取想法的開頭 |
+| GET | `/api/issues/{id}` | P | 一個議題 |
+| POST | `/api/issues/{id}` | P | `{status:"idea"\|"closed"}`：重新打開或先擱置 |
+| DELETE | `/api/issues/{id}` | P | 只刪議題本身；它的討論與專案保留 |
+| POST | `/api/issues/{id}/discuss` | P | Claude 和 Codex 圓桌討論（唯讀、2 輪、有整合者），目標是講出 3–6 條可驗證的驗收標準 → session |
+| POST | `/api/issues/{id}/promote` | P | `{verify_command?, auto_approve?}` → 同 `/api/quick` 的回應；以 `deliver` 開專案，帶入想法與最近一次完成的討論結論（「## 討論結論」） |
+
+## 刪除（v0.8.2）
+
+只刪 Agora 的紀錄，**不會刪資料夾裡的任何檔案**；還沒套用的隔離工作區（在 Agora 的資料夾裡）會一起丟棄。正在進行（或停在核准關卡）的專案要先停止。
+
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| DELETE | `/api/sessions/{id}` | P | 刪除一個專案紀錄 → `{sessions, workflows, deliveries, worktrees}`；專案團隊的階段要刪整個工作流 |
+| DELETE | `/api/workflows/{id}` | P | 刪除工作流與它的階段紀錄（已交給工作坊的任務是一般專案，不刪） |
+| DELETE | `/api/projects/{id}` | P | 從 Agora 移除程式庫與它的專案、議題、工作流、交付紀錄、維護待辦；最後一個移除後會補回沙盒。資料夾不動，加回來時交付紀錄從 `docs/agora/` 匯入 |
 
 ## 維護（v0.8）
 

@@ -1,0 +1,8 @@
+{
+  "id": "proj-ticket-triage",
+  "title": "工單分流命令列：去重、分類、報表、錯誤處理",
+  "size": "large",
+  "kind": "project",
+  "time_limit_min": 45,
+  "verify": "python -m pytest -q"
+}

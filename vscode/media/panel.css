@@ -70,3 +70,7 @@ ul.hits { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .acs .mark.ok { color: var(--vscode-charts-green, #3fb950); }
 .acs .mark.bad { color: var(--vscode-errorForeground); }
 .acs .mark.warn { color: var(--vscode-editorWarning-foreground); }
+
+/* v0.9: 核准後才實作 */
+.check { display: flex; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0.2rem; cursor: pointer; }
+.check input { margin: 0; }

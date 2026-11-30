@@ -20,3 +20,4 @@
 | 0014 | [在 Windows 用 Python 文字模式改檔，會把 LF 換成 CRLF](0014-python-text-mode-writes-crlf-on-windows.md) | 已確認 | 腳本改檔一律 `newline=''`；`CRLF will be replaced` 警告不能略過 |
 | 0015 | [在這個環境用 Bash heredoc 跑 Python，反斜線會被減半](0015-bash-heredoc-halves-backslashes.md) | 已確認 | 含反斜線的改檔腳本寫成檔案再執行；`PYTHONUTF8=1` |
 | 0016 | [連接埠綁不上，不代表已經有另一個 Agora 在跑](0016-a-refused-port-is-not-another-instance.md) | 已確認 | 綁不上時先問 `/api/whoami`；改用備用埠並通知；單一實例 |
+| 0017 | [查額度的 `codex app-server` 會順手升級外掛市集，被我們砍在 git 啟動中途](0017-codex-probe-killed-git-mid-startup.md) | 已確認 | 探測用的 app-server 帶 `-c features.plugins=false`；只讀資料的子行程要關掉啟動時的背景工作 |

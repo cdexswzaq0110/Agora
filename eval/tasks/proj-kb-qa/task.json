@@ -1,0 +1,8 @@
+{
+  "id": "proj-kb-qa",
+  "title": "不靠框架的知識庫問答（引用、拒答、命令列）",
+  "size": "large",
+  "kind": "project",
+  "time_limit_min": 45,
+  "verify": "python -m pytest -q"
+}

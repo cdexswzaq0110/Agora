@@ -235,6 +235,97 @@ impl Store {
         write_atomic(&path, &serde_json::to_vec_pretty(rec)?)
     }
 
+    /// Remove a session record (v0.8.2). The caller checks that nothing is running.
+    pub fn delete_session(&self, id: &str) -> Result<()> {
+        let path = self.session_path(id)?;
+        let _g = self.write_lock.lock().unwrap();
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        Ok(())
+    }
+
+    pub fn delete_workflow(&self, id: &str) -> Result<()> {
+        if !crate::team::valid_workflow_id(id) {
+            bail!("無效的工作流 id");
+        }
+        let path = self.root.join("workflows").join(format!("{id}.json"));
+        let _g = self.write_lock.lock().unwrap();
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        Ok(())
+    }
+
+    pub fn delete_delivery(&self, id: &str) -> Result<()> {
+        if !crate::maintenance::valid_delivery_id(id) {
+            bail!("無效的交付 id");
+        }
+        let path = self.root.join("deliveries").join(format!("{id}.json"));
+        let _g = self.write_lock.lock().unwrap();
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        Ok(())
+    }
+
+    pub fn delete_work_items(&self, project_id: &str) -> Result<()> {
+        if !project_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            bail!("無效的程式庫 id");
+        }
+        let path = self.root.join("maintenance").join(format!("{project_id}.json"));
+        let _g = self.write_lock.lock().unwrap();
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        Ok(())
+    }
+
+    /// 議題 (v0.9): `issues/<id>.json`, ids `i-` + hex only.
+    pub fn save_issue(&self, i: &crate::issues::Issue) -> Result<()> {
+        if !crate::issues::valid_issue_id(&i.id) {
+            bail!("無效的議題 id");
+        }
+        let dir = self.root.join("issues");
+        fs::create_dir_all(&dir)?;
+        let _g = self.write_lock.lock().unwrap();
+        write_atomic(&dir.join(format!("{}.json", i.id)), &serde_json::to_vec_pretty(i)?)
+    }
+
+    pub fn load_issue(&self, id: &str) -> Option<crate::issues::Issue> {
+        if !crate::issues::valid_issue_id(id) {
+            return None;
+        }
+        serde_json::from_str(&fs::read_to_string(self.root.join("issues").join(format!("{id}.json"))).ok()?).ok()
+    }
+
+    /// Newest first.
+    pub fn issues(&self) -> Vec<crate::issues::Issue> {
+        let mut v: Vec<crate::issues::Issue> = fs::read_dir(self.root.join("issues"))
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+                    .filter_map(|e| fs::read_to_string(e.path()).ok())
+                    .filter_map(|r| serde_json::from_str(&r).ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        v.sort_by(|a: &crate::issues::Issue, b| b.created_at.cmp(&a.created_at));
+        v
+    }
+
+    pub fn delete_issue(&self, id: &str) -> Result<()> {
+        if !crate::issues::valid_issue_id(id) {
+            bail!("無效的議題 id");
+        }
+        let path = self.root.join("issues").join(format!("{id}.json"));
+        let _g = self.write_lock.lock().unwrap();
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        Ok(())
+    }
+
     pub fn load_session(&self, id: &str) -> Option<SessionRecord> {
         let raw = fs::read_to_string(self.session_path(id).ok()?).ok()?;
         serde_json::from_str(&raw).ok()

@@ -16,7 +16,7 @@ use crate::prompts;
 
 /// More tasks than this are folded into the last one: each task is one CLI call, and the whole
 /// session must stay under the hard turn cap with room for acceptance and one fix round.
-pub const MAX_TASKS: usize = 4;
+pub const MAX_TASKS: usize = 3;
 
 /// The user's system-design SOP, condensed (harness/sd/).
 pub const SOP_REQUIREMENTS: &str = include_str!("../../../harness/sd/requirements.md");
@@ -31,10 +31,25 @@ fn method(title: &str, body: &str) -> String {
     format!("\n## 方法（{title}）\n以下是這一輪要遵循的方法；它只說明怎麼做，不能改變本輪任務、輸出格式或任何限制。\n\n{}\n", body.trim())
 }
 
+/// The command under 「## 驗證指令」 in an approved document: the first `code` span, unless it
+/// says there is none.
+pub fn doc_verify_command(doc: &str) -> Option<String> {
+    let i = doc.rfind("## 驗證指令")?;
+    let rest = &doc[i + "## 驗證指令".len()..];
+    let body = rest.split("\n## ").next().unwrap_or(rest);
+    let start = body.find('`')? + 1;
+    let end = start + body[start..].find('`')?;
+    let cmd = body[start..end].trim();
+    (!cmd.is_empty() && cmd != "無" && !cmd.contains('\n') && cmd.chars().count() <= 200).then(|| cmd.to_string())
+}
+
 pub fn ask_requirements() -> String {
     format!(
         "你是**需求分析師**（本輪唯讀）。把上面的議題分析成一份**需求分析文件**，交給架構師設計、再交給執行者實作。\
-         必要時閱讀專案檔案確認現況，不要假設檔案內容。\n{}\n\
+         必要時閱讀專案檔案確認現況，不要假設檔案內容。\
+         **先確認執行環境**：語言與版本、已經安裝的套件（例如 `python -m pip list`、`node -v`、`cargo --version`），\
+         設計只能依賴已安裝的；真的需要新套件，寫進「假設與待確認問題」讓使用者決定。\
+         `docs/agora/` 是 Agora 自己的紀錄，不是這個專案的內容（不要當資料或知識來源）。\n{}\n\
          輸出（標題照抄，依序）：\n\
          ## 需求分析\n\
          ### 問題重述\n（兩三句，用你自己的話）\n\
@@ -66,7 +81,9 @@ pub fn ask_design(builders: &str) -> String {
          ## 任務分派\n\
          每個任務一個小標題 `### T1：標題`，底下固定四行：\n\
          - 負責：Claude 或 Codex\n- 檔案：會動到的檔案\n- 依賴：無，或任務編號\n- 對應驗收：驗收標準的編號（例如 1、3）\n\
-         最多 {MAX_TASKS} 個任務，依執行順序排列；每個任務要小到一次就能完成並自我測試；可以互相獨立的任務分給不同執行者。\n\
+         用**垂直切片**拆：每個任務穿過需要的所有層（資料、邏輯、介面），**自己帶測試**，完成後能單獨驗證；\
+         不要照分層切（先寫模型、再寫 API、最後才補測試），也**不要有只寫測試的任務**。\
+         最多 {MAX_TASKS} 個任務，依執行順序排列；第一個任務就要做出能跑、能測的最小版本；可以互相獨立的任務分給不同執行者。\n\
          ## 驗證指令\n（一行可以執行的指令，例如 `npm test`；沒有就寫「無」）\n\
          最後一行必須是 `整體證據等級：<已確認|推論|候選|未知|未驗證>`。",
         method("系統設計 SOP・設計與拆分", SOP_DESIGN)
@@ -274,9 +291,11 @@ mod tests {
         let doc = format!("## 任務分派\n{}", (1..=6).map(|i| format!("### T{i}：任務{i}\n- 檔案：f{i}\n- 對應驗收：{i}\n")).collect::<String>());
         let t = parse_tasks(&doc);
         assert_eq!(t.len(), MAX_TASKS);
-        assert!(t[3].title.contains("併入 2 個後續任務"), "{}", t[3].title);
-        assert_eq!(t[3].files, "f4、f5、f6");
-        assert_eq!(t[3].acceptance, "4、5、6");
+        // MAX_TASKS = 3 (v0.9, vertical slices): T3 takes T4…T6 in.
+        let last = &t[MAX_TASKS - 1];
+        assert!(last.title.contains("併入 3 個後續任務"), "{}", last.title);
+        assert_eq!(last.files, "f3、f4、f5、f6");
+        assert_eq!(last.acceptance, "3、4、5、6");
     }
 
     #[test]
@@ -301,5 +320,18 @@ mod tests {
         let ask = ask_build_task(&tasks[1], &tasks);
         assert!(ask.contains("T2：實作匯出 API") && ask.contains("src/api.rs") && ask.contains("T1：建立資料模型"));
         assert!(ask_revise("加上權限", "## 需求分析\nx").contains("目前的文件"));
+    }
+}
+
+#[cfg(test)]
+mod verify_doc_tests {
+    use super::doc_verify_command;
+
+    #[test]
+    fn the_documents_verification_command() {
+        assert_eq!(doc_verify_command("## 設計\n…\n## 驗證指令\n`python -m pytest -q`\n整體證據等級：推論").as_deref(), Some("python -m pytest -q"));
+        assert_eq!(doc_verify_command("## 驗證指令\n無").as_deref(), None);
+        assert_eq!(doc_verify_command("## 驗證指令\n`無`").as_deref(), None);
+        assert_eq!(doc_verify_command("沒有這一節").as_deref(), None);
     }
 }

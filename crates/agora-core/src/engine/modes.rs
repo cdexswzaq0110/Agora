@@ -425,9 +425,21 @@ impl Runner {
         same_family: bool,
     ) -> Result<Option<ReviewRecord>> {
         let wt = self.cwd();
+        let mut rejected: Vec<String> = vec![];
         for attempt in 1..=2u32 {
             let fp_before = crate::git::fingerprint(&wt).await.ok().flatten();
-            let ask = if attempt == 1 { ask.to_string() } else { format!("{ask}\n\n上一個回覆無法採用（格式或版本問題）。請嚴格依照格式重新輸出。") };
+            // The retry says exactly what was rejected (v0.8.2: a real run repeated the same
+            // mistake twice when told only "format problem").
+            let ask = if attempt == 1 {
+                ask.to_string()
+            } else {
+                let rounds: Vec<String> = self.ctl.record.lock().await.verify_runs.iter().map(|v| v.round.to_string()).collect();
+                format!(
+                    "{ask}\n\n上一個回覆被程式拒收，原因：\n{}\n請修正這些問題後重新輸出完整的 review.result：`path` 寫工作區裡真的存在的相對路徑（多個檔案用逗號分隔，可以加 :行號）；`verify_round` 只能是 {}。",
+                    rejected.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n"),
+                    if rounds.is_empty() { "（這次沒有驗證紀錄，不要用 command）".to_string() } else { rounds.join("、") }
+                )
+            };
             // Minimal context: no transcript (red-team #7) — the reviewer reads the work itself.
             let t = self.turn(self.plan(reviewer, Role::Reviewer, round, ask, Access::ReadOnly).with_skills(skills::skills_for(None, if stage == ReviewStage::Spec { Op::SpecReview } else { Op::QualityReview })), 0).await?;
             let fp_after = crate::git::fingerprint(&wt).await.ok().flatten();
@@ -470,6 +482,7 @@ impl Runner {
             }
             let what = if stage == ReviewStage::Spec { "規格審查" } else { "品質審查" };
             self.note(NoteLevel::Warn, format!("{what}第 {attempt} 次回覆不採用：{}", problems.join("；"))).await;
+            rejected = problems;
         }
         Ok(None)
     }
@@ -954,6 +967,14 @@ impl Runner {
                     if let Some(v) = verify_command.map(|v| v.trim().to_string()) {
                         plan.verify_command = (!v.is_empty()).then_some(v);
                     }
+                    // v0.9: nothing given (a new folder detects nothing) → the command the
+                    // architect wrote under 「## 驗證指令」, said in the log.
+                    if plan.verify_command.is_none() && self.spec.verify_command.is_none() && !self.spec.plan_only {
+                        if let Some(cmd) = crate::pipeline::doc_verify_command(&plan.text) {
+                            self.note(NoteLevel::Info, format!("沒有指定驗證指令：改用文件「驗證指令」寫的 `{cmd}`。")).await;
+                            plan.verify_command = Some(cmd);
+                        }
+                    }
                     plan.approved = true;
                     plan.decided_at = Some(now_ms());
                     // v0.6: seal the acceptance contract from exactly the approved text.
@@ -982,7 +1003,17 @@ impl Runner {
                     )
                     .await;
                     if self.spec.plan_only {
-                        self.plan_verdict(&plan, "方案已核准（本專案只產出方案，不實作）").await;
+                        // Say what happened and what comes next, not just "no build" (v0.8.2).
+                        let headline = match &self.spec.stage {
+                            Some(st) => format!(
+                                "「{}」已核准（第 {}／{} 階段）——這一階段只產出文件；回到工作流開始下一階段",
+                                st.kind.label(),
+                                st.kind.index() + 1,
+                                crate::team::StageKind::ALL.len()
+                            ),
+                            None => "方案已核准（這個專案設定為只產出方案；要實作請到「專案」頁按「交給 Agent 團隊」）".to_string(),
+                        };
+                        self.plan_verdict(&plan, &headline).await;
                         return Ok(false);
                     }
                     return Ok(true);

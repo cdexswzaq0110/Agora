@@ -101,6 +101,17 @@ pub fn parse_account(result: &Value) -> AccountInfo {
     }
 }
 
+/// Arguments for the short-lived probe `app-server`.
+///
+/// `features.plugins=false`: on startup app-server auto-upgrades every configured Git plugin
+/// marketplace (`git ls-remote` → `git clone`) in a background thread. The probe needs none of
+/// it, and `app_server_call` kills the tree as soon as the answers arrive — mid-`git` startup,
+/// which Windows reports as a "git.exe - 0xc0000142" error dialog every refresh (lessons/0017).
+/// The override only applies to this process; the user's own Codex keeps its plugins.
+pub fn app_server_args() -> Vec<String> {
+    ["-c", "features.plugins=false", "app-server"].map(String::from).to_vec()
+}
+
 /// Spawn `codex app-server`, do the `initialize` handshake, send each `(method, params)`, and
 /// collect each response by method name.
 ///
@@ -113,7 +124,7 @@ pub async fn app_server_call(
     timeout: Duration,
 ) -> anyhow::Result<HashMap<String, Result<Value, String>>> {
     let mut cmd = proc::command(exe);
-    cmd.arg("app-server");
+    cmd.args(app_server_args());
     let mut child = cmd.spawn().context("無法啟動 codex app-server")?;
     let mut stdin = child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?;
     let stdout = child.stdout.take().ok_or_else(|| anyhow!("no stdout"))?;
@@ -568,6 +579,13 @@ impl Provider for CodexCli {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn probe_app_server_skips_plugin_startup_tasks() {
+        // The `-c` must come before the subcommand and turn off the feature that gates the
+        // marketplace auto-upgrade (codex-rs/core-plugins manager.rs, rust-v0.147.0).
+        assert_eq!(app_server_args(), ["-c", "features.plugins=false", "app-server"]);
+    }
 
     #[test]
     fn model_not_found_is_flagged_and_readable() {

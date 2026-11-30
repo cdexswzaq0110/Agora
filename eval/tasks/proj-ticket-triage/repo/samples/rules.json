@@ -1,0 +1,7 @@
+{
+  "categories": {
+    "billing": ["refund", "charge", "invoice"],
+    "bug": ["crash", "error", "閃退"],
+    "account": ["password", "login", "email"]
+  }
+}

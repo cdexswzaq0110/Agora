@@ -244,10 +244,10 @@ class Controller {
     const pid = this.preview && this.preview.project_id;
     if (!pid) throw new Error('這個資料夾還沒有交付過；先用上面的流程交辦一次工作');
     const kinds = [
-      { label: '修正', description: '缺陷：先寫會失敗的測試再修（快速修改）', kind: 'corrective' },
-      { label: '改善', description: '新功能或行為改變：舊條件仍要成立（完整流程）', kind: 'perfective' },
-      { label: '預防', description: '重構、補測試、還技術債：行為不能變（完整流程）', kind: 'preventive' },
-      { label: '調適', description: '環境、相依套件或外部介面改變（完整流程）', kind: 'adaptive' },
+      { label: '修正', description: '缺陷：先寫會失敗的測試再修（小修改）', kind: 'corrective' },
+      { label: '改善', description: '新功能或行為改變：舊條件仍要成立（Agent 團隊）', kind: 'perfective' },
+      { label: '預防', description: '重構、補測試、還技術債：行為不能變（Agent 團隊）', kind: 'preventive' },
+      { label: '調適', description: '環境、相依套件或外部介面改變（Agent 團隊）', kind: 'adaptive' },
     ];
     const kind = await vscode.window.showQuickPick(kinds, { title: `回報 ${f.rel} 的問題`, placeHolder: '類型' });
     if (!kind) return;
@@ -526,6 +526,8 @@ class Controller {
           reviewer: cfg().get('reviewer') || undefined,
         };
         if (m.verify !== null && m.verify !== undefined) body.verify_command = m.verify;
+        // 全自動 (server 0.9+): no stop at the approval gate. Older servers ignore the field.
+        if (m.auto === true && m.preset === 'deliver') body.auto_approve = true;
         const r = await this.client.start(body);
         this.post({ type: 'started' });
         if (!this.preview || !this.preview.project_id) this.preview = { ...(this.preview || {}), project_id: r.project.id, path: r.project.path };

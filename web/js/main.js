@@ -14,6 +14,7 @@ import { initShortcuts } from './shortcuts.js';
 import { initMotion, pageEnter } from './motion.js';
 import { initCommandPalette } from './cmdk.js';
 import { renderSkills } from './skills.js';
+import { renderIssues } from './issues.js';
 import { renderRepo, renderDelivery, onMaintenanceEvent, leaveMaintenance } from './repo.js';
 
 const view = () => $('#view');
@@ -42,16 +43,18 @@ async function route() {
   let m;
   if ((m = hash.match(/^#\/s\/([\w-]+)/))) { setNav('home'); await renderSession(m[1]); }
   else if ((m = hash.match(/^#\/x\/([\w-]+)/))) { setNav('home'); await renderExperiment(m[1]); }
-  else if ((m = hash.match(/^#\/w\/([\w-]+)/))) { setNav('team'); await renderWorkflow(m[1]); }
+  else if ((m = hash.match(/^#\/w\/([\w-]+)/))) { setNav('issues'); await renderWorkflow(m[1]); }
   else if ((m = hash.match(/^#\/d\/([\w-]+)/))) { setNav('repo'); await renderDelivery(m[1]); }
   else if (hash.startsWith('#/repo')) { setNav('repo'); await renderRepo(); }
-  else if (hash.startsWith('#/sessions')) { setNav('home'); await renderHome(); }
+  else if (hash.startsWith('#/issues')) { setNav('issues'); await renderIssues(); }
+  // 深入規劃 (the 18-role, five-stage team) is reached from 議題; no longer the home page.
+  else if (hash.startsWith('#/team')) { setNav('issues'); await renderTeam(); }
   else if (hash.startsWith('#/digest')) { setNav('digest'); await renderDigest(); }
   else if (hash.startsWith('#/usage')) { setNav('usage'); await renderUsage(); }
   else if (hash.startsWith('#/skills')) { setNav(''); await renderSkills(); }
   else if (hash.startsWith('#/settings')) { setNav('settings'); await renderSettings(); }
-  // v0.5: the project team is the home page (`#/`, and the older `#/team`).
-  else { setNav('team'); await renderTeam(); }
+  // v0.9: 專案 is the home page (`#/`, and the older `#/sessions`).
+  else { setNav('home'); await renderHome(); }
   pageEnter();
   focusHeading();
 }

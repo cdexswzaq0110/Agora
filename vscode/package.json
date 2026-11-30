@@ -2,7 +2,7 @@
   "name": "agora-vscode",
   "displayName": "Agora Agent",
   "description": "在 VS Code 裡把寫程式的工作交給 Agora：Claude Code 實作、Codex 審查，在隔離的 git worktree 完成並驗證，你看過 diff 再套用。只用 CLI 訂閱額度。",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "publisher": "cdexswzaq0110",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/cdexswzaq0110/Agora" },

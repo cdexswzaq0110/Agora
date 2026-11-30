@@ -1,0 +1,8 @@
+{
+  "id": "fix-tokenize",
+  "title": "搜尋分詞不支援中文",
+  "size": "small",
+  "kind": "bugfix",
+  "time_limit_min": 15,
+  "verify": "python -m pytest -q"
+}

@@ -20,17 +20,17 @@
   app.innerHTML = `
     <div id="server"></div>
     <section class="card" id="composer">
-      <div class="row between"><b>交辦給 Agent</b><span class="muted small" id="folderBox"></span></div>
-      <textarea id="task" rows="4" placeholder="要改什麼？例：修好空白密碼時登入頁的錯誤，並補上測試（Ctrl+Enter＝快速修改）"></textarea>
+      <div class="row between"><b>新專案</b><span class="muted small" id="folderBox"></span></div>
+      <textarea id="task" rows="4" placeholder="要做什麼、做完長什麼樣？例：修好空白密碼時登入頁的錯誤，並補上測試（Ctrl+Enter＝小修改）"></textarea>
       <label class="small muted" for="verify">驗證指令</label>
       <input id="verify" type="text" spellcheck="false" autocomplete="off" placeholder="偵測中…">
       <p class="small muted" id="who"></p>
+      <label class="small check"><input id="gate" type="checkbox" checked> 核准後才實作（建議）</label>
       <div class="row wrap">
-        <button id="deliver" class="primary" type="button">完整流程</button>
-        <button id="fast" type="button">快速修改</button>
-        <button id="full" type="button">完整交付</button>
+        <button id="deliver" class="primary" type="button">交給 Agent 團隊</button>
+        <button id="fast" type="button">小修改</button>
       </div>
-      <p class="small muted" id="desc">完整流程：需求分析 → 設計與任務分派 → 你核准文件 → 執行者分工實作 → 測試 → 依驗收標準逐條驗收。快速修改：直接實作 → 測試 → 審查，不停下來。</p>
+      <p class="small muted" id="desc">交給 Agent 團隊：需求分析 → 切片設計 → 你核准 → 每片實作並測試 → 逐條驗收。小修改：很小、很明確的改動，直接實作 → 測試 → 審查，不停下來。</p>
     </section>
     <div id="flash" class="flash" hidden></div>
     <section id="file"></section>
@@ -45,7 +45,6 @@
   verify.addEventListener('input', () => { verifyTouched = true; });
   $('#deliver').addEventListener('click', () => start('deliver'));
   $('#fast').addEventListener('click', () => start('fast'));
-  $('#full').addEventListener('click', () => start('full'));
 
   function start(preset) {
     if (busy) return;
@@ -56,7 +55,7 @@
     busy = true;
     setButtons();
     // Untouched suggestion → server detects again; edited → as typed; cleared → none.
-    send({ type: 'start', preset, prompt, verify: !verifyTouched && typed === (sugg || '') ? null : typed });
+    send({ type: 'start', preset, prompt, verify: !verifyTouched && typed === (sugg || '') ? null : typed, auto: preset === 'deliver' && !$('#gate').checked });
     setTimeout(() => { busy = false; setButtons(); }, 1500);
   }
 
@@ -64,7 +63,6 @@
     const up = state && state.server.state === 'up' && state.folder;
     $('#deliver').disabled = busy || !up;
     $('#fast').disabled = busy || !up;
-    $('#full').disabled = busy || !up;
   }
 
   let flashTimer = null;
@@ -204,7 +202,7 @@
 
     el.innerHTML = `<div class="card">
       <div class="row between"><b class="title">${esc(a.title)}</b><span class="chip ${esc(a.status)}">${esc(a.statusZh)}</span></div>
-      <p class="small muted">${a.preset === 'deliver' ? '完整流程' : a.preset === 'full' ? '完整交付' : a.preset === 'fast' ? '快速修改' : esc(a.preset)}${a.phase ? '・' + esc(a.phase) : ''}・<a href="#" data-act="openWeb">在 Agora 開啟</a>・<a href="#" data-act="clear">收起</a></p>
+      <p class="small muted">${a.preset === 'deliver' ? 'Agent 團隊' : a.preset === 'full' ? '完整交付' : a.preset === 'fast' ? '小修改' : esc(a.preset)}${a.phase ? '・' + esc(a.phase) : ''}・<a href="#" data-act="openWeb">在 Agora 開啟</a>・<a href="#" data-act="clear">收起</a></p>
       ${running}
       ${gate}
       ${board}

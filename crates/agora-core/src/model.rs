@@ -611,6 +611,12 @@ pub struct SessionSummary {
     pub group_id: Option<String>,
     pub input_tokens: u64,
     pub output_tokens: u64,
+    /// 完整流程 (v0.7), so lists can name it instead of "方案工作坊".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deliver: bool,
+    /// 維護 (v0.8): a fix, extension, refactor or regression check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<String>,
 }
 
 impl From<&SessionRecord> for SessionSummary {
@@ -636,6 +642,8 @@ impl From<&SessionRecord> for SessionSummary {
             group_id: r.spec.group_id.clone(),
             input_tokens,
             output_tokens,
+            deliver: r.spec.deliver,
+            maintenance: if r.spec.recheck.is_some() { Some("回歸驗收".into()) } else { r.spec.maintenance.as_ref().map(|l| format!("維護・{}", l.kind.label())) },
         }
     }
 }

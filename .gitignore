@@ -7,3 +7,8 @@ src-tauri/gen/
 Thumbs.db
 # Local-only UI extensions (personal characters, personas): never published
 /web/local/
+
+# Evaluation runs: only the report and run metadata are kept in git (runs.jsonl has local paths)
+/eval/results/*/*
+!/eval/results/*/report.md
+!/eval/results/*/meta.json

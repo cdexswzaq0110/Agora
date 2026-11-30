@@ -377,6 +377,7 @@ impl Engine {
             isolate: Some(true),
             title: Some(format!("{}：{}", kind.label(), headline)),
             maintenance: Some(MaintenanceLink { delivery_id: delivery.map(|d| d.id.clone()), item_id: item.map(|i| i.id.clone()), kind }),
+            auto_approve: None,
         };
         let uncommitted = match delivery {
             Some(d) => self.uncommitted(d).await,

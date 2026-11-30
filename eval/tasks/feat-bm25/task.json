@@ -1,0 +1,8 @@
+{
+  "id": "feat-bm25",
+  "title": "BM25 檢索",
+  "size": "medium",
+  "kind": "feature",
+  "time_limit_min": 25,
+  "verify": "python -m pytest -q"
+}
