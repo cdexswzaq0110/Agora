@@ -86,12 +86,12 @@ function depthOptions(kind = 'general', selected = 'standard') {
   }).join('');
 }
 
-/** Home page (v0.5): your idea → the 18-role team → five gated stages. */
+/** 深入規劃 (v0.5; v0.9 moved it off the home page): your idea → the 18-role team → five gated stages. */
 export async function renderTeam() {
   workflowId = null;
   await loadTeamInfo();
   if (!S.projects.some((p) => p.id === S.projectId)) S.projectId = S.projects[0]?.id || null;
-  view().innerHTML = `<section class="hero team-hero"><p class="eyebrow">Project Team · 你的專案團隊</p><h1 class="display zh">你的構想，交給 18 人團隊</h1><p class="lede">寫下構想，PM、UX、SA、Architect、SD、DBA、Dev、QA、DevOps/SRE、系統設計師、系統架構師、資料分析師與 AI 小組（LLM、NLP、AI、ML、MLOps、DL）依序完成構想收斂、可行性分析、需求與體驗、技術設計、任務拆分。每個階段都停下來等你核准。</p></section>
+  view().innerHTML = `<section class="hero team-hero"><p class="eyebrow">Advanced · 深入規劃</p><h1 class="display zh">你的構想，交給 18 人團隊</h1><p class="lede">寫下構想，PM、UX、SA、Architect、SD、DBA、Dev、QA、DevOps/SRE、系統設計師、系統架構師、資料分析師與 AI 小組（LLM、NLP、AI、ML、MLOps、DL）依序完成構想收斂、可行性分析、需求與體驗、技術設計、任務拆分。每個階段都停下來等你核准。</p></section>
     <div class="team-home">
       <section class="team-composer block" aria-labelledby="newIdeaTitle"><div class="block-head"><span class="index">01 / IDEA</span><h2 id="newIdeaTitle">新構想</h2></div>
         <form id="ideaForm"><div class="team-form-grid">
@@ -101,7 +101,7 @@ export async function renderTeam() {
         <label class="field idea-field"><span>構想</span><textarea id="ideaText" name="idea" required maxlength="${teamInfo.max_idea_chars}" placeholder="想解決什麼問題？給誰用？有哪些限制、已知條件、想用或不想用的技術？寫得越具體，可行性與技術分析越準。"></textarea><small id="ideaCount">0／${teamInfo.max_idea_chars}</small></label>
         <fieldset class="team-choice"><legend>類型</legend><label><input type="radio" name="kind" value="general" checked><span><b>一般</b><small>AI 小組在可行性階段一起審查</small></span></label><label><input type="radio" name="kind" value="ai"><span><b>AI 類</b><small>AI 小組獨立成一次呼叫，完整審視模型與資料</small></span></label></fieldset>
         <fieldset class="team-choice depth-choice"><legend>深度</legend><div id="depthOptions">${depthOptions()}</div></fieldset>
-        <div class="composer-foot"><button class="btn primary" type="submit" id="createWorkflow" data-magnetic>建立工作流 ↗</button><span class="hint">建立後從「構想收斂」開始，每個階段都由你核准。</span></div></form>
+        <div class="composer-foot"><button class="btn primary" type="submit" id="createWorkflow" data-magnetic>開始深入規劃 ↗</button><span class="hint">建立後從「構想收斂」開始，每個階段都由你核准。</span></div></form>
       </section>
       <aside class="team-roster block" aria-labelledby="rosterTitle"><div class="block-head"><span class="index">TEAM / 18</span><h2 id="rosterTitle">你的團隊</h2></div>${rosterPanel()}<p class="team-methods"><a href="#/skills">方法（skills）→</a></p></aside>
     </div>
@@ -225,16 +225,16 @@ export async function renderWorkflow(id, { live = false } = {}) {
   const saved = live ? preserveView() : { scroll: 0, focus: null, open: new Set() };
   let w;
   try { w = await api(`/api/workflows/${encodeURIComponent(id)}`); }
-  catch (e) { view().innerHTML = `<section class="hero"><h1 class="display zh">找不到工作流</h1><p class="lede">${esc(e.message)}</p><a class="btn" href="#/">返回團隊</a></section>`; return; }
+  catch (e) { view().innerHTML = `<section class="hero"><h1 class="display zh">找不到工作流</h1><p class="lede">${esc(e.message)}</p><a class="btn" href="#/team">返回專案團隊</a></section>`; return; }
   if (workflowId !== id) return;
   pingedRender = false;
   const percent = Math.min(100, w.cap ? Math.round(w.calls_used / w.cap * 100) : 0);
-  view().innerHTML = `<header class="workflow-head"><a class="back" href="#/">← 專案團隊</a><p class="eyebrow">${esc(teamInfo.depths[w.depth]?.label || w.depth)} · ${w.kind === 'ai' ? 'AI 類' : '一般'}專案</p><div class="workflow-title-row"><h1 class="display zh">${esc(w.title || '未命名工作流')}</h1><span class="workflow-status status-${esc(w.status)}"><i class="status-shape"></i>${esc(workflowStatus(w.status))}</span></div><div class="call-meter"><div><span>模型呼叫用量</span><strong>${w.calls_used}／${w.cap}</strong></div><progress max="100" value="${percent}">${percent}%</progress></div></header>
+  view().innerHTML = `<header class="workflow-head"><a class="back" href="#/team">← 專案團隊</a><p class="eyebrow">${esc(teamInfo.depths[w.depth]?.label || w.depth)} · ${w.kind === 'ai' ? 'AI 類' : '一般'}專案</p><div class="workflow-title-row"><h1 class="display zh">${esc(w.title || '未命名工作流')}</h1><span class="workflow-status status-${esc(w.status)}"><i class="status-shape"></i>${esc(workflowStatus(w.status))}</span></div><div class="call-meter"><div><span>模型呼叫用量</span><strong>${w.calls_used}／${w.cap}</strong></div><progress max="100" value="${percent}">${percent}%</progress></div></header>
     <section class="workflow-above">${stageTrack(w)}${nextCard(w)}</section>
     <section class="block workflow-roster"><div class="block-head"><span class="index">Team / 18</span><h2>團隊名冊</h2><span class="aside">目前／下一階段的角色分工與最近紀錄</span></div>${roster(w)}</section>
     <section class="block"><div class="block-head"><span class="index">Docs</span><h2>已核准的文件</h2></div>${artifacts(w)}</section>
     <section class="block" id="workflowTasks"><div class="block-head"><span class="index">Tasks</span><h2>任務清單</h2></div><div class="workflow-tasks">${tasks(w)}</div></section>
-    ${S.whoami?.local ? '<section class="workflow-export"><button class="btn quiet" type="button" id="exportWorkflow">匯出到程式庫（docs/agora/…）</button></section>' : ''}`;
+    <section class="workflow-export">${S.whoami?.local ? '<button class="btn quiet" type="button" id="exportWorkflow">匯出到程式庫（docs/agora/…）</button>' : ''}<button class="btn quiet danger" type="button" id="deleteWorkflow">刪除這個工作流…</button></section>`;
   saved.open.forEach((key) => { const d = $(`details[data-detail="${CSS.escape(key)}"]`); if (d) d.open = true; });
   bindWorkflow(w);
   if (live) {
@@ -266,6 +266,13 @@ function bindWorkflow(w) {
     catch (e) { toast(e.message, true); button.disabled = false; }
   }));
   $('[data-jump-tasks]')?.addEventListener('click', (e) => { e.preventDefault(); $('#workflowTasks')?.scrollIntoView({ behavior: 'smooth' }); });
+  $('#deleteWorkflow')?.addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    if (!confirm(`刪除工作流「${w.title || '未命名工作流'}」？\n\n會刪除它的五個階段紀錄與文件（Agora 裡的）；已交給工作坊的任務是一般專案，不會被刪。\n已匯出到程式庫 docs/agora/ 的檔案不受影響。\n這個動作無法復原。`)) return;
+    button.disabled = true;
+    try { await api(`/api/workflows/${encodeURIComponent(w.id)}`, { method: 'DELETE' }); toast('已刪除工作流'); location.hash = '#/team'; }
+    catch (err) { toast(err.message, true); button.disabled = false; }
+  });
   $('#exportWorkflow')?.addEventListener('click', async (e) => {
     const button = e.currentTarget; // currentTarget is null once the handler awaits
     button.disabled = true;
@@ -278,7 +285,7 @@ function bindWorkflow(w) {
 export function onWorkflowEvent(event) {
   const hash = location.hash || '#/';
   const onWorkflow = workflowId && hash === `#/w/${workflowId}` && event.workflow_id === workflowId;
-  const onTeam = (hash === '#/' || hash.startsWith('#/team')) && $('#workflowList');
+  const onTeam = hash.startsWith('#/team') && $('#workflowList');
   if (!onWorkflow && !onTeam) return;
   if (refreshQueued) return;
   refreshQueued = true;
@@ -287,6 +294,6 @@ export function onWorkflowEvent(event) {
     refreshQueued = false;
     const current = location.hash || '#/';
     if (onWorkflow && current === `#/w/${workflowId}`) renderWorkflow(workflowId, { live: true });
-    else if (onTeam && (current === '#/' || current.startsWith('#/team'))) loadWorkflowList();
+    else if (onTeam && current.startsWith('#/team')) loadWorkflowList();
   });
 }

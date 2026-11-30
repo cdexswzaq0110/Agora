@@ -1,0 +1,19 @@
+{
+  "started_at": "2026-11-30T16:49:53",
+  "arms": [
+    "oracle",
+    "nop",
+    "fast",
+    "deliver"
+  ],
+  "k": 1,
+  "tasks": [
+    "feat-bm25",
+    "fix-paginate"
+  ],
+  "demo": true,
+  "base": "http://127.0.0.1:4811",
+  "agora_version": "0.9.0",
+  "agora_commit": "3dc86f0",
+  "python": "3.11.15"
+}

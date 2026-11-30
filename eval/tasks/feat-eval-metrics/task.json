@@ -1,0 +1,8 @@
+{
+  "id": "feat-eval-metrics",
+  "title": "檢索評估指標與評估指令",
+  "size": "medium",
+  "kind": "feature",
+  "time_limit_min": 25,
+  "verify": "python -m pytest -q"
+}

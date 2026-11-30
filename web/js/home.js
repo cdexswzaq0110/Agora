@@ -196,12 +196,12 @@ function sessionCard(s, i) {
   const g = s.grade ? GRADE[s.grade] : null;
   const live = s.status === 'running' || s.status === 'awaiting_approval';
   const st = live ? `<span class="dot live"></span>${esc(s.status === 'awaiting_approval' ? '等待核准' : s.phase || '進行中')}` : esc(STATUS_ZH[s.status] || s.status);
-  return `<a class="session-card${s.status === 'awaiting_approval' ? ' attention-card' : ''}" href="#/s/${esc(s.id)}">
-    <span class="label">${pad2(i + 1)} / ${MODES[s.mode].en} · ${MODES[s.mode].zh}</span>
+  return `<div class="session-item"><a class="session-card${s.status === 'awaiting_approval' ? ' attention-card' : ''}" href="#/s/${esc(s.id)}">
+    <span class="label">${pad2(i + 1)} / ${s.maintenance ? esc(s.maintenance) : s.deliver ? 'Project · Agent 團隊' : `${MODES[s.mode].en} · ${MODES[s.mode].zh}`}</span>
     <h3>${esc(s.title)}</h3>
     <div class="chips">${s.participants.map(chip).join('')}</div>
     <div class="card-foot"><span style="display:inline-flex;align-items:center;gap:.4rem">${st}</span><span>${g ? `<span class="eg ${g.cls}">${g.zh}</span> · ` : ''}${s.turns} 則 · ${rel(s.created_at)}</span><span aria-hidden="true">↗</span></div>
-  </a>`;
+  </a>${live ? '' : `<button class="card-del" type="button" data-del-session="${esc(s.id)}" data-title="${esc(s.title)}" aria-label="刪除專案「${esc(s.title)}」">刪除</button>`}</div>`;
 }
 
 let searchTimer;
@@ -242,9 +242,9 @@ export async function renderHome() {
   const open = Boolean(store.get('adjustOpen', false));
   view().innerHTML = `
   <section class="hero compact">
-    <p class="eyebrow">Multi-model workbench · 多模型工作台</p>
-    <h1 class="display small" tabindex="-1">Discuss first. Then build. Verify always.</h1>
-    <p class="lede">先讓 Claude 與 GPT 各自提案、互相挑錯，整合出更好的方案；你核准後才在隔離分支實作與驗證。只用你的 CLI 訂閱。</p>
+    <p class="eyebrow">Projects · 專案</p>
+    <h1 class="display small" tabindex="-1">講得出做完長什麼樣，就交給 Agent 團隊。</h1>
+    <p class="lede"><b>專案</b>＝講得出「做完長什麼樣」的工作：Claude 與 Codex 自動分析需求、切片設計、實作測試、逐條驗收，你只要核准與套用。還講不出來？先寫成<a href="#/issues">議題</a>。只用你的 CLI 訂閱。</p>
     <div id="homeStatus" class="home-status">${homeStatusHtml()}</div>
   </section>
 
@@ -252,7 +252,9 @@ export async function renderHome() {
 
   ${quickHtml(proj)}
 
-  <section class="composer" aria-label="開新專案">
+  <details class="advanced-composer" id="advancedComposer"${store.get('advancedOpen', false) ? ' open' : ''}>
+  <summary>進階：其他協作方式（只討論、辯論、圓桌、結對、工作坊、範本）</summary>
+  <section class="composer" aria-label="進階協作方式">
     <div class="composer-top">
       <label class="field inline"><span>程式庫</span><select id="projSel">${projects.map((p) => `<option value="${esc(p.id)}"${p.id === S.projectId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__new">＋ 新增程式庫…</option></select></label>
       <label class="field inline"><span>從範本開始</span><select id="tplSel"><option value="">（不使用範本）</option>${S.templates.map((t) => `<option value="${esc(t.id)}"${t.id === S.c.template ? ' selected' : ''}>${esc(t.name)}${t.builtin ? '' : '（自訂）'}</option>`).join('')}</select></label>
@@ -295,6 +297,7 @@ export async function renderHome() {
       <button class="btn small quiet" type="button" id="saveTemplate">存成範本</button>
     </div>
   </section>
+  </details>
 
   <section class="block" id="archive">
     <div class="block-head"><span class="index">Archive</span><h2>專案紀錄</h2><span class="aside"><span id="sessState" class="updating" aria-live="polite"></span> <span id="sessCount"></span></span></div>
@@ -303,7 +306,8 @@ export async function renderHome() {
   </section>`;
   paintSummary();
   bindHome();
-  bindQuick();
+  bindQuick(() => renderHome());
+  $('#advancedComposer').addEventListener('toggle', (e) => store.set('advancedOpen', e.currentTarget.open));
   bindVoice(view());
   loadSessions();
   refreshAttention();
@@ -382,6 +386,18 @@ function bindHome() {
       S.projects = await api('/api/projects');
       S.projectId = p.id; store.set('project', p.id);
       toast(`已建立程式庫「${p.name}」`);
+      renderHome();
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#removeProj')?.addEventListener('click', async () => {
+    const p = S.projects.find((x) => x.id === S.projectId);
+    if (!p) return;
+    if (!confirm(`從 Agora 移除程式庫「${p.name}」？\n\n會一併刪除 Agora 裡這個程式庫的：專案紀錄、議題、專案團隊工作流、交付紀錄與維護待辦；還沒套用的隔離工作區會丟棄。\n\n資料夾 ${p.path}\n和裡面的所有檔案（包括 docs/agora/）都不會被刪除；之後再加回來，交付紀錄會從 docs/agora/ 匯入。\n這個動作無法復原。`)) return;
+    try {
+      const d = await api(`/api/projects/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+      S.projects = await api('/api/projects');
+      S.projectId = S.projects[0]?.id || null; store.set('project', S.projectId);
+      toast(`已移除程式庫「${p.name}」（${d.sessions} 個專案紀錄${d.workflows ? `、${d.workflows} 個工作流` : ''}${d.deliveries ? `、${d.deliveries} 筆交付紀錄` : ''}）`);
       renderHome();
     } catch (err) { toast(err.message, true); }
   });
@@ -488,6 +504,15 @@ function bindHome() {
   $('#startBtn').addEventListener('click', startSession);
   $('#saveTemplate').addEventListener('click', saveAsTemplate);
   $('#sessSearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadSessions, 250); });
+  $('#sessions').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-del-session]');
+    if (!b) return;
+    e.preventDefault();
+    if (!confirm(`刪除專案「${b.dataset.title}」？\n\n會刪除 Agora 裡這個專案的紀錄（發言、方案、結論）；還沒套用的隔離工作區會一起丟棄。\n已套用到資料夾的檔案、交付紀錄都不受影響。\n這個動作無法復原。`)) return;
+    b.disabled = true;
+    try { await api(`/api/sessions/${encodeURIComponent(b.dataset.delSession)}`, { method: 'DELETE' }); toast('已刪除專案紀錄'); loadSessions(); }
+    catch (err) { toast(err.message, true); b.disabled = false; }
+  });
 }
 
 export function buildSpec() {

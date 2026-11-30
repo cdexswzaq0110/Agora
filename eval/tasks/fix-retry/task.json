@@ -1,0 +1,8 @@
+{
+  "id": "fix-retry",
+  "title": "重試少一次、吞掉例外、退避時間錯",
+  "size": "small",
+  "kind": "bugfix",
+  "time_limit_min": 15,
+  "verify": "python -m pytest -q"
+}

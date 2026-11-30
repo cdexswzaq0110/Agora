@@ -4,7 +4,7 @@
 // with Ctrl/Alt/Meta held, or while a dialog is open.
 import { $, store } from './util.js';
 
-const PAGES = { t: ['#/', '團隊'], h: ['#/sessions', '專案'], d: ['#/digest', '情報'], u: ['#/usage', '用量'], s: ['#/settings', '設定'] };
+const PAGES = { h: ['#/', '專案'], i: ['#/issues', '議題'], r: ['#/repo', '維護'], t: ['#/team', '深入規劃'], d: ['#/digest', '情報'], u: ['#/usage', '用量'], s: ['#/settings', '設定'] };
 const SEQ_MS = 1500;
 let pendingG = 0;
 let dialog = null;

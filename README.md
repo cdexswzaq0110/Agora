@@ -6,12 +6,77 @@
 
 **One question. Two minds. Clear answers.**
 
-讓 Claude 與 GPT 單獨作答、協做、討論或辯論的多模型協作平台。
+包在 **Claude Code** 與 **Codex** 外面的 coding agent harness：需求分析 → 切片設計 → 你核准 → 實作與測試 → 逐條驗收。
 桌面 exe、網頁、手機是同一套介面；**只用你自己的 CLI 訂閱額度，絕不使用付費 API key。**
 
 </div>
 
 ---
+
+## Agora 是什麼
+
+**Agora 不是另一個 agent，而是包在 agent 外面的 harness。** 外層是程式寫死的 workflow，每一段都能單獨測試；工作者是 Claude Code 與 Codex 這兩個 coding agent，只有在每一片實作裡面，才由它們自己決定讀哪些檔、改幾次。
+
+Agora 負責模型之外的事：
+
+- 決定誰做什麼：Claude 分析與實作，Codex 設計與審查。
+- 把「什麼叫完成」交給程式：驗收標準核准時封存，測試由程式執行，審查回覆格式不對就拒收。
+- 隔離：在 git worktree 裡寫，你按「套用」才進資料夾，Agora 不替你 commit。
+- 管額度：只用 CLI 訂閱，不用 API key；額度到 97% 自動改派給另一家。
+
+定位與評分的完整說明（含證據與扣分原因）：[技術說明 18 · 定位與客觀評分](docs/tech/18-positioning-and-assessment.md)。
+
+## 五分鐘上手
+
+1. 安裝：到 [Releases](https://github.com/cdexswzaq0110/Agora/releases) 下載 `Agora_<版本>_x64-setup.exe`（之後會自動更新），或見下方[快速開始](#快速開始)自己編譯。
+2. 從一般的 PowerShell 登入兩個 CLI（用**訂閱帳號**）：`claude auth login`、`codex login`；用 `claude auth status` 確認 `"loggedIn": true`。
+3. 打開 Agora，首頁就是「新專案」：
+   - 選資料夾（或「其他資料夾…」貼路徑；必須是有一個 commit 的 git repo，沒有對應的程式庫會自動建立）。
+   - 寫「做完長什麼樣」：要做什麼、怎麼算完成。
+   - 按 **交給 Agent 團隊**：需求分析與設計文件好了會停下來等你核准（取消勾選「核准後才實作」就全自動）。很小、很明確的改動按 **小修改**。
+4. 做完後看 diff，按「套用」；交付紀錄會寫進 `docs/agora/`，之後的回歸驗收與維護從「維護」頁開始。
+
+開工前只問一句：**「做完長什麼樣，我講得出來嗎？」** 講得出來而且很小 → 小修改；講得出來 → 專案；講不出來 → 先寫成**議題**，請 Claude 和 Codex 討論出驗收標準，再轉成專案。
+
+也可以在 VS Code 裡用（[`vscode/`](vscode/README.md)），或用手機連線。
+
+## 亮點（附證據）
+
+| 亮點 | 證據 |
+|---|---|
+| 驗收標準先封存，再實作 | 核准時把 AC1…n 封存（SHA-256），之後逐條驗收；[ADR-0003](docs/adr/0003-workshop-approval-gate.md)、[ADR-0006](docs/adr/0006-delivery-pipeline.md) |
+| 完成由程式判定 | 每一片後自動跑驗證指令；審查回覆是 JSON，證據路徑不存在就拒收並說明原因；[技術說明 15](docs/tech/15-review-and-skills.md) |
+| 兩家模型互審 | 實作者與審查者預設是不同家（Claude 寫、Codex 審） |
+| 真實模型跑過完整流程 | 2026-11-30 用一道模擬面試題（知識庫問答服務）測試：34.4 分鐘、54 個測試通過、題目要求的評估 hit@1 1.00、拒答正確率 1.00；[開發日誌 v0.8.2](docs/devlog/2026-11-30-11-v0.8.2.md) |
+| 自己的評估集 | 12 題、隱藏測試、參考解自檢、oracle／nop 檢查評分器，對照直接用 Claude Code；[eval/](eval/README.md) |
+| 只用訂閱，不用 API key | 啟動前清除付費 API 環境變數，偵測到 API key 就終止；[ADR-0001](docs/adr/0001-cli-only-never-paid-api.md) |
+| 交付之後還能維護 | 交付紀錄、回歸驗收、漂移與影響分析；[ADR-0008](docs/adr/0008-maintenance-after-delivery.md) |
+| 196 個測試離線通過 | `cargo test --workspace`，用模擬模型，不花額度 |
+
+## 限制（誠實說）
+
+- 證據還不夠：完整流程只用真模型跑過 1 次；評估集的真實結果只有 1 題，還不能說 Agora 比直接用 Claude Code 好多少。
+- 比較慢：小題上，小修改比直接用 Claude Code 慢約 5.6 倍（100 秒 vs 18 秒），兩者都通過。
+- 只支援 Claude Code 與 Codex，只在 Windows 驗證過；GitHub 上還沒有 CI。
+
+## v0.9 重點：只剩四個名詞
+
+| 名詞 | 一句話 |
+|---|---|
+| **程式庫** | 一個資料夾（git repo）。Agora 在這裡工作，不替你 commit。 |
+| **議題** | 一個想法，還說不出「做完長什麼樣」。記下來、請 Claude 和 Codex 討論，想清楚了就**轉成專案**。 |
+| **專案** | 講得出「做完長什麼樣」的工作，**交給 Agent 團隊**：需求分析 → 垂直切片設計 → 你核准（可關）→ 每片實作並跑測試 → 逐條驗收 → 你套用。 |
+| **交付** | 專案套用後留下的紀錄；回歸驗收、維護都從這裡開始。 |
+
+捷徑：**小修改**（很小、很明確的改動：直接實作 → 測試 → 審查，不寫文件、不停下來）。
+
+開工前只問一句：**「做完長什麼樣，你現在講得出來嗎？」** 講得出來而且很小 → 小修改；講得出來 → 專案；講不出來 → 議題。
+
+- 首頁就是「新專案」：填資料夾路徑（沒有對應的程式庫會自動建立）、寫做完長什麼樣、按「交給 Agent 團隊」。驗證指令沒填就用架構師在文件裡寫的。
+- 架構師用**垂直切片**拆任務（最多 3 片，每片自帶測試、可單獨驗證，不准有只寫測試的任務）；需求分析師先檢查環境，只用已安裝的套件。
+- 討論、辯論、圓桌、工作坊、範本收進「進階」；18 人的專案團隊在議題頁的「深入規劃」。
+- **評估集**（[eval/](eval/README.md)）：12 題、隱藏測試、pass@k／pass^k，對照直接用 Claude Code。
+- 設計與取捨：[docs/design/2026-11-30-simplify](docs/design/2026-11-30-simplify/README.md)（從 claude-Godzilla-z 與 AI Agent 課程蒸餾的原則）。
 
 ## v0.8 重點：交付之後的維護
 
@@ -33,8 +98,8 @@
 - 兩者都在隔離的 worktree 寫入，**套用仍由你決定**，Agora 不 commit。設計：[ADR 0005](docs/adr/0005-one-click-presets-and-vscode.md)、[技術說明 16](docs/tech/16-quick-presets-and-vscode.md)。
 
 ```bash
-python -I scripts/package_vscode.py                      # → target/agora-vscode-0.8.1.vsix（只用標準函式庫）
-code --install-extension target/agora-vscode-0.8.1.vsix
+python -I scripts/package_vscode.py                      # → target/agora-vscode-0.9.0.vsix（只用標準函式庫）
+code --install-extension target/agora-vscode-0.9.0.vsix
 ```
 
 ## v0.6 重點：可稽核的審查、Serendipity skill

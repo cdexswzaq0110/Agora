@@ -1,0 +1,8 @@
+{
+  "id": "feat-csv-export",
+  "title": "匯出 CSV",
+  "size": "medium",
+  "kind": "feature",
+  "time_limit_min": 25,
+  "verify": "python -m pytest -q"
+}

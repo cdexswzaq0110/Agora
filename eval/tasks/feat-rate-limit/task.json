@@ -1,0 +1,8 @@
+{
+  "id": "feat-rate-limit",
+  "title": "Token bucket 限流",
+  "size": "medium",
+  "kind": "feature",
+  "time_limit_min": 25,
+  "verify": "python -m pytest -q"
+}

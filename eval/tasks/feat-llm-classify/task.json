@@ -1,0 +1,8 @@
+{
+  "id": "feat-llm-classify",
+  "title": "不靠框架的 LLM 分類：結構化輸出、重試、退路",
+  "size": "medium",
+  "kind": "feature",
+  "time_limit_min": 25,
+  "verify": "python -m pytest -q"
+}

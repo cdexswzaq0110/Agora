@@ -30,6 +30,7 @@ export function closeStream() {
 
 export async function renderSession(id) {
   S.rec = null;
+  S.issueNextAt = null; // the 議題 may have changed since (turned into a 專案): read it again
   S.expanded = new Set();
   S.diff = null;
   S.planEdit = null;
@@ -256,6 +257,8 @@ function roundTitle(r, round, items) {
   const roles = items.filter((x) => x.kind === 'turn').map((x) => x.t.role);
   const seeded = items.every((x) => x.kind === 'turn' && x.t.seeded);
   const pre = seeded ? '承接 · ' : '';
+  if (roles.includes('analyst') && !roles.includes('builder')) return `${pre}需求分析`;
+  if (roles.includes('architect')) return `${pre}設計與任務分派`;
   if (roles.includes('planner')) return `${pre}獨立提案`;
   if (roles.includes('critic')) return roles.length === 1 ? `${pre}紅隊審視` : `${pre}互評`;
   if (roles.includes('synthesizer')) return r.spec.mode === 'workshop' ? `${pre}整合方案` : `${pre}總結`;
@@ -266,21 +269,27 @@ function roundTitle(r, round, items) {
   return `${pre}${round === 1 ? '獨立發言' : '回應'}`;
 }
 
+const DELIVER_STEPS = ['需求分析', '設計與分派', '等待核准', '分工實作', '驗證', '驗收'];
+
 function stepperHtml(r) {
   if (r.spec.mode !== 'workshop') return '';
   const stage = r.spec.stage;
-  let steps = WORKSHOP_STEPS.slice();
-  if (r.spec.plan_only) steps = steps.slice(0, 4);
+  let steps = r.spec.deliver ? DELIVER_STEPS.slice() : WORKSHOP_STEPS.slice();
+  if (r.spec.plan_only && !r.spec.deliver) steps = steps.slice(0, 4);
   // A team stage (v0.5) has its own phases: producers → (integrator) → the gate.
   if (stage) steps = stage.integrator ? ['團隊產出', '審查與整合', '等待核准'] : ['團隊產出', '等待核准'];
   const phase = r.phase || '';
   const map = stage
     ? { 修訂方案: stage.integrator ? '審查與整合' : '團隊產出', 已收到決定: '等待核准' }
-    : { 紅隊審視: '整合', 修訂方案: '整合', 已收到決定: '等待核准', 修訂實作: '實作' };
-  const cur = steps.indexOf(map[phase] || phase);
+    : r.spec.deliver
+      ? { 設計與任務分派: '設計與分派', 修訂方案: '需求分析', 已收到決定: '等待核准', 修訂實作: '分工實作', 規格審查: '驗收', 品質審查: '驗收', 審查: '驗收' }
+      : { 紅隊審視: '整合', 修訂方案: '整合', 已收到決定: '等待核准', 修訂實作: '實作' };
+  const key = r.spec.deliver && /^實作/.test(phase) ? '分工實作' : map[phase] || phase;
+  const cur = steps.indexOf(key);
   const finished = !live(r);
-  const reached = finished ? (stage ? steps.length : r.turns.some((t) => t.role === 'builder') ? steps.length : 4) : cur;
-  return `<ol class="stepper" aria-label="${stage ? '團隊階段進度' : '方案工作坊進度'}">${steps.map((s, i) => {
+  const built = r.turns.some((t) => t.role === 'builder');
+  const reached = finished ? (stage ? steps.length : built ? steps.length : r.spec.deliver ? 3 : 4) : cur;
+  return `<ol class="stepper" aria-label="${stage ? '團隊階段進度' : r.spec.deliver ? '專案進度' : '方案工作坊進度'}">${steps.map((s, i) => {
     const cls = finished ? (i < reached ? 'done' : 'skip') : i < cur ? 'done' : i === cur ? 'now' : '';
     return `<li class="${cls}"${cls === 'now' ? ' aria-current="step"' : ''}><span>${pad2(i + 1)}</span>${esc(s)}</li>`;
   }).join('')}</ol>`;
@@ -362,7 +371,7 @@ function gateHtml(r) {
   const suggested = suggestedVerify(p.text);
   return `<section class="plan-gate" aria-labelledby="gateTitle">
     <div class="top"><span class="eyebrow">Approval · 等你核准</span><span class="status-pill"><span class="dot live"></span>第 ${p.revision + 1} 版方案${p.feedback.length ? ` · 已修訂 ${p.feedback.length} 次` : ''}</span></div>
-    <h2 id="gateTitle">${r.spec.stage ? '團隊整理好這個階段的文件了。看過、需要的話改一改，再決定要不要核准。' : '兩個模型討論出來的方案在這裡。看過、需要的話改一改，再決定要不要實作。'}</h2>
+    <h2 id="gateTitle">${r.spec.stage ? '團隊整理好這個階段的文件了。看過、需要的話改一改，再決定要不要核准。' : r.spec.deliver ? '需求分析與設計文件整理好了：看驗收標準與任務分派，需要的話切到「編輯」直接改，再按核准開始實作。' : '兩個模型討論出來的方案在這裡。看過、需要的話改一改，再決定要不要實作。'}</h2>
     <a class="jump-decide" href="#planActions" data-jump-decide="1">跳到核准決定 ↓</a>
     <div class="plan-layout">
       <div class="plan-document">
@@ -384,7 +393,7 @@ function gateHtml(r) {
           <label class="field"><span>要怎麼改？</span><textarea id="reviseText" placeholder="例如：步驟 3 太大，拆成兩步；不要動到 API 介面">${esc(S.gateUi.reviseText)}</textarea></label>
           <div class="toolbar">${voiceButton('reviseText')}<button class="btn small" type="button" id="reviseBtn">送出修訂要求</button></div>
         </div>
-        <button class="btn quiet block" type="button" id="rejectBtn">只保留方案，不實作</button>
+        <button class="btn quiet block" type="button" id="rejectBtn">${r.spec.deliver ? '只保留文件，不實作' : '只保留方案，不實作'}</button>
         <p class="hint">${S.planEdit != null && S.planEdit !== p.text ? '你改過方案：核准時會用你改過的版本。' : '可以切到「編輯」直接改方案文字，或在預覽裡「對這段留言」。'}</p>
       </aside>
     </div>
@@ -541,6 +550,76 @@ function maintCrumb(r) {
   return `<nav class="team-breadcrumb" aria-label="麵包屑"><a href="#/repo">維護</a><span>›</span>${target ? `<a href="#/d/${esc(target)}">交付紀錄</a><span>›</span>` : ''}<span aria-current="page">${esc(what)}</span></nav>`;
 }
 
+/** 專案團隊: after a stage is decided, say where the workflow stands and start the next stage. */
+function stageNextHtml(r) {
+  const stage = r.spec.stage;
+  if (!stage || live(r)) return '';
+  // The workflow changes when the stage is decided: read it again once per status.
+  if (S.stageWorkflowAt !== `${r.id}:${r.status}`) {
+    S.stageWorkflowAt = `${r.id}:${r.status}`;
+    api(`/api/workflows/${encodeURIComponent(stage.workflow_id)}`).then((w) => { S.stageWorkflow = w; if (S.rec && S.rec.id === r.id) paintSession(); }).catch(() => {});
+  }
+  const w = S.stageWorkflow;
+  if (!w || w.id !== stage.workflow_id) return '';
+  const labelOf = (k) => S.teamInfo?.stages.find((s) => s.kind === k)?.label || k;
+  const kinds = w.stages.map((s) => s.kind);
+  const total = kinds.length;
+  const idx = kinds.indexOf(stage.kind);
+  const st = w.stages[idx] || {};
+  const back = `<a class="btn" href="#/w/${esc(w.id)}">回到工作流</a>`;
+  if (w.status === 'done') {
+    return `<section class="next-card done"><p class="eyebrow">Next · 下一步</p><h2>五個階段都已核准</h2><p>到工作流的「任務清單」，把每個任務「交給工作坊」才會開始寫程式。</p><div class="toolbar"><a class="btn primary" href="#/w/${esc(w.id)}">查看任務並交給工作坊 ↗</a></div></section>`;
+  }
+  if (st.status === 'approved' && w.next) {
+    const n = kinds.indexOf(w.next) + 1;
+    return `<section class="next-card"><p class="eyebrow">Next · 下一步</p><h2>第 ${idx + 1}／${total} 階段「${esc(labelOf(stage.kind))}」已核准</h2><p>專案團隊每個階段只產出文件，五個階段都核准後才交給工作坊寫程式。下一步是第 ${n}／${total} 階段「${esc(labelOf(w.next))}」。要直接寫程式，請改用「專案」頁的「交給 Agent 團隊」。</p><div class="toolbar"><button class="btn primary" type="button" data-start-next="${esc(w.next)}" data-workflow="${esc(w.id)}">開始「${esc(labelOf(w.next))}」↗</button>${back}</div></section>`;
+  }
+  if (['failed', 'rejected', 'stale'].includes(st.status)) {
+    return `<section class="next-card stale"><p class="eyebrow">Next · 下一步</p><h2>「${esc(labelOf(stage.kind))}」沒有完成</h2><p>回到工作流重跑這一階段。</p><div class="toolbar">${back}</div></section>`;
+  }
+  return '';
+}
+
+/** A 議題's discussion (v0.9): once it ends, the next step is turning the idea into a 專案. */
+function issueNextHtml(r) {
+  if (r.spec.mode !== 'roundtable' || r.spec.stage || live(r)) return '';
+  if (S.issueNextAt !== `${r.id}:${r.status}`) {
+    S.issueNextAt = `${r.id}:${r.status}`;
+    S.issueNext = null;
+    api(`/api/issues?project=${encodeURIComponent(r.spec.project_id)}`).then((list) => {
+      S.issueNext = list.find((i) => i.discussions.includes(r.id)) || null;
+      if (S.issueNext && S.rec && S.rec.id === r.id) paintSession();
+    }).catch(() => {});
+  }
+  const i = S.issueNext;
+  if (!i || !i.discussions.includes(r.id)) return '';
+  if (i.status === 'promoted') {
+    return `<section class="next-card done"><p class="eyebrow">Next · 下一步</p><h2>這個議題已經轉成專案</h2><div class="toolbar">${i.project_session ? `<a class="btn primary" href="#/s/${esc(i.project_session)}">查看專案 ↗</a>` : ''}<a class="btn" href="#/issues">回到議題</a></div></section>`;
+  }
+  return `<section class="next-card"><p class="eyebrow">Next · 下一步</p><h2>討論結束：要把「${esc(i.title)}」轉成專案嗎？</h2><p>轉成專案會帶著這次討論的結論交給 Agent 團隊：需求分析 → 切片設計 → 你核准 → 實作與測試 → 逐條驗收。還不夠清楚可以再討論一次，或回議題頁先擱置。</p><div class="toolbar"><button class="btn primary" type="button" data-promote-issue="${esc(i.id)}">轉成專案 ↗</button><label class="check"><input type="checkbox" id="promoteAuto"> 全自動（不停下來等核准）</label><a class="btn" href="#/issues">回到議題</a></div></section>`;
+}
+
+async function promoteFromSession(b) {
+  b.disabled = true;
+  try {
+    const auto = Boolean($('#promoteAuto')?.checked);
+    const res = await api(`/api/issues/${encodeURIComponent(b.dataset.promoteIssue)}/promote`, { method: 'POST', body: { auto_approve: auto } });
+    (res.notes || []).forEach((n) => toast(n));
+    location.hash = `#/s/${res.session.id}`;
+  } catch (e) { toast(e.message, true); b.disabled = false; }
+}
+
+async function startNextStage(b) {
+  b.disabled = true;
+  try {
+    const s = await api(`/api/workflows/${encodeURIComponent(b.dataset.workflow)}/stages/${encodeURIComponent(b.dataset.startNext)}/start`, { method: 'POST', body: {} });
+    location.hash = `#/s/${s.id}`;
+  } catch (e) {
+    toast(e.message, true);
+    b.disabled = false;
+  }
+}
+
 function headHtml(r, isLive) {
   const proj = S.projects.find((p) => p.id === r.spec.project_id);
   const m = MODES[r.spec.mode];
@@ -551,7 +630,7 @@ function headHtml(r, isLive) {
   return `<a class="back" href="#/sessions">← 專案</a>
     ${stage ? `<nav class="team-breadcrumb" aria-label="麵包屑"><a href="#/team">專案團隊</a><span>›</span><a href="#/w/${esc(stage.workflow_id)}">${esc(S.stageWorkflowTitle || stage.workflow_id)}</a><span>›</span><span aria-current="page">${esc(stageName)}</span></nav>` : ''}
     ${maintCrumb(r)}
-    <p class="eyebrow">${m.en} · ${m.zh}${proj ? ' · ' + esc(proj.name) : ''} · ${esc(stamp(r.created_at))}${r.spec.blind ? ' · 盲審' : ''}${r.spec.group_id ? ` · <a href="#/x/${esc(r.spec.group_id)}">同題比較 ↗</a>` : ''}</p>
+    <p class="eyebrow">${r.spec.recheck ? 'Recheck · 回歸驗收' : r.spec.deliver ? 'Project · Agent 團隊' : `${m.en} · ${m.zh}`}${proj ? ' · ' + esc(proj.name) : ''} · ${esc(stamp(r.created_at))}${r.spec.blind ? ' · 盲審' : ''}${r.spec.group_id ? ` · <a href="#/x/${esc(r.spec.group_id)}">同題比較 ↗</a>` : ''}</p>
     <h1 id="sTitle" tabindex="-1">${esc(r.title)}</h1>
     <div class="toolbar">
       <span class="status-pill" id="sStatus" tabindex="-1"><span class="dot ${isLive ? 'live' : r.status === 'done' ? 'ok' : 'bad'}"></span>${esc(status)}</span>
@@ -562,6 +641,8 @@ function headHtml(r, isLive) {
         <a href="/api/sessions/${esc(r.id)}/export.md" download>下載 Markdown</a>
         ${done && S.whoami?.local ? `<button type="button" data-export="adr">寫成 ADR</button>${r.status !== 'done' || (r.verdict && r.verdict.grade !== 'confirmed') ? '<button type="button" data-export="lesson">產生 lesson 草稿</button>' : ''}` : ''}
         <button type="button" id="reuseBtn">以此為範本</button>
+        ${!isLive && !r.spec.stage ? '<button type="button" id="deleteBtn" class="menu-danger">刪除這個專案紀錄…</button>' : ''}
+        ${r.spec.stage ? `<a href="#/w/${esc(r.spec.stage.workflow_id)}">到工作流（刪除整個工作流）</a>` : ''}
       </div></details>
     </div>
     ${r.error ? `<div class="banner bad"><b>專案中止</b><span>${esc(r.error)}</span></div>` : ''}
@@ -610,7 +691,7 @@ export function paintSession() {
   const gate = $('#sGate');
   if (!(r.status === 'awaiting_approval' && gate._html && gate.contains(document.activeElement))) swap(gate, gateHtml(r));
   decorateComments(r);
-  swap($('#sVerdict'), verdictHtml(r.verdict, r));
+  swap($('#sVerdict'), verdictHtml(r.verdict, r) + stageNextHtml(r) + issueNextHtml(r));
   swap($('#sReview'), reviewHtml(r));
   swap($('#sWorkspace'), workspaceHtml(r));
   swap($('#sPlanBox'), planBoxHtml(r));
@@ -697,6 +778,16 @@ function bindSession() {
   const r = S.rec;
   const id = r.id;
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
+  on('#deleteBtn', async () => {
+    const r = S.rec;
+    const ws = r.workspace;
+    const pending = ws && ws.kind === 'worktree' && ws.state === 'active';
+    if (!confirm(`刪除專案「${r.title}」？\n\n會刪除 Agora 裡這個專案的紀錄（發言、方案、結論）。${pending ? '\n隔離工作區還沒套用，裡面的變更會一起丟棄。' : ''}\n已套用到資料夾的檔案、交付紀錄都不受影響。\n這個動作無法復原。`)) return;
+    try { await api(`/api/sessions/${encodeURIComponent(r.id)}`, { method: 'DELETE' }); toast('已刪除專案紀錄'); location.hash = '#/sessions'; }
+    catch (e) { toast(e.message, true); }
+  });
+  $$('[data-start-next]', view()).forEach((b) => { b.onclick = () => startNextStage(b); });
+  $$('[data-promote-issue]', view()).forEach((b) => { b.onclick = () => promoteFromSession(b); });
   on('#cancelBtn', async () => { if (!confirm('停止這個專案？進行中的 CLI 會被終止。')) return; try { await api(`/api/sessions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }); } catch (e) { toast(e.message, true); } });
   const mem = $('#memLine');
   if (mem) mem.oninput = () => {

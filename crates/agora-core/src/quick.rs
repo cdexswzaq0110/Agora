@@ -30,8 +30,8 @@ pub enum Preset {
 impl Preset {
     pub fn label(self) -> &'static str {
         match self {
-            Preset::Fast => "快速修改",
-            Preset::Deliver => "完整流程",
+            Preset::Fast => "小修改",
+            Preset::Deliver => "交給 Agent 團隊",
             Preset::Full => "完整交付",
         }
     }
@@ -72,6 +72,9 @@ pub struct QuickRequest {
     pub isolate: Option<bool>,
     #[serde(default)]
     pub title: Option<String>,
+    /// 專案 (v0.9): `true` runs 完整流程 without stopping for your approval of the document.
+    #[serde(default)]
+    pub auto_approve: Option<bool>,
     /// 維護 (v0.8): set by the maintenance endpoints only, never read from a request body.
     #[serde(skip)]
     pub maintenance: Option<crate::maintenance::MaintenanceLink>,

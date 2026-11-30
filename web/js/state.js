@@ -12,6 +12,7 @@ export const MODE_ORDER = ['workshop', 'solo', 'relay', 'roundtable', 'debate'];
 export const ROLE_ZH = {
   solo: '單人', builder: '執行者', reviewer: '審查者', panelist: '與談人', synthesizer: '總結者', proponent: '正方', opponent: '反方',
   judge: '裁判', planner: '提案者', critic: '評論者', summarizer: '情報編輯', probe: '探測',
+  analyst: '需求分析師', architect: '架構師',
 };
 export const STATUS_ZH = { running: '進行中', awaiting_approval: '等待核准', done: '完成', failed: '失敗', cancelled: '已取消' };
 export const FAMILY = { claude: 'Claude', gpt: 'GPT' };

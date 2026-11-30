@@ -7,10 +7,10 @@ const view = () => $('#view');
 
 const KIND = { initial: '初次交付', corrective: '修正', adaptive: '調適', perfective: '改善', preventive: '預防' };
 const KIND_HINT = {
-  corrective: '缺陷：先寫會失敗的測試再修，舊條件全部仍要成立（快速修改）',
-  adaptive: '環境、相依套件或外部介面改變：功能不變（完整流程）',
-  perfective: '新功能或行為改變：需求只寫差異，舊條件仍要成立（完整流程）',
-  preventive: '重構、補測試、還技術債：外部行為不能改變（完整流程）',
+  corrective: '缺陷：先寫會失敗的測試再修，舊條件全部仍要成立（小修改）',
+  adaptive: '環境、相依套件或外部介面改變：功能不變（Agent 團隊）',
+  perfective: '新功能或行為改變：需求只寫差異，舊條件仍要成立（Agent 團隊）',
+  preventive: '重構、補測試、還技術債：外部行為不能改變（Agent 團隊）',
 };
 const SOURCE = { ac_failed: '驗收未通過', ac_unverified: '沒有驗證證據', review_issue: '審查意見', verify_failed: '驗證指令失敗', regression: '回歸失敗', user: '你回報的' };
 const ITEM_STATUS = { open: '待處理', in_progress: '處理中', done: '已完成', dismissed: '不處理' };
@@ -268,7 +268,7 @@ export async function renderDelivery(id) {
           <td>${c.tasks.length ? esc(c.tasks.join('、')) : '<span class="muted">—</span>'}</td>
           <td>${c.files.length ? c.files.map((f) => `<code${drifted.has(f) ? ' class="drifted" title="交付後被改過"' : ''}>${esc(f)}</code>`).join(' ') : '<span class="muted">—</span>'}</td>
           <td>${verdictBadge(c.last)}${c.last ? `<small>${esc(c.last.source === 'recheck' ? '回歸' : '驗收')} · ${esc(rel(c.last.at))}</small>${c.last.evidence ? `<small class="evidence">${esc(c.last.evidence)}</small>` : ''}` : ''}</td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="muted">這筆交付沒有驗收條件（例如「快速修改」）。回歸驗收只會跑驗證指令；要建立條件，請用「延伸功能」或「重構」走完整流程。</p>'}
+        : '<p class="muted">這筆交付沒有驗收條件（例如「小修改」）。回歸驗收只會跑驗證指令；要建立條件，請用「延伸功能」或「重構」交給 Agent 團隊。</p>'}
     </section>
 
     ${open.length ? `<section class="block"><div class="block-head"><span class="index">Backlog</span><h2>這條功能線的待辦</h2></div><div class="item-list">${open.map(itemRow).join('')}</div></section>` : ''}

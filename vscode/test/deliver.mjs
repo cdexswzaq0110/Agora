@@ -44,6 +44,21 @@ console.log('acceptance:', a.acceptance.map((c) => `${c.mark}${c.id}`).join(' ')
 
 await provider.onMessage({ type: 'discard' }); // the stub's modal returns undefined → nothing discarded
 assert.equal(lastState().active.workspace.state, 'active', 'discard needs your confirmation');
+
+// 全自動 (v0.9): unticking 「核准後才實作」 sends auto → the gate is skipped, no stop.
+const firstId = a.id;
+const seen = new Set();
+await provider.onMessage({ type: 'start', preset: 'deliver', prompt: '[mock:write] 加一個匯入 CSV 的功能', verify: 'echo ok', auto: true });
+await until(() => {
+  const x = lastState().active;
+  if (!x || x.id === firstId) return false;
+  seen.add(x.status);
+  return x.status === 'done' && x.acceptance && x.acceptance.every((c) => c.mark !== '…');
+}, 'the auto-approved delivery', 90000);
+a = lastState().active;
+assert.ok(!seen.has('awaiting_approval'), `no stop at the gate: ${[...seen]}`);
+assert.ok(a.tasks.every((t) => t.status === 'done'), JSON.stringify(a.tasks));
+console.log('auto:', a.verdict.headline, '| statuses', [...seen].join(' → '));
 provider.detach();
 console.log('ok: deliver test passed');
 process.exit(0);

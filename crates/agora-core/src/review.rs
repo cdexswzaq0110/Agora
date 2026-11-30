@@ -243,6 +243,31 @@ fn safe_relative(path: &str) -> bool {
     !p.is_empty() && !p.starts_with('/') && !p.contains(':') && !p.split('/').any(|seg| seg == "..")
 }
 
+/// The files a `code` evidence names, as real reviewers write them (v0.8.2, found in a real
+/// run): several paths separated by commas (`docs/a.md, docs/b.md`), line references
+/// (`app/x.py:91-95`, `app/x.py#L91`), backticks. Each one is still checked on disk.
+pub fn evidence_paths(path: &str) -> Vec<String> {
+    path.split([',', '，', '、', ';', '；', '\n'])
+        .map(|p| p.trim().trim_matches(|c| c == '`' || c == '"' || c == '\'').trim())
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let p = p.split("#L").next().unwrap_or(p);
+            // Strip a trailing `:12`, `:12-34` or `:12:5` line/column reference.
+            let mut s = p.to_string();
+            while let Some(i) = s.rfind(':') {
+                let tail = &s[i + 1..];
+                if !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit() || c == '-') {
+                    s.truncate(i);
+                } else {
+                    break;
+                }
+            }
+            s.trim_start_matches("./").to_string()
+        })
+        .filter(|p| !p.is_empty())
+        .collect()
+}
+
 /// Validate a spec reviewer's answer against the sealed contract.
 pub fn parse_spec_review(answer: &str, contract: &Contract, ev: &EvidenceContext) -> SpecParse {
     let mut out = SpecParse::default();
@@ -286,10 +311,14 @@ pub fn parse_spec_review(answer: &str, contract: &Contract, ev: &EvidenceContext
                             out.problems.push(format!("{} 引用的驗證紀錄不存在", r.id));
                         }
                     }
-                    "code" => match r.path.as_deref() {
-                        Some(p) if safe_relative(p) && (ev.path_exists)(p) => {}
-                        Some(p) => out.problems.push(format!("{} 引用的檔案 {p} 不存在或不在工作區內", r.id)),
-                        None => out.problems.push(format!("{} 的程式證據沒有 path", r.id)),
+                    "code" => match r.path.as_deref().map(evidence_paths) {
+                        Some(ps) if !ps.is_empty() => {
+                            let bad: Vec<&String> = ps.iter().filter(|p| !(safe_relative(p) && (ev.path_exists)(p))).collect();
+                            if !bad.is_empty() {
+                                out.problems.push(format!("{} 引用的檔案 {} 不存在或不在工作區內", r.id, bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("、")));
+                            }
+                        }
+                        _ => out.problems.push(format!("{} 的程式證據沒有 path", r.id)),
                     },
                     "doc" => {}
                     other => out.problems.push(format!("{} 的 evidence_kind「{other}」不合法", r.id)),
@@ -398,6 +427,29 @@ mod tests {
         // A duplicate id makes the JSON invalid → the Markdown list is used instead.
         let dup = format!("{PLAN_MD}\n```acceptance_contract\n[{{\"id\":\"AC1\",\"text\":\"一\"}},{{\"id\":\"AC1\",\"text\":\"二\"}}]\n```\n");
         assert_eq!(parse_contract(&dup).unwrap().source, "markdown");
+    }
+
+    #[test]
+    fn evidence_paths_as_real_reviewers_write_them() {
+        // The exact shapes a real Claude reviewer used (2026-11-30 run), which were rejected.
+        assert_eq!(evidence_paths("docs/leave.md, docs/expense.md, docs/security.md"), vec!["docs/leave.md", "docs/expense.md", "docs/security.md"]);
+        assert_eq!(evidence_paths("app/retrieval.py:91-95"), vec!["app/retrieval.py"]);
+        assert_eq!(evidence_paths("`app/x.py#L12`、./tests/t.py:3:5"), vec!["app/x.py", "tests/t.py"]);
+        assert!(evidence_paths(" , ").is_empty());
+        // Accepted when every named file exists; a missing one is named.
+        let c = contract();
+        let exists = |p: &str| ["docs/leave.md", "docs/expense.md", "app/retrieval.py"].contains(&p);
+        let ev = EvidenceContext { verify_rounds: &[7], path_exists: &exists };
+        let ok = format!(
+            "```review.result\n{{\"contract_sha256\":\"{}\",\"verdicts\":[{{\"id\":\"AC1\",\"verdict\":\"pass\",\"evidence_kind\":\"code\",\"path\":\"docs/leave.md, docs/expense.md\",\"evidence\":\"兩份文件\"}},{{\"id\":\"AC2\",\"verdict\":\"pass\",\"evidence_kind\":\"code\",\"path\":\"app/retrieval.py:91-95\",\"evidence\":\"拒答門檻\"}},{{\"id\":\"AC3\",\"verdict\":\"pass\",\"evidence_kind\":\"command\",\"verify_round\":7,\"evidence\":\"54 passed\"}}]}}\n```",
+            c.sha256
+        );
+        let parsed = parse_spec_review(&ok, &c, &ev);
+        assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+        let bad = ok.replace("docs/expense.md", "docs/missing.md");
+        let parsed = parse_spec_review(&bad, &c, &ev);
+        assert_eq!(parsed.problems.len(), 1);
+        assert!(parsed.problems[0].contains("docs/missing.md") && !parsed.problems[0].contains("docs/leave.md"), "{:?}", parsed.problems);
     }
 
     #[test]

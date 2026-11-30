@@ -1,0 +1,8 @@
+{
+  "id": "feat-ttl-cache",
+  "title": "有過期時間的 LRU 快取",
+  "size": "medium",
+  "kind": "feature",
+  "time_limit_min": 25,
+  "verify": "python -m pytest -q"
+}

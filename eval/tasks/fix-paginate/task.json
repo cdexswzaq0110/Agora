@@ -1,0 +1,8 @@
+{
+  "id": "fix-paginate",
+  "title": "分頁從 1 開始",
+  "size": "small",
+  "kind": "bugfix",
+  "time_limit_min": 15,
+  "verify": "python -m pytest -q"
+}
