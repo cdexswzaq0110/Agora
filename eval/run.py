@@ -431,7 +431,7 @@ def cmd_run(args):
             "agora_version": whoami.get("version"),
             "agora_commit": git(ROOT, "rev-parse", "--short", "HEAD").stdout.strip(),
             "python": sys.version.split()[0]}
-    (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     plan = [(t, a, i) for i in range(1, args.k + 1) for t in tasks for a in arms if (t["id"], a, i) not in done]
     print(f"結果：{out_dir}\n要跑 {len(plan)} 次（略過已完成 {len(done)} 次）")
     try:
@@ -443,7 +443,7 @@ def cmd_run(args):
                     break
             print(f"[{n}/{len(plan)}] {t['id']} · {a} · 第 {i} 次 … ", end="", flush=True)
             row = run_once(args, base, t, a, i, out_dir)
-            with open(runs_path, "a", encoding="utf-8") as f:
+            with open(runs_path, "a", encoding="utf-8", newline="\n") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             print(f"{'通過' if row['passed'] else row['category']}（{row.get('wall_s', 0):.0f} 秒，{row.get('calls', 0)} 次呼叫）")
     finally:
@@ -520,7 +520,7 @@ def write_report(out_dir):
     L += ["", "類別：hidden_fail＝有改程式但隱藏測試沒過；no_change＝沒有改任何檔案；agent_error＝agent 自己失敗（含額度保護）；"
           "timeout＝超過時間上限被停止；stuck＝停在等人決定（全自動時不該發生）。", ""]
     text = "\n".join(L)
-    (out_dir / "report.md").write_text(text, encoding="utf-8")
+    (out_dir / "report.md").write_text(text, encoding="utf-8", newline="\n")  # LF on Windows too (lessons/0014)
     print("\n" + text)
     return text
 
