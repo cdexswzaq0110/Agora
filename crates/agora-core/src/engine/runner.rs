@@ -294,8 +294,10 @@ impl Runner {
             }
             let approved_plan = r.plan.as_ref().filter(|p| p.approved).map(|p| p.text.clone());
             let use_plan = matches!(role, Role::Builder | Role::Reviewer) && self.spec.mode == Mode::Workshop && self.spec.stage.is_none();
+            let workdir = self.cwd().display().to_string();
             let prompt = prompts::build(&PromptContext {
                 project: &self.project,
+                workdir: &workdir,
                 spec: &self.spec,
                 family: provider.family(),
                 role,
