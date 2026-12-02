@@ -582,7 +582,8 @@ function followupFeedback(r) {
   }
   const other = (S.followupOther || '').trim();
   if (other) lines.push(`其他：${other}`);
-  return { text: lines.join('\n'), fixes: lines.some((l) => /要修|其他：/.test(l) || !/算通過/.test(l)) };
+  const waived = items.filter((x) => (S.followup[x.id] || { choice: defaultChoice(x) }).choice === 'ok').map((x) => x.id);
+  return { text: lines.join('\n'), waived, fixes: lines.some((l) => /要修|其他：/.test(l) || !/算通過/.test(l)) };
 }
 
 function defaultChoice(x) {
@@ -1012,7 +1013,7 @@ function bindSession() {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const next = await api(`/api/sessions/${encodeURIComponent(id)}/continue`, { method: 'POST', body: { text: f.text } });
+      const next = await api(`/api/sessions/${encodeURIComponent(id)}/continue`, { method: 'POST', body: { text: f.text, waived: f.waived } });
       S.followup = {}; S.followupOther = '';
       toast('已交給團隊：在同一個工作區繼續修');
       location.hash = `#/s/${next.id}`;

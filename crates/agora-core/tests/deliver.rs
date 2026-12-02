@@ -203,6 +203,28 @@ async fn answers_on_the_result_page_continue_in_the_same_worktree() {
     assert!(e.workspace_diff(&done.id).await.is_ok());
 }
 
+/// 「算通過」 on the result page is your decision: the continuation records those conditions as
+/// passed (evidence: your confirmation) instead of letting the reviewer fail them again.
+#[tokio::test]
+async fn conditions_you_confirm_are_not_judged_again() {
+    let e = engine("waive");
+    let repo = git_repo("waive-repo");
+    let s = e.start_quick(deliver(&repo, "[mock:write] [mock:review-unverified] 加一個匯出 CSV 的功能")).await.unwrap();
+    let r = at_gate(&e, &s.session.id).await;
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    let first = wait_until(&e, &r.id, |r| !r.status.is_live()).await;
+    assert_eq!(first.verdict.as_ref().unwrap().outcome, "acceptance_unverified");
+
+    let next = e.continue_deliver_waiving(&first.id, "AC1：使用者確認算通過，不用改。", &["AC1".into(), "AC99".into()]).await.unwrap();
+    assert_eq!(next.spec.continue_from.as_ref().unwrap().waived, vec!["AC1".to_string()], "unknown ids are dropped");
+    let done = wait_until(&e, &next.id, |r| !r.status.is_live()).await;
+    assert_eq!(done.verdict.as_ref().unwrap().outcome, "approved", "{:?}", done.verdict);
+    let spec = done.reviews.iter().find(|x| x.stage == ReviewStage::Spec).unwrap();
+    let ac1 = spec.verdicts.iter().find(|v| v.id == "AC1").unwrap();
+    assert_eq!(ac1.evidence, "使用者在結果頁確認算通過");
+    assert!(done.notes.iter().any(|n| n.text.contains("你確認算通過：AC1")));
+}
+
 /// A new 專案 in a folder that does not exist yet: the folder is created, becomes its own 程式庫,
 /// gets a snapshot commit, and the work happens in an isolated worktree — never in the 沙盒.
 #[tokio::test]

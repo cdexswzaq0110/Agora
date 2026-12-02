@@ -267,6 +267,10 @@ pub struct Continuation {
     pub session_id: String,
     /// What you answered on the result page: the first fix the builder works on.
     pub feedback: String,
+    /// Conditions you confirmed as passed (「算通過」): the program records them as passed with
+    /// your confirmation as the evidence; the reviewer does not judge them again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waived: Vec<String>,
 }
 
 impl SessionSpec {

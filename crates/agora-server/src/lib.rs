@@ -546,9 +546,17 @@ async fn interject(State(st): State<AppState>, Path(id): Path<String>, Json(b): 
     Ok(Json(json!({ "ok": true })))
 }
 
+#[derive(Deserialize)]
+struct ContinueBody {
+    text: String,
+    /// Condition ids you marked 「算通過」.
+    #[serde(default)]
+    waived: Vec<String>,
+}
+
 /// 接續: your answers from the result page go back to the team, in the same worktree.
-async fn continue_session(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<TextBody>) -> ApiResult<agora_core::SessionRecord> {
-    Ok(Json(st.engine.continue_deliver(&id, &b.text).await?))
+async fn continue_session(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<ContinueBody>) -> ApiResult<agora_core::SessionRecord> {
+    Ok(Json(st.engine.continue_deliver_waiving(&id, &b.text, &b.waived).await?))
 }
 
 async fn cancel(State(st): State<AppState>, Path(id): Path<String>) -> Json<Value> {
