@@ -7,6 +7,7 @@
 //! nearly exhausted. When a bound is hit the session ends with what it has and records why.
 
 mod modes;
+mod inbox_ops;
 mod ops;
 mod runner;
 mod assistant;
@@ -17,6 +18,7 @@ mod delete_ops;
 mod issue_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
+pub use inbox_ops::{InboxTools, InboxView, MAX_UPLOAD_BYTES};
 pub use ops::{Experiment, SECRET_BLOCK};
 pub use team_ops::{NewWorkflow, OverCap};
 pub use quick_ops::{PresetInfo, QuickPreview, QuickStarted};
@@ -131,6 +133,9 @@ pub struct Engine {
     /// 專案團隊: held around every workflow read-modify-write ("check + start session + record
     /// it" is one step, red-team #4).
     workflow_lock: Mutex<()>,
+    /// 稍後看: one item is worked on at a time; the list is read-modify-written under the lock.
+    inbox_running: AtomicBool,
+    inbox_lock: std::sync::Mutex<()>,
 }
 
 pub(crate) fn now_secs() -> u64 {
@@ -181,6 +186,8 @@ impl Engine {
             assistant_running: AtomicBool::new(false),
             digest_last_attempt: std::sync::Mutex::new(None),
             workflow_lock: Mutex::new(()),
+            inbox_running: AtomicBool::new(false),
+            inbox_lock: std::sync::Mutex::new(()),
         };
         e.recover_interrupted();
         e.reconcile_workflows_at_startup();

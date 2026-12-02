@@ -517,7 +517,7 @@ impl Engine {
         Ok(d)
     }
 
-    fn digest_provider(&self, preferred: Option<&str>) -> Option<Arc<dyn Provider>> {
+    pub(super) fn digest_provider(&self, preferred: Option<&str>) -> Option<Arc<dyn Provider>> {
         if let Some(p) = preferred.and_then(|id| self.provider(id)) {
             return Some(p);
         }

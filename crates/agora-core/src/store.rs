@@ -62,6 +62,8 @@ pub struct Settings {
     pub context_pack: bool,
     /// Run the CLIs without the user's personal MCP servers, plugins and hooks.
     pub isolate_cli_config: bool,
+    /// 稍後看 (v0.10): the Obsidian vault notes are written to (`None` → `文件\Agora 筆記庫`).
+    pub obsidian_vault: Option<String>,
     pub digest: DigestSettings,
     pub schedules: Vec<Schedule>,
     /// User-saved templates (built-ins live in `templates::builtins`).
@@ -98,6 +100,7 @@ impl Default for Settings {
             auto_reroute: true,
             context_pack: true,
             isolate_cli_config: true,
+            obsidian_vault: None,
             digest: DigestSettings::default(),
             schedules: vec![],
             templates: vec![],
@@ -158,6 +161,20 @@ impl Store {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// 稍後看: the list of items (the notes themselves live in the Obsidian vault).
+    pub fn inbox(&self) -> Vec<crate::inbox::InboxItem> {
+        self.read_json("inbox.json").unwrap_or_default()
+    }
+
+    pub fn save_inbox(&self, items: &[crate::inbox::InboxItem]) -> Result<()> {
+        self.write_json("inbox.json", &items)
+    }
+
+    /// Working files of one item (the page text, subtitles, the pasted image, video frames).
+    pub fn inbox_dir(&self, id: &str) -> PathBuf {
+        self.root.join("inbox").join(id)
     }
 
     pub fn sandbox_dir(&self) -> PathBuf {

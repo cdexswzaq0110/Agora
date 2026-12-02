@@ -15,6 +15,7 @@ import { initMotion, pageEnter } from './motion.js';
 import { initCommandPalette } from './cmdk.js';
 import { renderSkills } from './skills.js';
 import { renderIssues } from './issues.js';
+import { renderInbox, takeShared } from './inbox.js';
 import { renderRepo, renderDelivery, onMaintenanceEvent, leaveMaintenance } from './repo.js';
 
 const view = () => $('#view');
@@ -49,6 +50,7 @@ async function route() {
   else if (hash.startsWith('#/issues')) { setNav('issues'); await renderIssues(); }
   // 深入規劃 (the 18-role, five-stage team) is reached from 議題; no longer the home page.
   else if (hash.startsWith('#/team')) { setNav('issues'); await renderTeam(); }
+  else if (hash.startsWith('#/inbox')) { setNav('inbox'); await renderInbox(); }
   else if (hash.startsWith('#/digest')) { setNav('digest'); await renderDigest(); }
   else if (hash.startsWith('#/usage')) { setNav('usage'); await renderUsage(); }
   else if (hash.startsWith('#/skills')) { setNav(''); await renderSkills(); }
@@ -152,6 +154,10 @@ async function boot() {
   }
   $('#footVersion').textContent = `Agora v${S.whoami.version}${S.whoami.local ? '' : ' · ' + (S.whoami.device || '已配對裝置')}`;
   if (!S.whoami.paired) { setNav(''); renderPair(boot); return; }
+  // Shared from the phone's share sheet (PWA share_target) → 稍後看.
+  if (new URLSearchParams(location.search).has('share_url') || new URLSearchParams(location.search).has('share_text')) {
+    takeShared().catch(() => {});
+  }
   loadExtensions();
   await Promise.all([
     loadProviders(),
