@@ -16,7 +16,7 @@ const SOURCES = [['hn', 'Hacker News'], ['github', 'GitHub Trending'], ['lobster
 const WEEK = [[1, '一'], [2, '二'], [3, '三'], [4, '四'], [5, '五'], [6, '六'], [7, '日']];
 const SECTIONS = [
   ['sec-phone', '手機連線'], ['sec-digest', '每日技術情報'], ['sec-schedules', '排程專案'], ['sec-models', '預設模型與推理強度'],
-  ['sec-guards', '保護機制'], ['sec-templates', '自訂範本'], ['sec-cli', 'CLI 路徑'], ['sec-mcp', 'MCP'], ['sec-misc', '其他'],
+  ['sec-guards', '保護機制'], ['sec-runner', '隔離執行（Docker）'], ['sec-templates', '自訂範本'], ['sec-cli', 'CLI 路徑'], ['sec-mcp', 'MCP'], ['sec-misc', '其他'],
 ];
 const IMMEDIATE = '<span class="chip now">立即生效</span>';
 const motion = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
@@ -390,6 +390,12 @@ function paint(s, pr, schedules, health) {
     </div>
   </section>
 
+  <section class="block" id="sec-runner">
+    <div class="block-head"><span class="index">05b / Sandbox</span><h2>隔離執行（Docker）</h2><span class="aside">${IMMEDIATE}</span></div>
+    <p class="muted" style="margin:0">開啟後，實作者的 CLI 與驗證指令在 Docker 容器裡執行：只看得到這個專案的工作區，看不到你的其他檔案、<code>~/.ssh</code> 與環境變數，沒有 Linux 權限、不是 root。分析、設計與唯讀審查仍在本機。</p>
+    <div id="runnerBox"><p class="muted">檢查 Docker 中…</p></div>
+  </section>
+
   <section class="block" id="sec-templates">
     <div class="block-head"><span class="index">06 / Templates</span><h2>自訂範本</h2><span class="aside">${IMMEDIATE} 在首頁按「存成範本」新增</span></div>
     ${userTemplates.length ? userTemplates.map((t) => `<div class="device"><span><b>${esc(t.name)}</b> · ${esc(MODES[t.mode]?.zh || t.mode)}</span><button class="btn small danger" type="button" data-del-template="${esc(t.id)}">刪除</button></div>`).join('') : '<p class="muted">還沒有自訂範本。</p>'}
@@ -481,6 +487,7 @@ function list(v) {
 function bind(s) {
   bindNotify(renderSettings);
   bindPhone();
+  paintRunner();
   const body = $('#setBody');
   body.addEventListener('input', (e) => { if (e.target.closest('[data-k]')) captureDraft(); });
   body.addEventListener('change', (e) => { if (e.target.closest('[data-k]')) captureDraft(); });
@@ -599,4 +606,32 @@ function bind(s) {
       toast(e.message, true);
     } finally { btn.disabled = false; }
   };
+}
+
+// ------------------------------------------------------------------ 隔離執行（Docker）
+
+let runnerPoll = 0;
+async function paintRunner() {
+  const box = $('#runnerBox');
+  if (!box) { window.clearInterval(runnerPoll); runnerPoll = 0; return; }
+  let st;
+  try { st = await api('/api/runner'); }
+  catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const state = st.building ? '建立中…（第一次約需數分鐘）' : st.image_ready ? `已就緒：<code>${esc(st.image)}</code>` : esc(st.problem || '尚未就緒');
+  box.innerHTML = `<div class="stack">
+      <p style="margin:.6rem 0 0"><b>狀態</b>：${state}</p>
+      <label class="check"><input type="checkbox" id="runnerOn"${st.enabled ? ' checked' : ''}${st.image_ready ? '' : ' disabled'}> 在 Docker 容器裡執行實作與驗證</label>
+      <div class="toolbar"><button class="btn small" type="button" id="runnerBuild"${st.building || !st.docker ? ' disabled' : ''}>${st.image_ready ? '重新建立執行環境' : '建立執行環境'}</button></div>
+      ${st.log ? `<details${st.building ? ' open' : ''}><summary class="muted">建立紀錄</summary><pre class="runner-log">${esc(st.log)}</pre></details>` : ''}
+    </div>`;
+  $('#runnerOn').onchange = async (e) => {
+    try { await api('/api/runner', { method: 'POST', body: { enabled: e.target.checked } }); toast(e.target.checked ? '已開啟隔離執行' : '已關閉隔離執行'); }
+    catch (err) { e.target.checked = !e.target.checked; toast(err.message, true); }
+  };
+  $('#runnerBuild').onclick = async () => {
+    try { await api('/api/runner/build', { method: 'POST', body: {} }); toast('開始建立執行環境'); paintRunner(); }
+    catch (err) { toast(err.message, true); }
+  };
+  if (st.building && !runnerPoll) runnerPoll = window.setInterval(paintRunner, 4000);
+  if (!st.building && runnerPoll) { window.clearInterval(runnerPoll); runnerPoll = 0; }
 }

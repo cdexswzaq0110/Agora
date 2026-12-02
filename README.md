@@ -483,7 +483,15 @@ flowchart LR
 - 套用前會掃描新增的行：高信度的金鑰格式會阻擋，必須確認才套用；寫死的密碼只記錄。訊息不會重複秘密本身。
 - 詳見 [ADR-0004](docs/adr/0004-worktree-without-commits.md)、[技術說明 04](docs/tech/04-workspace-isolation.md)。
 
-### 7.3 誰能連到 Agora
+### 7.3 隔離執行（Docker）
+
+設定 →「隔離執行（Docker）」開啟後，實作者的 CLI 和驗證指令都在 Docker 容器裡執行：
+- 只看得到這個專案的工作區，看不到你的其他檔案、`~/.ssh` 和環境變數。
+- 沒有 Linux 權限，也不是 root。
+
+分析、設計、審查、diff、套用仍在本機。執行環境（`agora-runner:1`）由 Agora 自己建立。詳見 [技術說明 19](docs/tech/19-docker-and-security.md)。
+
+### 7.4 誰能連到 Agora
 
 - 預設只監聽 `127.0.0.1`。區網要手動開，手機要配對（6 位數、10 分鐘、錯 8 次鎖定）。
 - 只接受本機、私有網段（10/8、172.16/12、192.168/16）、Tailscale（100.64/10）的來源；公網 IP 一律拒絕。
@@ -560,6 +568,7 @@ command = "C:\\path\\to\\agora-mcp.exe"
 | 圖表與動態 | SVG、CSS；尊重「降低動態」 | 用量、流程、動態效果 |
 | VS Code 擴充 | VS Code Extension API（webview view）、`scripts/package_vscode.py` | 編輯器內交辦、diff、套用 |
 | 版本控制 | git（worktree、apply --3way、hash-object） | 隔離、diff、套用、指紋 |
+| 容器 | Docker（`docker/runner.Dockerfile` → `agora-runner:1`；node:22、Python、pytest、兩個 CLI） | 隔離執行：實作與驗證在容器裡 |
 | AI 工具 | Claude Code CLI、Codex CLI（`exec`、`app-server`） | 實際寫程式與審查 |
 | 協定 | MCP（stdio JSON-RPC 2.0）、JSON-RPC（Codex app-server）、SSE | 與外部工具、CLI、畫面溝通 |
 | 網路 | Tailscale（`tailscale serve`）、區網 | 手機連線 |

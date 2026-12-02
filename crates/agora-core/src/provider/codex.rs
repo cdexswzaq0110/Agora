@@ -584,9 +584,27 @@ impl Provider for CodexCli {
                 return o;
             }
         }
-        let mut cmd = proc::command(&exe);
-        let sandbox = configured_windows_sandbox();
-        cmd.args(build_args(req.model.as_deref(), req.effort, req.access, &req.cwd, req.clean_config, sandbox.as_deref())).current_dir(&req.cwd);
+        let _cleanup = req.container.as_ref().map(|c| c.cleanup());
+        let cmd = match &req.container {
+            None => {
+                let mut c = proc::command(&exe);
+                let sandbox = configured_windows_sandbox();
+                c.args(build_args(req.model.as_deref(), req.effort, req.access, &req.cwd, req.clean_config, sandbox.as_deref())).current_dir(&req.cwd);
+                c
+            }
+            Some(ct) => {
+                let Some(docker) = crate::container::docker() else { return TurnOutput::fail("隔離執行：找不到 docker") };
+                // Inside the container: its own workdir, no Windows sandbox, and full access to
+                // what the container can see (the container is the sandbox).
+                let mut args = build_args(req.model.as_deref(), req.effort, req.access, std::path::Path::new(&ct.workdir), req.clean_config, None);
+                if let Some(i) = args.iter().position(|a| a == "workspace-write") {
+                    args[i] = "danger-full-access".into();
+                }
+                let mut c = proc::command(&docker);
+                c.args(ct.run_args("codex", &args, true));
+                c
+            }
+        };
         let mut parser = CodexJsonParser::new(req.model.as_deref());
         let res = run_streaming(cmd, req.prompt, req.timeout, req.cancel, |line| {
             for e in parser.feed(line) {

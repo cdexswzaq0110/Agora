@@ -232,6 +232,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/inbox/{id}", post(inbox_mark).delete(inbox_remove))
         .route("/api/inbox/{id}/retry", post(inbox_retry))
         .route("/api/inbox/{id}/attachment", get(inbox_attachment))
+        .route("/api/runner", get(runner_status).post(runner_set))
+        .route("/api/runner/build", post(runner_build))
         .route("/api/quick", post(quick_start))
         .route("/api/quick/preview", get(quick_preview))
         .route("/api/sessions", get(list_sessions).post(create_session))
@@ -332,7 +334,7 @@ pub struct Caller {
 }
 
 const PUBLIC_API: &[&str] = &["/api/whoami", "/api/pair", "/api/admin"];
-const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network", "/api/inbox/vault"];
+const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network", "/api/inbox/vault", "/api/runner"];
 /// The one POST that takes raw bytes (稍後看 uploads); everything else that changes state is JSON.
 const RAW_UPLOAD: &str = "/api/inbox/upload";
 
@@ -552,6 +554,26 @@ struct ContinueBody {
     /// Condition ids you marked 「算通過」.
     #[serde(default)]
     waived: Vec<String>,
+}
+
+/// 隔離執行 (local only): Docker and runner-image status.
+async fn runner_status(State(st): State<AppState>) -> Json<Value> {
+    Json(json!(st.engine.runner_status().await))
+}
+
+#[derive(Deserialize)]
+struct RunnerSet {
+    enabled: bool,
+}
+
+async fn runner_set(State(st): State<AppState>, Json(b): Json<RunnerSet>) -> ApiResult<Value> {
+    st.engine.set_container_runner(b.enabled).await?;
+    Ok(Json(json!(st.engine.runner_status().await)))
+}
+
+async fn runner_build(State(st): State<AppState>) -> ApiResult<Value> {
+    st.engine.runner_build()?;
+    Ok(Json(json!(st.engine.runner_status().await)))
 }
 
 /// 接續: your answers from the result page go back to the team, in the same worktree.

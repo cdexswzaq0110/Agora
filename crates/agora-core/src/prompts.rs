@@ -50,6 +50,11 @@ pub fn bounded_memory(memory: &str, query: &str) -> String {
 /// The "where to work" line. In an isolated run the project folder has none of this session's
 /// changes until they are applied, so a model told to look there reports the work as missing.
 pub fn workdir_line(name: &str, project_path: &str, workdir: &str) -> String {
+    if workdir == crate::container::WORK || workdir.starts_with("/work/") {
+        return format!(
+            "專案：{name}（工作目錄：{workdir}）\n你在隔離的 Docker 容器裡執行：只看得到這個工作區，可以自由執行測試與安裝套件。容器裡可能讀不到 git 歷史，不影響交付；改動由 Agora 在容器外比對。\n"
+        );
+    }
     let same = std::path::Path::new(project_path) == std::path::Path::new(workdir);
     if same || workdir.trim().is_empty() {
         format!("專案：{name}（工作目錄：{project_path}）\n")

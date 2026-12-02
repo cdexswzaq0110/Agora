@@ -425,6 +425,7 @@ impl Engine {
             cancel: CancellationToken::new(),
             effort: None,
             clean_config: settings.isolate_cli_config,
+            container: None,
         };
         let p = provider.clone();
         let handle = tokio::spawn(async move { p.run(req, tx).await });

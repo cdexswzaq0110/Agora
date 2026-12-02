@@ -19,7 +19,7 @@ use crate::model::*;
 use crate::prompts::{self, PromptContext};
 use crate::provider::{ProviderEvent, TurnOutput, TurnRequest};
 use crate::store::Settings;
-use crate::verify::run_verify;
+use crate::verify::run_verify_in;
 
 pub(crate) struct RunCtl {
     pub cancel: CancellationToken,
@@ -265,6 +265,16 @@ impl Runner {
         if let Some(n) = effort_note {
             self.note(NoteLevel::Info, n).await;
         }
+        // 隔離執行: a write turn runs in the runner container when it is on; if the container
+        // cannot run, the turn fails with what to do (never silently on the host).
+        let (container, container_error) = if access == Access::Write {
+            match self.container().await {
+                Ok(c) => (c, None),
+                Err(e) => (None, Some(e)),
+            }
+        } else {
+            (None, None)
+        };
 
         let (turn, prompt, compaction_note) = {
             let mut r = self.ctl.record.lock().await;
@@ -294,7 +304,7 @@ impl Runner {
             }
             let approved_plan = r.plan.as_ref().filter(|p| p.approved).map(|p| p.text.clone());
             let use_plan = matches!(role, Role::Builder | Role::Reviewer) && self.spec.mode == Mode::Workshop && self.spec.stage.is_none();
-            let workdir = self.cwd().display().to_string();
+            let workdir = container.as_ref().map(|c| c.workdir.clone()).unwrap_or_else(|| self.cwd().display().to_string());
             let prompt = prompts::build(&PromptContext {
                 project: &self.project,
                 workdir: &workdir,
@@ -358,7 +368,17 @@ impl Runner {
         let out = if let Some(reason) = blocked {
             self.note(NoteLevel::Guard, format!("額度保護：{reason}，本輪不呼叫 {}。", provider.family().label())).await;
             TurnOutput::fail(format!("額度保護：{reason}（可在設定調整門檻或開啟自動改派）"))
+        } else if let Some(e) = container_error {
+            self.note(NoteLevel::Warn, format!("隔離執行：{e}。這一則沒有執行（不會改在本機執行）。")).await;
+            TurnOutput::fail(format!("隔離執行：{e}"))
         } else {
+            let logins = match &container {
+                Some(c) => {
+                    self.note_once("在 Docker 容器裡執行", format!("隔離執行：這一則在 Docker 容器裡執行，只掛載工作區（{}）。", c.image)).await;
+                    crate::container::prepare_logins(&c.home).ok()
+                }
+                None => None,
+            };
             let (tx, mut rx) = mpsc::unbounded_channel();
             let req = TurnRequest {
                 prompt,
@@ -369,6 +389,7 @@ impl Runner {
                 cancel: self.ctl.cancel.child_token(),
                 effort,
                 clean_config: self.settings.isolate_cli_config,
+                container: container.clone(),
             };
             let prov = provider.clone();
             let handle = tokio::spawn(async move { prov.run(req, tx).await });
@@ -394,7 +415,11 @@ impl Runner {
                     }
                 }
             }
-            handle.await.unwrap_or_else(|e| TurnOutput::fail(format!("內部錯誤：{e}")))
+            let out = handle.await.unwrap_or_else(|e| TurnOutput::fail(format!("內部錯誤：{e}")));
+            if let Some(l) = logins {
+                l.sync_back();
+            }
+            out
         };
 
         if out.unsupported_model {
@@ -452,9 +477,42 @@ impl Runner {
         results.into_iter().map(|(_, r)| r).collect()
     }
 
+    /// 隔離執行: the container for this session's worktree, `None` when the setting is off or
+    /// nothing was written yet; `Err` says why it cannot run (Docker off, image not built).
+    async fn container(&self) -> std::result::Result<Option<crate::container::Container>, String> {
+        if !self.settings.container_runner {
+            return Ok(None);
+        }
+        let Some(ws) = self.ctl.record.lock().await.workspace.clone() else { return Ok(None) };
+        crate::container::check(crate::container::RUNNER_IMAGE).await.map_err(|e| format!("{e:#}"))?;
+        let mount = PathBuf::from(ws.root.clone().unwrap_or_else(|| ws.path.clone()));
+        Ok(Some(crate::container::Container::new(crate::container::RUNNER_IMAGE, &mount, &self.cwd(), self.engine.store.root().join("runner-home"))))
+    }
+
+    /// A note that is written once per session (the first time its marker appears).
+    async fn note_once(&self, marker: &str, text: String) {
+        let seen = self.ctl.record.lock().await.notes.iter().any(|n| n.text.contains(marker));
+        if !seen {
+            self.note(NoteLevel::Info, text).await;
+        }
+    }
+
     pub async fn verify(&self, command: &str, round: u32) -> Result<VerifyRun> {
         self.check_cancel()?;
-        let run = run_verify(command, &self.cwd(), round, Duration::from_secs(self.settings.verify_timeout_secs.max(10)), &self.ctl.cancel).await;
+        let timeout = Duration::from_secs(self.settings.verify_timeout_secs.max(10));
+        let run = match self.container().await {
+            Ok(c) => run_verify_in(command, &self.cwd(), round, timeout, &self.ctl.cancel, c.as_ref()).await,
+            Err(e) => VerifyRun {
+                command: command.to_string(),
+                round,
+                exit_code: None,
+                ok: false,
+                timed_out: false,
+                output_tail: format!("隔離執行：{e}（驗證指令沒有改在本機執行）"),
+                started_at: now_ms(),
+                duration_ms: 0,
+            },
+        };
         self.ctl.record.lock().await.verify_runs.push(run.clone());
         self.engine.emit(Event::Verify { session_id: self.session_id.clone(), run: run.clone() });
         self.persist().await;

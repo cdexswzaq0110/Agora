@@ -34,6 +34,11 @@ fn shell(command: &str) -> Command {
 }
 
 pub async fn run_verify(command: &str, cwd: &Path, round: u32, timeout: Duration, cancel: &CancellationToken) -> VerifyRun {
+    run_verify_in(command, cwd, round, timeout, cancel, None).await
+}
+
+/// `container`: run the command inside the runner container (`sh -lc`), mounted on the worktree.
+pub async fn run_verify_in(command: &str, cwd: &Path, round: u32, timeout: Duration, cancel: &CancellationToken, container: Option<&crate::container::Container>) -> VerifyRun {
     let started_at = now_ms();
     let t0 = Instant::now();
     let mut run = VerifyRun {
@@ -46,7 +51,15 @@ pub async fn run_verify(command: &str, cwd: &Path, round: u32, timeout: Duration
         started_at,
         duration_ms: 0,
     };
-    let mut cmd = shell(command);
+    let _cleanup = container.map(|c| c.cleanup());
+    let mut cmd = match container {
+        None => shell(command),
+        Some(ct) => {
+            let mut c = Command::new(crate::container::docker().unwrap_or_else(|| "docker".into()));
+            c.args(ct.run_args("sh", &["-lc".to_string(), command.to_string()], false));
+            c
+        }
+    };
     cmd.current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -6,6 +6,7 @@
 //! CLI and refuses to run if the CLI reports an API-key billing source.
 
 pub mod compact;
+pub mod container;
 pub mod digest;
 pub mod engine;
 pub mod event;

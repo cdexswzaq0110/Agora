@@ -37,6 +37,8 @@ pub struct TurnRequest {
     /// plugins or hooks (Claude: `--strict-mcp-config --setting-sources project,local`;
     /// Codex: `--ignore-user-config`). See docs/lessons/0007.
     pub clean_config: bool,
+    /// 隔離執行: run this turn's CLI inside the runner container (write turns only).
+    pub container: Option<crate::container::Container>,
 }
 
 #[derive(Clone, Debug)]

@@ -56,6 +56,19 @@ pub async fn git(cwd: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&git_bytes(cwd, args).await?).trim().to_string())
 }
 
+/// Build and test caches a run leaves behind are never part of a change, even when the project
+/// has no `.gitignore` for them (2026-12-02: a container run's pytest left three `__pycache__/*.pyc`
+/// in the diff, which 「套用」 would have copied into the project).
+pub const ARTIFACTS: &[&str] = &["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules", ".tox", ".nyc_output", ".parcel-cache", ".turbo"];
+
+/// `git add -A`, without [`ARTIFACTS`].
+pub async fn stage_all(dir: &Path) -> Result<()> {
+    let excludes: Vec<String> = ARTIFACTS.iter().map(|a| format!(":(exclude,glob)**/{a}/**")).collect();
+    let mut args: Vec<&str> = vec!["add", "-A", "--", "."];
+    args.extend(excludes.iter().map(String::as_str));
+    git(dir, &args).await.map(|_| ())
+}
+
 pub async fn is_repo(path: &Path) -> bool {
     git(path, &["rev-parse", "--is-inside-work-tree"]).await.is_ok_and(|s| s == "true")
 }
@@ -142,7 +155,7 @@ pub async fn ensure_baseline(project: &Path) -> Result<bool> {
                 std::fs::write(&path, text)?;
             }
         }
-        git(project, &["add", "-A"]).await?;
+        stage_all(project).await?;
         git(
             project,
             &["-c", "user.name=Agora", "-c", "user.email=agora@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty", "-m", "Agora：初始快照"],
@@ -192,7 +205,7 @@ pub fn parse_numstat(s: &str) -> Vec<DiffFile> {
 
 /// Everything changed in the worktree (including new files) relative to `base`.
 pub async fn diff(wt_root: &Path, base: &str) -> Result<DiffSummary> {
-    git(wt_root, &["add", "-A"]).await?;
+    stage_all(wt_root).await?;
     let numstat = git(wt_root, &["diff", "--cached", "--numstat", base]).await?;
     let files = parse_numstat(&numstat);
     let patch_bytes = git_bytes(wt_root, &["diff", "--cached", base]).await?;
@@ -209,7 +222,7 @@ pub async fn diff(wt_root: &Path, base: &str) -> Result<DiffSummary> {
 
 /// Apply the worktree's changes to the original repo's working tree (`git apply --3way`).
 pub async fn apply(project: &Path, wt_root: &Path, base: &str) -> Result<usize> {
-    git(wt_root, &["add", "-A"]).await?;
+    stage_all(wt_root).await?;
     let patch = git_bytes(wt_root, &["diff", "--cached", "--binary", base]).await?;
     if patch.is_empty() {
         return Ok(0);
@@ -235,7 +248,7 @@ pub async fn apply(project: &Path, wt_root: &Path, base: &str) -> Result<usize> 
 /// The text diff a worktree would apply (staged against `base`; binary files are summarized by
 /// git, never decoded). For the pre-apply secret scan.
 pub async fn staged_patch(wt_root: &Path, base: &str) -> Result<String> {
-    git(wt_root, &["add", "-A"]).await?;
+    stage_all(wt_root).await?;
     Ok(String::from_utf8_lossy(&git_bytes(wt_root, &["diff", "--cached", "--no-color", "-U0", base]).await?).into_owned())
 }
 
@@ -297,8 +310,17 @@ mod tests {
         assert_eq!(d.added, 2);
         assert!(d.patch.contains("+world"));
 
+        // A test run's caches are not part of the change.
+        std::fs::create_dir_all(wt.workdir.join("__pycache__")).unwrap();
+        std::fs::write(wt.workdir.join("__pycache__").join("hello.cpython-311.pyc"), b"\x00cache").unwrap();
+        std::fs::create_dir_all(wt.workdir.join("node_modules").join("x")).unwrap();
+        std::fs::write(wt.workdir.join("node_modules").join("x").join("i.js"), "dep").unwrap();
+        let d2 = diff(&wt.root, &wt.base).await.unwrap();
+        assert_eq!(d2.files.len(), 2, "caches excluded: {:?}", d2.files);
+
         let n = apply(&project, &wt.root, &wt.base).await.unwrap();
         assert_eq!(n, 2);
+        assert!(!project.join("__pycache__").exists() && !project.join("node_modules").exists(), "never applied");
         assert_eq!(std::fs::read_to_string(project.join("hello.txt")).unwrap().replace("\r\n", "\n"), "hello\nworld\n");
         assert!(project.join("new.txt").exists());
 

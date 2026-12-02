@@ -102,6 +102,15 @@ pub fn build_args(model: Option<&str>, effort: Option<Effort>, access: Access, c
     a
 }
 
+/// Inside the runner container the builder runs without permission prompts (`bypassPermissions`):
+/// the container, not a prompt, is what limits it. Read-only turns never run there.
+pub fn contained_args(mut args: Vec<String>) -> Vec<String> {
+    if let Some(i) = args.iter().position(|a| a == "acceptEdits") {
+        args[i] = "bypassPermissions".into();
+    }
+    args
+}
+
 fn summarize_tool_input(input: &Value) -> String {
     for k in ["file_path", "path", "command", "pattern", "url", "query", "description", "prompt"] {
         if let Some(s) = input.get(k).and_then(Value::as_str) {
@@ -366,8 +375,22 @@ impl Provider for ClaudeCli {
         let Some(exe) = self.exe() else {
             return TurnOutput::fail("找不到 Claude Code CLI（npm install -g @anthropic-ai/claude-code）");
         };
-        let mut cmd = proc::command(&exe);
-        cmd.args(build_args(req.model.as_deref(), req.effort, req.access, req.clean_config)).current_dir(&req.cwd);
+        let args = build_args(req.model.as_deref(), req.effort, req.access, req.clean_config);
+        // 隔離執行: the container is the boundary, so the builder may run commands freely there.
+        let _cleanup = req.container.as_ref().map(|c| c.cleanup());
+        let cmd = match &req.container {
+            None => {
+                let mut c = proc::command(&exe);
+                c.args(args).current_dir(&req.cwd);
+                c
+            }
+            Some(ct) => {
+                let Some(docker) = crate::container::docker() else { return TurnOutput::fail("隔離執行：找不到 docker") };
+                let mut c = proc::command(&docker);
+                c.args(ct.run_args("claude", &contained_args(args), true));
+                c
+            }
+        };
         let mut parser = ClaudeStreamParser::new(&self.id);
         let res = run_streaming(cmd, req.prompt, req.timeout, req.cancel, |line| match parser.feed(line, now_ms()) {
             Ok(events) => {

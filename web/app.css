@@ -1313,3 +1313,5 @@ code.drifted { color: var(--warn); text-decoration: underline dotted; text-under
 .ib-tags { margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 .ib-empty { padding: 1rem 0; }
 .ib-vault summary { cursor: pointer; color: var(--muted); }
+
+.runner-log { max-height: 14rem; overflow: auto; font-size: .78rem; white-space: pre-wrap; }
