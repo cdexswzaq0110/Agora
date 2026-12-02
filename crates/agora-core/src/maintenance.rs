@@ -779,7 +779,7 @@ mod tests {
         let mut items = items_from_delivery(&d, false, 5);
         assert_eq!(items.len(), 1, "never judged → one 'no evidence' item");
         assert_eq!(items[0].source, ItemSource::AcUnverified);
-        let fail = AcResult { id: "AC1".into(), verdict: AcVerdict::Fail, evidence_kind: String::new(), evidence: "壞了".into(), path: None, verify_round: None, reason: String::new() };
+        let fail = AcResult { id: "AC1".into(), verdict: AcVerdict::Fail, evidence_kind: String::new(), evidence: "壞了".into(), path: None, verify_round: None, reason: String::new(), fix: String::new() };
         let run = apply_recheck(&mut d, "s-r1", Some(std::slice::from_ref(&fail)), Some(false), EvidenceGrade::Unverified, 10);
         assert_eq!((run.pass, run.fail), (0, 1));
         let new = reconcile_after_recheck(&d, &mut items, 10);

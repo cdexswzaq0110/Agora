@@ -169,8 +169,51 @@ fn contract_from_markdown(plan: &str) -> Vec<Criterion> {
         .into_iter()
         .filter(|s| !s.trim().is_empty())
         .enumerate()
-        .map(|(i, text)| Criterion { id: format!("AC{}", i + 1), text, verification: String::new() })
+        .map(|(i, text)| {
+            let (text, verification) = split_verification(&text);
+            Criterion { id: format!("AC{}", i + 1), text, verification }
+        })
         .collect()
+}
+
+/// `條件文字（驗證：怎麼判定）` → (`條件文字`, `怎麼判定`). Also `(驗證: …)`, `；驗證：…` and
+/// `— 驗證：…` at the end. No marker → the whole text and an empty verification.
+pub fn split_verification(text: &str) -> (String, String) {
+    for open in ["（驗證：", "（驗證:", "(驗證：", "(驗證:"] {
+        if let Some(i) = text.rfind(open) {
+            let rest = &text[i + open.len()..];
+            let end = rest.rfind(['）', ')']).unwrap_or(rest.len());
+            let v = rest[..end].trim();
+            if !v.is_empty() {
+                return (text[..i].trim().to_string(), v.to_string());
+            }
+        }
+    }
+    for sep in ["；驗證：", ";驗證：", "；驗證:", " — 驗證：", "｜驗證：", "| 驗證："] {
+        if let Some(i) = text.rfind(sep) {
+            let v = text[i + sep.len()..].trim();
+            if !v.is_empty() {
+                return (text[..i].trim().to_string(), v.to_string());
+            }
+        }
+    }
+    (text.trim().to_string(), String::new())
+}
+
+/// What keeps a contract from being checkable condition by condition (2026-12-02, distilled
+/// from SDD's "every requirement names how it is verified"): no conditions at all, or a
+/// condition with no verification method.
+pub fn contract_gaps(contract: Option<&Contract>) -> Vec<String> {
+    let Some(c) = contract else { return vec!["「驗收標準」切不出任何條件".into()] };
+    if c.criteria.is_empty() {
+        return vec!["「驗收標準」切不出任何條件".into()];
+    }
+    let missing: Vec<&str> = c.criteria.iter().filter(|x| x.verification.trim().is_empty()).map(|x| x.id.as_str()).collect();
+    if missing.is_empty() {
+        vec![]
+    } else {
+        vec![format!("{} 沒有寫驗證方式", missing.join("、"))]
+    }
 }
 
 // ------------------------------------------------------------------ the reviewer's answer
@@ -199,6 +242,22 @@ pub struct AcResult {
     /// Required for `cannot_verify`.
     #[serde(default)]
     pub reason: String,
+    /// 建議修法 (2026-12-02): for `fail`, what to change; for `cannot_verify`, how to make it
+    /// checkable (usually a test). Asked for, never required: a missing one does not reject
+    /// the answer (`fix_or_reason` falls back to the reviewer's reason).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fix: String,
+}
+
+impl AcResult {
+    /// What to tell the builder (and you) to do about this condition.
+    pub fn fix_or_reason(&self) -> String {
+        if !self.fix.trim().is_empty() {
+            return self.fix.trim().to_string();
+        }
+        let why = if self.reason.trim().is_empty() { self.evidence.trim() } else { self.reason.trim() };
+        format!("依審查理由修正：{why}")
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -231,6 +290,29 @@ pub struct SpecParse {
     pub verdicts: Vec<AcResult>,
     /// Every reason the answer is not acceptable. Non-empty → the review does not count.
     pub problems: Vec<String>,
+    /// The subset of `problems` that only says a `pass` cannot be checked: (condition, problem).
+    pub weak: Vec<(String, String)>,
+}
+
+impl SpecParse {
+    /// After the retry (2026-12-02): when the only problems are passes whose evidence cannot be
+    /// checked, keep every other verdict and turn those passes into `cannot_verify`. A pass is
+    /// still never taken on the reviewer's word; a fail the reviewer found is no longer thrown
+    /// away with the whole answer. Structural problems (bad JSON, wrong contract, missing or
+    /// unknown conditions) still reject it.
+    pub fn salvage(mut self) -> Option<SpecParse> {
+        if self.problems.is_empty() || self.problems.len() != self.weak.len() {
+            return None;
+        }
+        for (id, why) in &self.weak {
+            if let Some(r) = self.verdicts.iter_mut().find(|r| &r.id == id && r.verdict == AcVerdict::Pass) {
+                r.verdict = AcVerdict::CannotVerify;
+                r.reason = format!("審查者判定通過，但證據無法查證：{why}");
+            }
+        }
+        self.problems = self.weak.iter().map(|(id, _)| format!("{id} 的證據無法查證，改列為無法確認")).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        Some(self)
+    }
 }
 
 /// The last fenced `review.result` block of the reviewer's **own** answer (red-team #3b).
@@ -250,6 +332,8 @@ pub fn evidence_paths(path: &str) -> Vec<String> {
     path.split([',', '，', '、', ';', '；', '\n'])
         .map(|p| p.trim().trim_matches(|c| c == '`' || c == '"' || c == '\'').trim())
         .filter(|p| !p.is_empty())
+        // `a.js:13-19,48-55`: the comma also splits line ranges; a bare range is not a file.
+        .filter(|p| !p.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ':' | '#' | 'L' | ' ')))
         .map(|p| {
             let p = p.split("#L").next().unwrap_or(p);
             // Strip a trailing `:12`, `:12-34` or `:12:5` line/column reference.
@@ -266,6 +350,15 @@ pub fn evidence_paths(path: &str) -> Vec<String> {
         })
         .filter(|p| !p.is_empty())
         .collect()
+}
+
+/// The verify round a `command` evidence names in its text when the `verify_round` field is
+/// missing: real reviewers write `"evidence": "verify_round 7：測試…通過"` (2026-12-02 run).
+pub fn cited_round(evidence: &str) -> Option<u32> {
+    let i = evidence.find("verify_round")? + "verify_round".len();
+    let rest = evidence[i..].trim_start_matches(|c: char| c.is_whitespace() || matches!(c, ':' | '：' | '=' | '#' | '`' | '"'));
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
 }
 
 /// Validate a spec reviewer's answer against the sealed contract.
@@ -285,13 +378,16 @@ pub fn parse_spec_review(answer: &str, contract: &Contract, ev: &EvidenceContext
     if v.get("contract_sha256").and_then(|x| x.as_str()) != Some(contract.sha256.as_str()) {
         out.problems.push("contract_sha256 與核准的合約不符".into());
     }
-    let verdicts: Vec<AcResult> = match v.get("verdicts").cloned().map(serde_json::from_value) {
+    let mut verdicts: Vec<AcResult> = match v.get("verdicts").cloned().map(serde_json::from_value) {
         Some(Ok(x)) => x,
         _ => {
             out.problems.push("verdicts 缺少或格式錯誤".into());
             return out;
         }
     };
+    for r in verdicts.iter_mut().filter(|r| r.evidence_kind == "command" && r.verify_round.is_none()) {
+        r.verify_round = cited_round(&r.evidence);
+    }
     let mut seen = std::collections::HashSet::new();
     for r in &verdicts {
         if !contract.criteria.iter().any(|c| c.id == r.id) {
@@ -302,27 +398,30 @@ pub fn parse_spec_review(answer: &str, contract: &Contract, ev: &EvidenceContext
         }
         match r.verdict {
             AcVerdict::Pass => {
+                let mut weak = vec![];
                 if r.evidence.trim().is_empty() {
-                    out.problems.push(format!("{} 判定通過但沒有證據", r.id));
+                    weak.push(format!("{} 判定通過但沒有證據", r.id));
                 }
                 match r.evidence_kind.as_str() {
                     "command" => {
                         if !r.verify_round.is_some_and(|n| ev.verify_rounds.contains(&n)) {
-                            out.problems.push(format!("{} 引用的驗證紀錄不存在", r.id));
+                            weak.push(format!("{} 引用的驗證紀錄不存在", r.id));
                         }
                     }
                     "code" => match r.path.as_deref().map(evidence_paths) {
                         Some(ps) if !ps.is_empty() => {
                             let bad: Vec<&String> = ps.iter().filter(|p| !(safe_relative(p) && (ev.path_exists)(p))).collect();
                             if !bad.is_empty() {
-                                out.problems.push(format!("{} 引用的檔案 {} 不存在或不在工作區內", r.id, bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("、")));
+                                weak.push(format!("{} 引用的檔案 {} 不存在或不在工作區內", r.id, bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("、")));
                             }
                         }
-                        _ => out.problems.push(format!("{} 的程式證據沒有 path", r.id)),
+                        _ => weak.push(format!("{} 的程式證據沒有 path", r.id)),
                     },
                     "doc" => {}
-                    other => out.problems.push(format!("{} 的 evidence_kind「{other}」不合法", r.id)),
+                    other => weak.push(format!("{} 的 evidence_kind「{other}」不合法", r.id)),
                 }
+                out.problems.extend(weak.iter().cloned());
+                out.weak.extend(weak.into_iter().map(|p| (r.id.clone(), p)));
             }
             AcVerdict::CannotVerify if r.reason.trim().is_empty() => out.problems.push(format!("{} 無法確認但沒有原因", r.id)),
             _ => {}
@@ -344,6 +443,49 @@ pub fn parse_spec_review(answer: &str, contract: &Contract, ev: &EvidenceContext
 pub struct QualityParse {
     pub findings: Vec<QualityFinding>,
     pub problems: Vec<String>,
+    /// High findings whose location could not be checked, downgraded to medium (said in the log).
+    pub downgraded: Vec<String>,
+}
+
+/// `src/a.rs`, `src/a.rs:12`, `src/a.rs:12-30`, `a.py#L3` → the worktree-relative path. Absolute
+/// paths, drive letters and `..` are not locations in the worktree (`None`).
+pub fn location_path(location: &str) -> Option<String> {
+    let loc = location.trim().trim_matches('`').trim();
+    let loc = loc.split(['#', ' ', '，', ',', '（', '(']).next().unwrap_or("").trim();
+    if loc.is_empty() || loc.starts_with('/') || loc.starts_with('\\') || loc.contains("..") {
+        return None;
+    }
+    let bytes = loc.as_bytes();
+    if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
+        return None; // C:\... — not relative to the worktree
+    }
+    // Strip trailing `:line`, `:line:col` or `:line-line`.
+    let mut path = loc;
+    while let Some((head, tail)) = path.rsplit_once(':') {
+        if !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit() || c == '-') {
+            path = head;
+        } else {
+            break;
+        }
+    }
+    (!path.is_empty()).then(|| path.replace('\\', "/"))
+}
+
+/// 2026-12-02 (distilled: "the model makes claims, the program decides what to trust"): a
+/// quality finding is located by the program like spec evidence is. A **high** finding whose
+/// location is not a file in the worktree cannot be confirmed, so it is downgraded to medium —
+/// still shown to you, but it no longer sends the work back on its own.
+pub fn check_quality_locations(mut parsed: QualityParse, path_exists: &dyn Fn(&str) -> bool) -> QualityParse {
+    for f in parsed.findings.iter_mut().filter(|f| f.severity == Severity::High) {
+        let ok = location_path(&f.location).is_some_and(|p| path_exists(&p));
+        if !ok {
+            f.severity = Severity::Medium;
+            let shown = if f.location.trim().is_empty() { "（沒寫位置）".to_string() } else { f.location.trim().to_string() };
+            f.text = format!("{}（位置 {shown} 在工作區查不到，由高降為中）", f.text.trim());
+            parsed.downgraded.push(f.id.clone());
+        }
+    }
+    parsed
 }
 
 pub fn parse_quality_review(answer: &str) -> QualityParse {
@@ -401,6 +543,50 @@ pub fn spec_outcome(verdicts: &[AcResult]) -> SpecOutcome {
 mod tests {
     use super::*;
 
+    #[test]
+    fn quality_locations_are_worktree_relative_paths() {
+        assert_eq!(location_path("src/lib.rs").as_deref(), Some("src/lib.rs"));
+        assert_eq!(location_path("`src/lib.rs:12`").as_deref(), Some("src/lib.rs"));
+        assert_eq!(location_path("src/lib.rs:12:5").as_deref(), Some("src/lib.rs"));
+        assert_eq!(location_path("src/lib.rs:12-30").as_deref(), Some("src/lib.rs"));
+        assert_eq!(location_path("a.py#L3").as_deref(), Some("a.py"));
+        assert_eq!(location_path("src\\db.rs:4").as_deref(), Some("src/db.rs"));
+        for bad in ["", "/etc/passwd", "C:\\Windows\\x.rs", "../outside.rs:1", "\\\\server\\share"] {
+            assert_eq!(location_path(bad), None, "{bad}");
+        }
+        let parsed = QualityParse {
+            findings: vec![
+                QualityFinding { id: "Q1".into(), severity: Severity::High, text: "真的".into(), location: "src/lib.rs:3".into() },
+                QualityFinding { id: "Q2".into(), severity: Severity::High, text: "憑空".into(), location: "src/none.rs:3".into() },
+                QualityFinding { id: "Q3".into(), severity: Severity::High, text: "沒位置".into(), location: String::new() },
+                QualityFinding { id: "Q4".into(), severity: Severity::Low, text: "小事".into(), location: "nowhere".into() },
+            ],
+            ..Default::default()
+        };
+        let out = check_quality_locations(parsed, &|p| p == "src/lib.rs");
+        let sev: Vec<Severity> = out.findings.iter().map(|f| f.severity).collect();
+        assert_eq!(sev, vec![Severity::High, Severity::Medium, Severity::Medium, Severity::Low], "only unlocatable highs are downgraded");
+        assert_eq!(out.downgraded, vec!["Q2".to_string(), "Q3".to_string()]);
+    }
+
+    #[test]
+    fn each_condition_carries_its_verification_method() {
+        assert_eq!(split_verification("空輸入回傳錯誤（驗證：test_empty）"), ("空輸入回傳錯誤".into(), "test_empty".into()));
+        assert_eq!(split_verification("匯出 CSV (驗證: 打開檔案看欄位順序)"), ("匯出 CSV".into(), "打開檔案看欄位順序".into()));
+        assert_eq!(split_verification("上限 50 題；驗證：test_limit"), ("上限 50 題".into(), "test_limit".into()));
+        assert_eq!(split_verification("沒有寫驗證"), ("沒有寫驗證".into(), String::new()));
+        assert_eq!(split_verification("（驗證：）只有空標記"), ("（驗證：）只有空標記".into(), String::new()), "an empty marker is no method");
+
+        let plan = "### 驗收標準\n1. 新功能有測試（驗證：test_feature）\n2. 空輸入回錯誤\n";
+        let c = parse_contract(plan).unwrap();
+        assert_eq!(c.criteria[0].text, "新功能有測試");
+        assert_eq!(c.criteria[0].verification, "test_feature");
+        assert_eq!(contract_gaps(Some(&c)), vec!["AC2 沒有寫驗證方式".to_string()]);
+        let full = parse_contract("### 驗收標準\n1. 新功能有測試（驗證：test_feature）\n").unwrap();
+        assert!(contract_gaps(Some(&full)).is_empty());
+        assert_eq!(contract_gaps(None), vec!["「驗收標準」切不出任何條件".to_string()]);
+    }
+
     const PLAN_MD: &str = "### 目標\n做 X\n### 驗收標準\n1. 匯出 CSV 有標題列\n   且欄位用逗號分隔\n2) 空資料時匯出只有標題\n```\n3. 這不是條件\n```\n3、舊測試全部通過\n   - 子項目屬於第 3 條\n### 不做的事\n4. 不是條件\n";
 
     fn contract() -> Contract {
@@ -436,6 +622,9 @@ mod tests {
         assert_eq!(evidence_paths("app/retrieval.py:91-95"), vec!["app/retrieval.py"]);
         assert_eq!(evidence_paths("`app/x.py#L12`、./tests/t.py:3:5"), vec!["app/x.py", "tests/t.py"]);
         assert!(evidence_paths(" , ").is_empty());
+        // 2026-12-02 run: one file with two line ranges; `48-55` was taken for a file.
+        assert_eq!(evidence_paths("test/api.test.js:13-19,48-55; src/app.js:64-65"), vec!["test/api.test.js", "src/app.js"]);
+        assert_eq!(evidence_paths("a.py#L3, L9"), vec!["a.py"]);
         // Accepted when every named file exists; a missing one is named.
         let c = contract();
         let exists = |p: &str| ["docs/leave.md", "docs/expense.md", "app/retrieval.py"].contains(&p);
@@ -489,6 +678,24 @@ mod tests {
         assert!(bad(r#"[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"../secret","evidence":"x"},{"id":"AC2","verdict":"fail"},{"id":"AC3","verdict":"fail"}]"#).iter().any(|p| p.contains("不存在或不在工作區內")));
         assert!(bad(r#"[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":7,"evidence":"x"},{"id":"AC2","verdict":"fail"},{"id":"AC3","verdict":"fail"}]"#).iter().any(|p| p.contains("驗證紀錄不存在")));
         assert!(bad(r#"[{"id":"AC1","verdict":"cannot_verify"},{"id":"AC2","verdict":"fail"},{"id":"AC3","verdict":"fail"}]"#).iter().any(|p| p.contains("沒有原因")));
+        // 2026-12-02 run: the round written only in the evidence text is read from there; a
+        // round that never ran is still rejected.
+        let in_text = parse_spec_review(&answer(&c, r#"[{"id":"AC1","verdict":"pass","evidence_kind":"command","evidence":"verify_round 1：測試通過"},{"id":"AC2","verdict":"fail"},{"id":"AC3","verdict":"fail"}]"#), &c, &e);
+        assert!(in_text.problems.is_empty(), "{:?}", in_text.problems);
+        assert_eq!(in_text.verdicts[0].verify_round, Some(1));
+        assert!(bad(r#"[{"id":"AC1","verdict":"pass","evidence_kind":"command","evidence":"verify_round：7 通過"},{"id":"AC2","verdict":"fail"},{"id":"AC3","verdict":"fail"}]"#).iter().any(|p| p.contains("驗證紀錄不存在")));
+        assert!(bad(r#"[{"id":"AC1","verdict":"pass","evidence_kind":"command","evidence":"測試通過"},{"id":"AC2","verdict":"fail"},{"id":"AC3","verdict":"fail"}]"#).iter().any(|p| p.contains("驗證紀錄不存在")));
+        // Salvage (2026-12-02): only uncheckable passes → they become cannot_verify, the fail
+        // stays; any structural problem → nothing is salvaged.
+        let weak = parse_spec_review(&answer(&c, r#"[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"nope.rs","evidence":"x"},{"id":"AC2","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"ok"},{"id":"AC3","verdict":"fail","evidence":"壞了"}]"#), &c, &e);
+        assert_eq!(weak.weak.len(), 1);
+        let s = weak.salvage().unwrap();
+        assert_eq!(s.verdicts.iter().map(|r| r.verdict).collect::<Vec<_>>(), vec![AcVerdict::CannotVerify, AcVerdict::Pass, AcVerdict::Fail]);
+        assert!(s.verdicts[0].reason.contains("nope.rs"));
+        assert_eq!(spec_outcome(&s.verdicts), SpecOutcome::Failed(vec!["AC3".into()]));
+        let structural = parse_spec_review(&answer(&c, r#"[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"nope.rs","evidence":"x"},{"id":"AC2","verdict":"fail"}]"#), &c, &e);
+        assert!(structural.salvage().is_none(), "missing AC3 is not salvageable");
+        assert!(good.clone().salvage().is_none(), "nothing to salvage");
         // Overall approved while a condition failed.
         let lie = format!("```review.result\n{{\"contract_sha256\":\"{}\",\"approved\":true,\"verdicts\":{ok}}}\n```", c.sha256);
         assert!(parse_spec_review(&lie, &c, &e).problems.iter().any(|p| p.contains("整體標為通過")));
@@ -521,7 +728,16 @@ mod tests {
         assert!(q.problems.is_empty());
         assert_eq!(q.findings[0].severity, Severity::High);
         assert!(!parse_quality_review("```review.result\n{\"findings\":[{\"id\":\"Q1\",\"severity\":\"low\",\"text\":\"a\"},{\"id\":\"Q1\",\"severity\":\"low\",\"text\":\"b\"}]}\n```").problems.is_empty());
-        let only_unverified = vec![AcResult { id: "AC1".into(), verdict: AcVerdict::CannotVerify, evidence_kind: String::new(), evidence: String::new(), path: None, verify_round: None, reason: "需要實機".into() }];
+        let only_unverified = vec![AcResult { id: "AC1".into(), verdict: AcVerdict::CannotVerify, evidence_kind: String::new(), evidence: String::new(), path: None, verify_round: None, reason: "需要實機".into(), fix: String::new() }];
         assert_eq!(spec_outcome(&only_unverified), SpecOutcome::Unverified(vec!["AC1".into()]));
     }
+
+    #[test]
+    fn a_fail_without_a_fix_still_parses_and_falls_back_to_the_reason() {
+        let with: AcResult = serde_json::from_str(r#"{"id":"AC1","verdict":"fail","evidence":"沒處理空輸入","fix":"在入口檢查"}"#).unwrap();
+        assert_eq!(with.fix_or_reason(), "在入口檢查");
+        let without: AcResult = serde_json::from_str(r#"{"id":"AC1","verdict":"fail","evidence":"沒處理空輸入"}"#).unwrap();
+        assert_eq!(without.fix_or_reason(), "依審查理由修正：沒處理空輸入");
+    }
+
 }

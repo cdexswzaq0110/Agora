@@ -17,7 +17,7 @@ mod delete_ops;
 mod issue_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
-pub use ops::Experiment;
+pub use ops::{Experiment, SECRET_BLOCK};
 pub use team_ops::{NewWorkflow, OverCap};
 pub use quick_ops::{PresetInfo, QuickPreview, QuickStarted};
 pub use maint_ops::{ChangeRequest, DeliveryView, MaintenanceView, NewItem, RepoHealth};
@@ -697,6 +697,9 @@ impl Engine {
         if spec.maintenance.is_some() || spec.recheck.is_some() {
             bail!("維護工作只能從程式庫的「維護」頁開始");
         }
+        if spec.continue_from.is_some() {
+            bail!("接續只能從專案結果頁的「交給團隊繼續修」開始");
+        }
         self.start_session(spec).await
     }
 
@@ -748,6 +751,21 @@ impl Engine {
             pipeline: None,
         };
         rec.notes.push(Note { at: now, level: NoteLevel::Info, text: format!("本專案最多 {max_turns} 次模型發言（成本上限）。") });
+        // 接續: take over the earlier session's approved document, board and worktree. The
+        // earlier session's worktree is handed off, so only this session can apply or discard it.
+        if let Some(c) = &spec.continue_from {
+            let mut src = self.store.load_session(&c.session_id).ok_or_else(|| anyhow!("找不到要接續的專案"))?;
+            rec.plan = src.plan.clone();
+            rec.pipeline = src.pipeline.clone();
+            rec.workspace = src.workspace.clone();
+            if let Some(ws) = src.workspace.as_mut() {
+                ws.state = WorkspaceState::HandedOff;
+                ws.message = Some(format!("已交給接續的專案「{}」繼續修改；請到那裡套用或丟棄。", rec.title));
+            }
+            src.updated_at = now;
+            self.store.save_session(&src)?;
+            rec.notes.push(Note { at: now, level: NoteLevel::Info, text: format!("接續專案「{}」：沿用核准的文件、驗收合約與同一個工作區，先處理你的回答。", src.title) });
+        }
         if let Some(n) = fork_note {
             rec.notes.push(Note { at: now, level: NoteLevel::Info, text: n });
         }

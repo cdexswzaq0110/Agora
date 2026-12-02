@@ -402,7 +402,9 @@ pub fn ask_spec_review(contract: &crate::review::Contract, build: u32, verify: O
          ```review.result\n{{\"contract_sha256\": \"{}\", \"verdicts\": [{{\"id\": \"AC1\", \"verdict\": \"pass\", \"evidence_kind\": \"code\", \"path\": \"相對路徑\", \"evidence\": \"在哪裡、看到什麼\"}}]}}\n```\n\
          規則：每一條恰好一次；verdict 只能是 pass、fail、cannot_verify；pass 一定要有證據——\
          evidence_kind 為 `code` 時給工作區內的相對路徑 `path`，為 `command` 時給 `verify_round`（上面驗證結果的數字），為 `doc` 時說明依據；\
-         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。",
+         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。\
+         **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）；cannot_verify 的 `fix` 寫怎麼讓它可以被驗證（通常是補哪個測試）。\
+         只打叉不給修法，使用者和執行者都不知道下一步。",
         data("驗收合約", &criteria),
         verify_data(verify),
         data("本次變更的檔案", changed),
@@ -424,7 +426,8 @@ pub fn ask_regression_review(contract: &crate::review::Contract, verify: Option<
          ```review.result\n{{\"contract_sha256\": \"{}\", \"verdicts\": [{{\"id\": \"AC1\", \"verdict\": \"pass\", \"evidence_kind\": \"code\", \"path\": \"相對路徑\", \"evidence\": \"在哪裡、看到什麼\"}}]}}\n```\n\
          規則：每一條恰好一次；verdict 只能是 pass、fail、cannot_verify；pass 一定要有證據——\
          evidence_kind 為 `code` 時給程式庫內的相對路徑 `path`，為 `command` 時給 `verify_round`（上面驗證結果的數字），為 `doc` 時說明依據；\
-         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。",
+         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。\
+         **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）。",
         data("驗收合約", &criteria),
         verify_data(verify),
         data("交付後有變動的檔案", drift),

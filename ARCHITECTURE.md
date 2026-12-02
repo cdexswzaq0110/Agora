@@ -77,6 +77,7 @@ flowchart TB
 | Serendipity skill 登錄、對應、注入 | `skills.rs`、`harness/se/` | [15](docs/tech/15-review-and-skills.md) |
 | 一鍵預設（快速修改／完整交付）、驗證指令偵測、資料夾對應程式庫 | `quick.rs`、`engine/quick_ops.rs`、`web/js/quick.js` | [16](docs/tech/16-quick-presets-and-vscode.md) |
 | 交付流程（需求分析、設計與分派、分工實作、驗收）、系統設計 SOP | `pipeline.rs`、`engine/modes.rs::deliver`、`harness/sd/` | [16](docs/tech/16-quick-presets-and-vscode.md) |
+| 審查救回、建議修法、接續（結果頁的回答）、非 git 資料夾的初始快照 | `review.rs::SpecParse::salvage`、`AcResult::fix_or_reason`、`engine/ops.rs::continue_deliver`、`engine/modes.rs::deliver_continued`、`git.rs::ensure_baseline` | [lessons/0021](docs/lessons/0021-review-parser-rejected-two-real-answers.md) |
 | VS Code 擴充 | `vscode/`、`scripts/package_vscode.py` | [16](docs/tech/16-quick-presets-and-vscode.md) |
 | 介面 | `web/js/*.js`、`web/app.css` | [11](docs/tech/11-frontend.md) |
 | 桌面外殼、MCP server | `src-tauri/src/main.rs`、`agora-server/src/bin/agora-mcp.rs` | [12](docs/tech/12-desktop-mobile-mcp.md) |

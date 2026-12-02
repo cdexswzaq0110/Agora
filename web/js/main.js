@@ -1,5 +1,5 @@
 // Agora web UI entry: router, boot, global event stream, notifications, theme.
-import { $, $$, api, esc, store } from './util.js';
+import { $, $$, api, esc, store, toast } from './util.js';
 import { S, STATUS_ZH, loadProviders, renderMeters } from './state.js';
 import { renderHome, refreshHomeStatus, loadSessions } from './home.js';
 import { renderSession, closeStream } from './session.js';
@@ -132,8 +132,19 @@ async function loadExtensions() {
   document.dispatchEvent(new CustomEvent('agora:extensions'));
 }
 
+// Docker / headless: `#admin=<AGORA_ADMIN_TOKEN>` is exchanged once for an HttpOnly cookie
+// and removed from the address bar (fragments never reach the server or its logs).
+async function adminFromHash() {
+  const m = location.hash.match(/admin=([^&]+)/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search + '#/');
+  try { await api('/api/admin', { method: 'POST', body: { token: decodeURIComponent(m[1]) } }); }
+  catch (e) { toast(e.message, true); }
+}
+
 async function boot() {
   try {
+    await adminFromHash();
     S.whoami = await api('/api/whoami');
   } catch (e) {
     view().innerHTML = `<section class="hero"><p class="eyebrow">AGORA</p><h1 class="display zh">連不上 Agora</h1><p class="lede">${esc(e.message)}</p></section>`;

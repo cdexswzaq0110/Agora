@@ -123,6 +123,28 @@ async fn an_unusable_answer_is_retried_once_then_handed_to_you() {
     assert_ne!(v.grade, EvidenceGrade::Confirmed);
 }
 
+/// 2026-12-02: one uncheckable pass used to throw the whole answer away (and the fail in it),
+/// twice, and the project ended as "review unusable". Now the retry's uncheckable pass becomes
+/// cannot_verify, the fail still sends the work back, and the end is handed to you with the
+/// reason.
+#[tokio::test]
+async fn an_uncheckable_pass_is_salvaged_and_the_fail_still_counts() {
+    let e = engine("badpath");
+    let pid = repo_project(&e, "badpath-repo");
+    let r = run(&e, &pid, "[mock:write] [mock:review-badpath] 加功能", Some("echo ok")).await;
+    assert_eq!(
+        stages(&r),
+        vec![(ReviewStage::Spec, ReviewOutcome::Rejected), (ReviewStage::Spec, ReviewOutcome::Accepted), (ReviewStage::Spec, ReviewOutcome::Rejected), (ReviewStage::Spec, ReviewOutcome::Accepted)]
+    );
+    // The salvaged first review still failed AC1, so a revision ran.
+    assert!(r.reviews[1].verdicts.iter().any(|v| v.id == "AC1" && v.verdict == agora_core::review::AcVerdict::Fail));
+    assert!(r.reviews[1].verdicts.iter().any(|v| v.id == "AC2" && v.verdict == agora_core::review::AcVerdict::CannotVerify));
+    assert!(r.notes.iter().any(|n| n.text.contains("其餘判定照常採用")));
+    let v = r.verdict.unwrap();
+    assert_eq!(v.outcome, "acceptance_unverified");
+    assert!(v.open_issues[0].contains("AC2") && v.open_issues[0].contains("no/such/file.rs"), "{:?}", v.open_issues);
+}
+
 #[tokio::test]
 async fn unverifiable_conditions_stop_for_the_human_without_a_quality_review() {
     let e = engine("unverified");
@@ -132,6 +154,24 @@ async fn unverifiable_conditions_stop_for_the_human_without_a_quality_review() {
     let v = r.verdict.unwrap();
     assert_eq!(v.outcome, "acceptance_unverified");
     assert!(v.open_issues[0].contains("AC1") && v.open_issues[0].contains("需要實機"));
+    assert!(v.open_issues[0].contains("建議：模擬：補一個不需要實機的整合測試"), "every open condition comes with a fix: {:?}", v.open_issues);
+    let row = r.reviews[0].verdicts.iter().find(|x| x.id == "AC1").unwrap();
+    assert_eq!(row.fix, "模擬：補一個不需要實機的整合測試", "the fix is kept for the result page");
+}
+
+/// A high finding the program cannot locate in the worktree is shown, downgraded to medium,
+/// and does not send the work back on its own.
+#[tokio::test]
+async fn a_high_finding_with_no_real_location_does_not_send_the_work_back() {
+    let e = engine("badloc");
+    let pid = repo_project(&e, "badloc-repo");
+    let r = run(&e, &pid, "[mock:write] [mock:review-pass] [mock:quality-badloc] 加功能", Some("echo ok")).await;
+    assert_eq!(stages(&r).iter().map(|(s, _)| *s).collect::<Vec<_>>(), vec![ReviewStage::Spec, ReviewStage::Quality], "no revision");
+    let q3 = r.reviews[1].findings.iter().find(|f| f.id == "Q3").unwrap();
+    assert_eq!(q3.severity, agora_core::review::Severity::Medium);
+    assert!(q3.text.contains("查不到"));
+    assert!(r.notes.iter().any(|n| n.text.contains("已降為中")), "{:?}", r.notes);
+    assert_eq!(r.verdict.unwrap().outcome, "approved");
 }
 
 #[tokio::test]
@@ -158,13 +198,46 @@ async fn a_change_during_review_voids_that_review() {
     assert_eq!(r.verdict.unwrap().outcome, "review_unusable", "both attempts saw the tree change");
 }
 
+async fn run_spec(e: &Arc<Engine>, s: SessionSpec) -> SessionRecord {
+    let rec = e.start(s).await.unwrap();
+    let r = wait_until(e, &rec.id, |r| r.status == Status::AwaitingApproval || !r.status.is_live()).await;
+    assert_eq!(r.status, Status::AwaitingApproval, "{:?}", r.error);
+    e.decide(&rec.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    let r = wait_until(e, &rec.id, |r| !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "{:?}", r.error);
+    r
+}
+
+/// A plain folder gets a snapshot commit before the first write (0021), so it is isolated and
+/// the version is known: the same contract as a git repo.
 #[tokio::test]
-async fn without_git_the_version_is_unknown_and_the_grade_tops_out_at_inferred() {
+async fn a_plain_folder_is_snapshotted_so_the_version_is_known() {
     let e = engine("nogit");
     let dir = temp_dir("nogit-dir");
     std::fs::create_dir_all(&dir).unwrap();
     let pid = e.create_project("plain", &dir.display().to_string()).unwrap().id;
     let r = run(&e, &pid, "[mock:review-pass] 加功能", Some("echo ok")).await;
+    assert!(r.notes.iter().any(|n| n.text.contains("初始快照")), "{:?}", r.notes);
+    assert_eq!(r.workspace.as_ref().unwrap().kind, WorkspaceKind::Worktree);
+    assert!(r.reviews.iter().all(|x| x.fp_before.is_some()));
+    let v = r.verdict.unwrap();
+    assert_eq!(v.outcome, "approved");
+    assert_eq!(v.grade, EvidenceGrade::Confirmed);
+}
+
+/// With isolation turned off a plain folder stays plain: the version is unknown and the
+/// grade tops out at inferred.
+#[tokio::test]
+async fn without_git_the_version_is_unknown_and_the_grade_tops_out_at_inferred() {
+    let e = engine("nogit-off");
+    let dir = temp_dir("nogit-off-dir");
+    std::fs::create_dir_all(&dir).unwrap();
+    let pid = e.create_project("plain", &dir.display().to_string()).unwrap().id;
+    let mut s = SessionSpec::new(&pid, Mode::Workshop, vec![Participant::new("mock-claude"), Participant::new("mock-gpt")], "[mock:review-pass] 加功能");
+    s.verify_command = Some("echo ok".into());
+    s.isolate = false;
+    let r = run_spec(&e, s).await;
+    assert!(!dir.join(".git").exists(), "nothing is created when isolation is off");
     assert!(r.reviews.iter().all(|x| x.fp_before.is_none()));
     let v = r.verdict.unwrap();
     assert_eq!(v.outcome, "approved");
@@ -189,4 +262,24 @@ async fn the_call_budget_covers_the_worst_case_and_never_passes_the_hard_cap() {
     e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
     let r = wait_until(&e, &rec.id, |r| !r.status.is_live()).await;
     assert!(r.turns.len() as u32 <= budget, "{} turns > budget {budget}", r.turns.len());
+}
+
+/// The pre-apply scan stops on a real-looking key in the added lines; the folder stays as it
+/// was until you confirm, and the confirmation is recorded.
+#[tokio::test]
+async fn a_hard_coded_key_stops_apply_until_you_confirm() {
+    let e = engine("secret");
+    let repo = git_repo("secret-repo");
+    let pid = e.create_project("repo", &repo.display().to_string()).unwrap().id;
+    let r = run(&e, &pid, "[mock:write] [mock:write-secret] [mock:review-pass] 加設定", Some("echo ok")).await;
+    let err = e.apply_workspace(&r.id).await.unwrap_err().to_string();
+    assert!(err.starts_with(agora_core::engine::SECRET_BLOCK), "{err}");
+    assert!(err.contains("config.py:1") && err.contains("Anthropic API key"), "{err}");
+    assert!(!err.contains("QQQQQQQQ"), "the key itself is never repeated: {err}");
+    assert!(!repo.join("config.py").exists(), "nothing applied");
+    assert_eq!(e.session(&r.id).await.unwrap().workspace.unwrap().state, WorkspaceState::Active, "still there to inspect or discard");
+
+    let applied = e.apply_workspace_checked(&r.id, true).await.unwrap();
+    assert!(repo.join("config.py").exists());
+    assert!(applied.notes.iter().any(|n| n.text.contains("你確認後套用了含疑似金鑰的變更")), "{:?}", applied.notes);
 }

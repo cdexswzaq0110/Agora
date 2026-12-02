@@ -89,6 +89,9 @@ pub struct ExperimentView {
     pub sessions: Vec<SessionSummary>,
 }
 
+/// Start of the error `apply_workspace` returns when it stops on a secret (clients match it).
+pub const SECRET_BLOCK: &str = "偵測到疑似金鑰";
+
 impl Engine {
     // ---------------------------------------------------------------- approval gate
 
@@ -135,6 +138,40 @@ impl Engine {
         Ok(())
     }
 
+    // ---------------------------------------------------------------- 接續
+
+    /// Continue a finished 交付 session with your answers from its result page: a new session in
+    /// the same project that reuses the approved document, the sealed contract and the
+    /// worktree, starts with your answers as the fix, then runs acceptance again.
+    pub async fn continue_deliver(self: &Arc<Self>, id: &str, feedback: &str) -> Result<SessionRecord> {
+        let feedback = feedback.trim();
+        if feedback.is_empty() {
+            bail!("請先寫下要修正的地方");
+        }
+        let src = self.finished_record(id)?;
+        if !src.spec.deliver {
+            bail!("只有「交給 Agent 團隊」的專案可以接續");
+        }
+        if !src.plan.as_ref().is_some_and(|p| p.approved && p.contract.is_some()) {
+            bail!("這個專案沒有核准的驗收合約，無法接續");
+        }
+        match &src.workspace {
+            Some(ws) if ws.state == WorkspaceState::Active => {}
+            Some(ws) if ws.state == WorkspaceState::HandedOff => bail!("這個專案已經交給接續的專案"),
+            Some(_) => bail!("工作區已經套用或丟棄，請開新專案"),
+            None => bail!("這個專案還沒有修改任何檔案"),
+        }
+        let mut spec = src.spec.clone();
+        spec.title = Some(format!("接續：{}", src.title));
+        spec.auto_approve = false;
+        spec.seed = None;
+        spec.continue_from = Some(Continuation { session_id: src.id.clone(), feedback: feedback.to_string() });
+        if let Some(v) = src.plan.as_ref().and_then(|p| p.verify_command.clone()) {
+            spec.verify_command = Some(v);
+        }
+        self.start_session(spec).await
+    }
+
     // ---------------------------------------------------------------- workspace
 
     fn finished_record(&self, id: &str) -> Result<SessionRecord> {
@@ -150,7 +187,11 @@ impl Engine {
             bail!("這個專案是直接修改程式庫資料夾，沒有隔離工作區");
         }
         if ws.state != WorkspaceState::Active {
-            bail!("隔離工作區已經{}", if ws.state == WorkspaceState::Applied { "套用" } else { "丟棄" });
+            bail!("隔離工作區已經{}", match ws.state {
+                WorkspaceState::Applied => "套用",
+                WorkspaceState::HandedOff => "交給接續的專案",
+                _ => "丟棄",
+            });
         }
         Ok((
             PathBuf::from(ws.root.clone().ok_or_else(|| anyhow!("缺少 worktree 路徑"))?),
@@ -167,7 +208,11 @@ impl Engine {
                 let (root, base, _) = Self::worktree_parts(&ws)?;
                 git::diff(&root, &base).await
             }
-            WorkspaceKind::Worktree => bail!("隔離工作區已經{}", if ws.state == WorkspaceState::Applied { "套用到程式庫" } else { "丟棄" }),
+            WorkspaceKind::Worktree => bail!("隔離工作區已經{}", match ws.state {
+                WorkspaceState::Applied => "套用到程式庫",
+                WorkspaceState::HandedOff => "交給接續的專案",
+                _ => "丟棄",
+            }),
             WorkspaceKind::Direct => {
                 let p = PathBuf::from(&ws.path);
                 if !git::is_repo(&p).await {
@@ -204,11 +249,25 @@ impl Engine {
     }
 
     /// Apply the worktree's changes to the project (uncommitted), then remove the worktree.
+    /// Stops before applying when the added lines contain a high-confidence secret.
     pub async fn apply_workspace(&self, id: &str) -> Result<SessionRecord> {
+        self.apply_workspace_checked(id, false).await
+    }
+
+    /// `allow_secrets`: you looked at the hits and confirmed (e.g. test fixtures).
+    pub async fn apply_workspace_checked(&self, id: &str, allow_secrets: bool) -> Result<SessionRecord> {
         let r = self.finished_record(id)?;
         let ws = r.workspace.clone().ok_or_else(|| anyhow!("這個專案沒有修改檔案"))?;
         let (root, base, branch) = Self::worktree_parts(&ws)?;
         let project = PathBuf::from(&self.project(&r.spec.project_id).ok_or_else(|| anyhow!("找不到程式庫"))?.path);
+        let hits = crate::secrets::scan_patch(&git::staged_patch(&root, &base).await?);
+        let high: Vec<String> = hits.iter().filter(|h| h.high).map(|h| h.describe()).collect();
+        if !high.is_empty() && !allow_secrets {
+            bail!(
+                "{SECRET_BLOCK}，已停止套用（程式庫沒有任何改動）：\n{}\n確認是測試用的假值再選「仍要套用」；否則請丟棄或請團隊改成讀環境變數。",
+                high.iter().map(|h| format!("- {h}")).collect::<Vec<_>>().join("\n")
+            );
+        }
         let n = git::apply(&project, &root, &base).await?;
         // 維護 (v0.8): what landed, read from the worktree before it is removed.
         let changed = git::changed_paths(&root, &base).await.unwrap_or_default();
@@ -220,8 +279,18 @@ impl Engine {
             Err(e) => Note { at: now_ms(), level: NoteLevel::Warn, text: format!("變更已套用，但交付紀錄沒有建立：{e:#}") },
         };
         rec.notes.push(note.clone());
-        self.store.save_session(&rec)?;
         self.emit(Event::Note { session_id: rec.id.clone(), note });
+        let flagged: Vec<String> = hits.iter().map(|h| h.describe()).collect();
+        if !flagged.is_empty() {
+            let warn = Note {
+                at: now_ms(),
+                level: NoteLevel::Warn,
+                text: format!("{}：{}", if allow_secrets && !high.is_empty() { "你確認後套用了含疑似金鑰的變更" } else { "套用的變更裡有疑似寫死的密碼（未阻擋）" }, flagged.join("；")),
+            };
+            rec.notes.push(warn.clone());
+            self.emit(Event::Note { session_id: rec.id.clone(), note: warn });
+        }
+        self.store.save_session(&rec)?;
         Ok(rec)
     }
 

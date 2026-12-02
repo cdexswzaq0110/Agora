@@ -57,6 +57,9 @@ pub struct QuickRequest {
     /// A folder; the matching 程式庫 is reused, or created with the folder's name.
     #[serde(default)]
     pub path: Option<String>,
+    /// With `path`: create the folder when it does not exist yet (its parent must exist).
+    #[serde(default)]
+    pub create_folder: Option<bool>,
     pub preset: Option<Preset>,
     pub prompt: String,
     /// Absent or null → detect from the project's files; `""` → run no verification.

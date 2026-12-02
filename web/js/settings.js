@@ -171,7 +171,8 @@ function phoneHtml(pr) {
         <span class="eyebrow">配對碼（<span id="pairCountdown">${esc(pairingRemaining(pr.expires_at))}</span> 後失效）</span>
         <div class="code-big" aria-live="polite">${esc(pr.code.slice(0, 3))} ${esc(pr.code.slice(3))}</div>
         <p class="muted" style="margin:0;font-size:.86rem">手機掃 QR code，或打開下面的網址再輸入這組數字。配對碼用過一次就會更換；到期會自動換新。</p>
-        <div class="toolbar"><button class="btn small quiet" type="button" id="rotateBtn">換一組</button></div>
+        <div class="toolbar"><button class="btn small quiet" type="button" id="rotateBtn">換一組</button><button class="btn small quiet" type="button" id="redetectBtn" title="換了 Wi-Fi 或 IP 時按這裡">重新偵測網路</button></div>
+        <p class="muted" style="margin:0;font-size:.8rem">網址偵測於 ${esc(new Date(pr.detected_at || Date.now()).toLocaleTimeString())}，每 15 秒自動檢查一次。</p>
       </div>
       <div class="stack phone-connect">
         ${qrSrc ? `<img class="qr" id="pairQr" src="${esc(qrSrc)}" alt="配對用 QR code" width="200" height="200">` : `<button class="btn primary" type="button" id="enableLanBtn">開啟區網連線並顯示 QR code</button>
@@ -202,15 +203,48 @@ function phoneHtml(pr) {
 }
 
 /** Re-render just the phone section (code rotation, LAN toggle) — never the whole page. */
-async function refreshPhone() {
+async function refreshPhone(fresh = false) {
   const box = $('#sec-phone');
   if (!box) return;
   try {
-    const pr = await api('/api/pairing');
+    const pr = await api(`/api/pairing${fresh ? '?fresh=1' : ''}`);
     box.innerHTML = phoneHtml(pr);
+    box.dataset.netKey = netKey(pr);
     bindPhone();
     startPairingTimer(pr.expires_at);
   } catch (e) { toast(e.message, true); }
+}
+
+// What the QR code depends on. When it changes (another Wi-Fi, a new DHCP lease, Tailscale
+// came up) the section is redrawn, so a phone never scans an address this PC no longer has
+// (2026-12-02: the page was rendered once and kept showing the old IP).
+function netKey(pr) {
+  return JSON.stringify([pr.lan_running, pr.lan_port, (pr.lan_candidates || []).map((c) => c.ip), pr.lan_url, pr.tailscale?.https_url || '']);
+}
+
+let netWatch = null;
+async function checkNetwork() {
+  const box = $('#sec-phone');
+  if (!box || !location.hash.startsWith('#/settings')) { stopNetWatch(); return; }
+  try {
+    const pr = await api('/api/pairing');
+    if (netKey(pr) !== box.dataset.netKey) {
+      await refreshPhone();
+      toast('網路位址變了，QR code 已更新');
+    }
+  } catch { /* offline: try again next tick */ }
+}
+function startNetWatch() {
+  stopNetWatch();
+  netWatch = window.setInterval(checkNetwork, 15000);
+  window.addEventListener('focus', checkNetwork);
+  window.addEventListener('online', checkNetwork);
+}
+function stopNetWatch() {
+  if (netWatch) window.clearInterval(netWatch);
+  netWatch = null;
+  window.removeEventListener('focus', checkNetwork);
+  window.removeEventListener('online', checkNetwork);
 }
 
 function startPairingTimer(expiresAt) {
@@ -229,6 +263,9 @@ function startPairingTimer(expiresAt) {
 
 function bindPhone() {
   $('#rotateBtn').onclick = async () => { try { await api('/api/pairing/rotate', { method: 'POST', body: {} }); await refreshPhone(); } catch (e) { toast(e.message, true); } };
+  const redetect = $('#redetectBtn');
+  if (redetect) redetect.onclick = async () => { redetect.disabled = true; await refreshPhone(true); toast('已重新偵測網路'); };
+  if (!netWatch) startNetWatch();
   const enableLan = $('#enableLanBtn');
   if (enableLan) enableLan.onclick = async () => {
     enableLan.disabled = true;
@@ -287,7 +324,7 @@ function paint(s, pr, schedules, health) {
   const userTemplates = S.templates.filter((t) => !t.builtin);
   const mcp = health.mcp_path;
   $('#setBody').innerHTML = `
-  <section class="block" id="sec-phone">${phoneHtml(pr)}</section>
+  <section class="block" id="sec-phone" data-net-key="${esc(netKey(pr))}">${phoneHtml(pr)}</section>
 
   <section class="block" id="sec-digest">
     <div class="block-head"><span class="index">02 / Digest</span><h2>每日技術情報</h2><span class="aside"><a href="#/digest">看今天的情報 ↗</a></span></div>

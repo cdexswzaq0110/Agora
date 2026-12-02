@@ -7,7 +7,7 @@
 //!   `agora_token` cookie obtained by entering the 6-digit pairing code shown on the desktop.
 //! - State-changing requests must be same-origin JSON (CSRF / rebinding defence).
 
-mod auth;
+pub mod auth;
 mod maint_api;
 mod team_api;
 mod v2;
@@ -194,6 +194,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/whoami", get(whoami))
         .route("/api/pair", post(pair))
+        .route("/api/admin", post(admin_login))
         .route("/api/health", get(health))
         .route("/api/providers", get(providers))
         .route("/api/providers/refresh", post(refresh_providers))
@@ -229,6 +230,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/sessions/{id}", get(get_session).delete(delete_session))
         .route("/api/sessions/{id}/events", get(session_events))
         .route("/api/sessions/{id}/interject", post(interject))
+        .route("/api/sessions/{id}/continue", post(continue_session))
         .route("/api/sessions/{id}/cancel", post(cancel))
         .route("/api/sessions/{id}/remember", post(remember))
         .route("/api/sessions/{id}/decide", post(decide))
@@ -254,7 +256,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/pairing/qr.svg", get(pairing_qr))
         .route("/api/events", get(global_events))
         .route("/api/settings", get(get_settings).patch(patch_settings))
-        .route("/api/pairing", get(pairing_info))
+        .route("/api/pairing", get(pairing_info_handler))
         .route("/api/pairing/rotate", post(pairing_rotate))
         .route("/api/pairing/devices/{id}", delete(revoke_device))
         .route("/api/network", post(set_network))
@@ -321,14 +323,17 @@ pub struct Caller {
     pub device: Option<String>,
 }
 
-const PUBLIC_API: &[&str] = &["/api/whoami", "/api/pair"];
+const PUBLIC_API: &[&str] = &["/api/whoami", "/api/pair", "/api/admin"];
 const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network"];
 
 async fn guard(State(st): State<AppState>, ConnectInfo(addr): ConnectInfo<SocketAddr>, mut req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
     let method = req.method().clone();
     let headers = req.headers().clone();
-    let local = auth::is_local(addr, &headers);
+    if !auth::peer_allowed(addr.ip()) {
+        return ApiError(StatusCode::FORBIDDEN, "只接受本機、區網或 Tailscale 的連線".into()).into_response();
+    }
+    let local = auth::is_local(addr, &headers) || auth::is_admin(&headers);
 
     if method != Method::GET && method != Method::HEAD {
         if !auth::same_origin(&headers) {
@@ -354,6 +359,11 @@ async fn guard(State(st): State<AppState>, ConnectInfo(addr): ConnectInfo<Socket
     let h = resp.headers_mut();
     h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
     h.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    h.insert("x-frame-options", HeaderValue::from_static("DENY"));
+    if path.starts_with("/api/") && !h.contains_key(header::CACHE_CONTROL) {
+        // Session transcripts, tokens and settings never sit in a shared or disk cache.
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
     resp
 }
 
@@ -385,6 +395,28 @@ struct PairBody {
     code: String,
     #[serde(default)]
     name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct AdminBody {
+    token: String,
+}
+
+/// Docker / headless: exchange `AGORA_ADMIN_TOKEN` for an HttpOnly cookie, so the browser on
+/// the host counts as local. Shares the pairing lockout, so the token cannot be brute-forced.
+async fn admin_login(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<AdminBody>) -> Result<Response, ApiError> {
+    if auth::admin_token().is_none() {
+        return Err(ApiError::not_found("沒有設定 AGORA_ADMIN_TOKEN"));
+    }
+    if !auth::admin_matches(&b.token) {
+        st.pairing.record_failure().map_err(|e| ApiError(StatusCode::FORBIDDEN, e))?;
+        return Err(ApiError(StatusCode::FORBIDDEN, "管理權杖不正確".into()));
+    }
+    let secure = headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()) == Some("https");
+    let cookie = format!("agora_admin={}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict{}", b.token.trim(), if secure { "; Secure" } else { "" });
+    let mut resp = Json(json!({ "ok": true })).into_response();
+    resp.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&cookie).map_err(|e| ApiError::bad(e.to_string()))?);
+    Ok(resp)
 }
 
 async fn pair(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<PairBody>) -> Result<Response, ApiError> {
@@ -500,6 +532,11 @@ struct TextBody {
 async fn interject(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<TextBody>) -> ApiResult<Value> {
     st.engine.interject(&id, &b.text).await?;
     Ok(Json(json!({ "ok": true })))
+}
+
+/// 接續: your answers from the result page go back to the team, in the same worktree.
+async fn continue_session(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<TextBody>) -> ApiResult<agora_core::SessionRecord> {
+    Ok(Json(st.engine.continue_deliver(&id, &b.text).await?))
 }
 
 async fn cancel(State(st): State<AppState>, Path(id): Path<String>) -> Json<Value> {
@@ -694,11 +731,26 @@ async fn patch_settings(State(st): State<AppState>, Json(b): Json<Value>) -> Res
     Ok(get_settings(State(st)).await)
 }
 
+#[derive(Deserialize, Default)]
+struct PairingQuery {
+    /// `1`: re-detect the network now instead of using the 10 s cache.
+    #[serde(default)]
+    fresh: Option<u8>,
+}
+
+async fn pairing_info_handler(State(st): State<AppState>, Query(q): Query<PairingQuery>) -> Json<Value> {
+    pairing_info_with(st, q.fresh == Some(1)).await
+}
+
 async fn pairing_info(State(st): State<AppState>) -> Json<Value> {
+    pairing_info_with(st, false).await
+}
+
+async fn pairing_info_with(st: AppState, fresh: bool) -> Json<Value> {
     let (code, expires_at) = st.pairing.current();
     let s = st.engine.settings();
     let lan_port = st.lan_port().await;
-    let lan_candidates = auth::lan_candidates().await;
+    let lan_candidates = auth::lan_candidates_fresh(fresh).await;
     let selected_lan = auth::select_lan_candidate(&lan_candidates, auth::lan_ip());
     let ts = auth::tailscale_info().await;
     // The real HTTPS mapping to this Agora, if any (v0.4 guessed :443 — see auth.rs).
@@ -719,6 +771,7 @@ async fn pairing_info(State(st): State<AppState>) -> Json<Value> {
             "https_url": serve_url,
         })),
         "devices": s.devices.iter().map(|d| json!({ "id": d.id, "name": d.name, "created_at": d.created_at, "last_seen": d.last_seen })).collect::<Vec<_>>(),
+        "detected_at": agora_core::model::now_ms(),
     }))
 }
 

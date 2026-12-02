@@ -95,7 +95,8 @@ impl MockProvider {
     /// v0.6 spec review: a `review.result` block over the contract named in the prompt.
     /// Default: the first build fails AC1, later builds pass every condition. Markers:
     /// `[mock:review-garbage]` (invalid JSON every time), `[mock:review-unverified]` (AC1
-    /// cannot be verified), `[mock:review-pass]` (everything passes from the first build).
+    /// cannot be verified), `[mock:review-pass]` (everything passes from the first build),
+    /// `[mock:review-badpath]` (AC2 passes citing a file that does not exist, every time).
     fn spec_review_answer(&self, prompt: &str) -> String {
         if prompt.contains("[mock:review-garbage]") {
             return "全部通過！\n```review.result\n{oops\n```".into();
@@ -112,10 +113,12 @@ impl MockProvider {
         let verdicts: Vec<String> = ids
             .iter()
             .map(|id| {
-                if id == "AC1" && prompt.contains("[mock:review-unverified]") {
-                    format!("{{\"id\":\"{id}\",\"verdict\":\"cannot_verify\",\"reason\":\"模擬：需要實機才能確認\"}}")
+                if id == "AC2" && prompt.contains("[mock:review-badpath]") {
+                    format!("{{\"id\":\"{id}\",\"verdict\":\"pass\",\"evidence_kind\":\"code\",\"path\":\"no/such/file.rs:3-9,12-14\",\"evidence\":\"模擬：引用了不存在的檔案\"}}")
+                } else if id == "AC1" && prompt.contains("[mock:review-unverified]") {
+                    format!("{{\"id\":\"{id}\",\"verdict\":\"cannot_verify\",\"reason\":\"模擬：需要實機才能確認\",\"fix\":\"模擬：補一個不需要實機的整合測試\"}}")
                 } else if id == "AC1" && first {
-                    format!("{{\"id\":\"{id}\",\"verdict\":\"fail\",\"evidence\":\"模擬：第一次實作還沒有處理空輸入\"}}")
+                    format!("{{\"id\":\"{id}\",\"verdict\":\"fail\",\"evidence\":\"模擬：第一次實作還沒有處理空輸入\",\"fix\":\"模擬：在入口檢查空輸入並回傳錯誤訊息，補一個測試\"}}")
                 } else {
                     format!("{{\"id\":\"{id}\",\"verdict\":\"pass\",\"evidence_kind\":\"doc\",\"evidence\":\"模擬審查：已對照實作確認\"}}")
                 }
@@ -128,11 +131,16 @@ impl MockProvider {
         )
     }
 
-    /// v0.6 quality review: one low finding; `[mock:quality-high]` adds a high one on build 1.
+    /// v0.6 quality review: one low finding; `[mock:quality-high]` adds a high one on build 1
+    /// (located in the file the mock builder writes); `[mock:quality-badloc]` adds a high one
+    /// whose location does not exist, every time.
     fn quality_review_answer(&self, prompt: &str) -> String {
         let mut findings = vec!["{\"id\":\"Q1\",\"severity\":\"low\",\"text\":\"模擬：命名可以更清楚\",\"location\":\"src/feature.rs:1\"}".to_string()];
         if prompt.contains("[mock:quality-high]") && Self::build_no(prompt) <= 1 {
-            findings.push("{\"id\":\"Q2\",\"severity\":\"high\",\"text\":\"模擬：沒有處理錯誤\",\"location\":\"src/feature.rs:9\"}".into());
+            findings.push("{\"id\":\"Q2\",\"severity\":\"high\",\"text\":\"模擬：沒有處理錯誤\",\"location\":\"agora-mock.txt:1\"}".into());
+        }
+        if prompt.contains("[mock:quality-badloc]") {
+            findings.push("{\"id\":\"Q3\",\"severity\":\"high\",\"text\":\"模擬：憑空的問題\",\"location\":\"src/nowhere.rs:42\"}".into());
         }
         format!("（模擬 {}）\n```review.result\n{{\"findings\":[{}]}}\n```", self.family.label(), findings.join(","))
     }
@@ -225,11 +233,18 @@ impl MockProvider {
                 )
             }
             "需求分析師" if prompt.contains("要求修訂") => format!(
-                "（{who}）\n\n## 修訂說明\n- 依你的意見補上一條驗收標準。\n\n## 最終方案\n## 需求分析\n### 問題重述\n完成「{topic}」。\n### 驗收標準\n1. 新功能有測試且通過\n2. 空輸入回傳錯誤訊息\n3. 舊測試全部通過\n4. 依你的意見補上的條件\n## 設計\n### 關鍵取捨\n| 決策 | 選擇 |\n## 任務分派\n### T1：實作核心功能\n- 負責：Claude\n- 檔案：src/feature.rs\n- 依賴：無\n- 對應驗收：1、2、4\n### T2：補上測試\n- 負責：Codex\n- 檔案：tests/feature.rs\n- 依賴：T1\n- 對應驗收：3\n## 驗證指令\n`cargo test`\n整體證據等級：推論"
+                "（{who}）\n\n## 修訂說明\n- 依你的意見補上一條驗收標準。\n\n## 最終方案\n## 需求分析\n### 問題重述\n完成「{topic}」。\n### 驗收標準\n1. 新功能有測試且通過（驗證：新功能的測試）\n2. 空輸入回傳錯誤訊息（驗證：空輸入的測試）\n3. 舊測試全部通過（驗證：完整測試）\n4. 依你的意見補上的條件（驗證：補上的測試）\n## 設計\n### 關鍵取捨\n| 決策 | 選擇 |\n## 任務分派\n### T1：實作核心功能\n- 負責：Claude\n- 檔案：src/feature.rs\n- 依賴：無\n- 對應驗收：1、2、4\n### T2：補上測試\n- 負責：Codex\n- 檔案：tests/feature.rs\n- 依賴：T1\n- 對應驗收：3\n## 驗證指令\n`cargo test`\n整體證據等級：推論"
             ),
-            "需求分析師" => format!(
-                "（{who}）\n\n## 需求分析\n### 問題重述\n完成「{topic}」。\n### 需求清單\n- 名詞：功能、輸入\n- 動詞：建立（會改變狀態）\n- 紅線：不能破壞既有功能\n### 功能需求\n1. 使用者可以使用新功能\n### 非功能需求\n無特別要求\n### 不做的事\n- 不改公開 API\n### 假設與待確認問題\n| 問題 | 我的假設 | 影響 |\n|---|---|---|\n| 規模 | 小 | 不需要快取 |\n### 驗收標準\n1. 新功能有測試且通過\n2. 空輸入回傳錯誤訊息\n3. 舊測試全部通過\n### 第一個風險\n空輸入沒有處理。\n整體證據等級：推論"
-            ),
+            "需求分析師" => {
+                let criteria = if prompt.contains("[mock:no-verification]") {
+                    "1. 新功能有測試且通過\n2. 空輸入回傳錯誤訊息\n3. 舊測試全部通過\n"
+                } else {
+                    "1. 新功能有測試且通過（驗證：新功能的測試）\n2. 空輸入回傳錯誤訊息（驗證：空輸入的測試）\n3. 舊測試全部通過（驗證：完整測試）\n"
+                };
+                format!(
+                "（{who}）\n\n## 需求分析\n### 問題重述\n完成「{topic}」。\n### 需求清單\n- 名詞：功能、輸入\n- 動詞：建立（會改變狀態）\n- 紅線：不能破壞既有功能\n### 功能需求\n1. 使用者可以使用新功能\n### 非功能需求\n無特別要求\n### 不做的事\n- 不改公開 API\n### 假設與待確認問題\n| 問題 | 我的假設 | 影響 |\n|---|---|---|\n| 規模 | 小 | 不需要快取 |\n### 需要你確認（沒回答就照預設）\n1. 匯出檔要包含標題列嗎？（預設：要；選錯的影響：匯入時要多處理一列）\n### 驗收標準\n{criteria}### 第一個風險\n空輸入沒有處理。\n整體證據等級：推論"
+                )
+            }
             "架構師" => format!(
                 "（{who}）\n\n## 設計\n### 需求補充\n無\n### 實體與不變量\n- 功能：輸入不可為空（保護機制：入口驗證）\n### 介面與契約\n- `feature(input) -> Result`\n### 架構與資料流\n- 單一模組，為了解決需求的核心流程\n### 關鍵取捨\n| 決策 | 選擇 | 放棄 | 何時重新評估 |\n|---|---|---|---|\n| 儲存 | 記憶體 | 資料庫 | 需要持久化時 |\n### 刻意不做\n- 不加快取\n## 任務分派\n### T1：實作核心功能\n- 負責：Claude\n- 檔案：src/feature.rs\n- 依賴：無\n- 對應驗收：1、2\n### T2：補上測試\n- 負責：Codex\n- 檔案：tests/feature.rs\n- 依賴：T1\n- 對應驗收：3\n## 驗證指令\n`cargo test`\n整體證據等級：推論"
             ),
@@ -297,6 +312,11 @@ impl Provider for MockProvider {
         }
         if req.access == crate::model::Access::Write && req.prompt.contains("[mock:write]") && req.prompt.contains("本輪身分：**執行者**") {
             let _ = std::fs::write(req.cwd.join("agora-mock.txt"), format!("written by {} ({n})\n", self.id));
+            // `[mock:write-secret]`: the builder hard-codes a (fake) key — the pre-apply scan's case.
+            if req.prompt.contains("[mock:write-secret]") {
+                let key = format!("{}{}", "sk-ant-api03-", "Q".repeat(40));
+                let _ = std::fs::write(req.cwd.join("config.py"), format!("API_KEY = \"{key}\"\n"));
+            }
         }
         let _ = sink.send(ProviderEvent::Tool(ToolNote { name: "Read".into(), detail: "README.md".into() }));
         let chars: Vec<char> = text.chars().collect();

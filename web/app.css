@@ -957,6 +957,21 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0.1rem 0.35rem; border: 
 .team-turn-roles { padding:.12rem .4rem; border:1px solid var(--line); color:var(--text); font-size:.72rem; }
 .discovery-answers { margin:0 0 .8rem; padding:.8rem; border:1px solid var(--warn); display:grid; gap:.7rem; }
 .discovery-answers legend { font-weight:700; }
+.discovery-answers small { display:block; color:var(--muted); font-weight:400; }
+.plan-actions .decided { margin:0 0 .8rem; padding:.6rem .8rem; border:1px solid var(--hair); display:grid; gap:.6rem; }
+.plan-actions .decided summary { cursor:pointer; font-size:.85rem; }
+.followup { margin-top:1rem; border:2px solid var(--warn); background:var(--paper); padding:1.1rem 1.3rem; display:grid; gap:.75rem; }
+.followup h2 { margin:0; font:600 1.15rem/1.35 var(--font-display); color:var(--ink); }
+.followup .hint { margin:0; }
+.followup-row { margin:0; padding:.7rem .8rem; border:1px solid var(--hair); display:grid; gap:.45rem; min-width:0; }
+.followup-row legend { padding:0 .3rem; font-weight:600; overflow-wrap:anywhere; }
+.followup-row p { margin:0; font-size:.84rem; overflow-wrap:anywhere; }
+.followup-choice { display:flex; flex-wrap:wrap; gap:1rem; }
+.followup-row input[type=text] { width:100%; }
+.followup-more { display:grid; gap:.6rem; }
+.fix-suggest { margin:.35rem 0 0; padding:.45rem .6rem; border-left:3px solid var(--ok); background:color-mix(in srgb, var(--ok) 8%, transparent); font-size:.86rem; overflow-wrap:anywhere; }
+.fix-suggest b { margin-right:.5rem; color:var(--ok); }
+.followup-more summary { cursor:pointer; font-size:.85rem; color:var(--muted); }
 .discovery-answers p { margin:0; color:var(--muted); font-size:.8rem; }
 
 @media (max-width:760px) {
@@ -1062,6 +1077,9 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0.1rem 0.35rem; border: 
 .result-pass .result-shape { border-radius:50%; color:var(--ok); }
 .result-fail .result-shape { color:var(--bad); }
 .result-cannot_verify .result-shape { border-radius:.5rem; color:var(--warn); }
+.result-none .result-shape { border-style:dashed; color:var(--muted, currentColor); opacity:.6; }
+.acceptance-row.unadopted { border-style:dashed; }
+.acceptance-row.unadopted .result-shape { opacity:.7; }
 .finding-list { display:grid; gap:.55rem; margin:0; padding:0; list-style:none; }
 .finding-list li { display:flex; flex-wrap:wrap; align-items:baseline; gap:.5rem; padding:.6rem 0; border-top:1px solid var(--hair); overflow-wrap:anywhere; }
 .severity { padding:.1rem .35rem; border:1px solid currentColor; font-weight:700; font-size:.72rem; }
@@ -1247,3 +1265,28 @@ code.drifted { color: var(--warn); text-decoration: underline dotted; text-under
   .idea, .idea-grid { grid-template-columns: 1fr; }
   .idea-actions { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* ------------------------------------------------------------------ 手機：內容一律留在框內 (2026-12-02)
+   On a phone a box that scrolls sideways reads as "spilling out of its frame". Narrow screens
+   wrap code and long tokens instead, let table columns shrink, and keep every control inside its
+   card. Desktop keeps horizontal scrolling for wide code and tables. */
+@media (max-width: 720px) {
+  #view { overflow-wrap: anywhere; }
+  #view pre, #view .md pre, details.brief pre { white-space: break-spaces; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; box-sizing: border-box; }
+  #view code { overflow-wrap: anywhere; word-break: break-word; }
+  /* Columns share the card's width and cell text wraps, instead of a table wider than its box. */
+  .md table { display: table; table-layout: fixed; width: 100%; font-size: 0.8rem; }
+  .md th, .md td { min-width: 0; padding: 0.3rem 0.4rem; overflow-wrap: anywhere; word-break: break-word; }
+  #view input, #view select, #view textarea { max-width: 100%; box-sizing: border-box; }
+  #view img, #view svg, #view video { max-width: 100%; height: auto; }
+  #view .toolbar, #view .quick-row, #view .quick-actions { flex-wrap: wrap; }
+  #view .field.inline { min-width: 0; flex: 1 1 100%; }
+  .followup, .verdict, .review-panel, .workspace, .plan-gate { padding-inline: 0.85rem; }
+  .followup-choice { gap: 0.6rem; }
+  .motion-noise { display: none; }
+}
+
+/* Passed acceptance conditions fold into one line (化繁為簡, 2026-12-02). */
+.passed-group { margin-top: 0.6rem; border: 1px solid var(--hair); }
+.passed-group > summary { cursor: pointer; padding: 0.65rem 0.8rem; color: var(--ok); font-weight: 600; min-height: 44px; box-sizing: border-box; }
+.passed-group > .acceptance-list { padding: 0 0.6rem 0.6rem; }

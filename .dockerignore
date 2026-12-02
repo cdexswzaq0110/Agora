@@ -1,0 +1,7 @@
+target/
+.git/
+web/local/
+eval/results/
+**/node_modules/
+.env
+*.key

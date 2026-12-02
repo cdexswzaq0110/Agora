@@ -298,6 +298,11 @@ impl Runner {
     /// Every review attempt is persisted as it happens (red-team #2). Without a contract the v0.5
     /// text review runs instead and says so.
     async fn plan_build_loop(self: &Arc<Self>, builder: &Participant, reviewer: &Participant, verify_cmd: Option<String>, prebuilt: Option<Turn>) -> Result<()> {
+        self.plan_build_loop_from(builder, reviewer, verify_cmd, prebuilt, None).await
+    }
+
+    /// `first_fix`: 接續 starts with your answers as the fix instead of a fresh build.
+    async fn plan_build_loop_from(self: &Arc<Self>, builder: &Participant, reviewer: &Participant, verify_cmd: Option<String>, prebuilt: Option<Turn>, first_fix: Option<String>) -> Result<()> {
         let Some(contract) = self.current_plan().await.contract.clone() else {
             if prebuilt.is_some() {
                 self.note(NoteLevel::Warn, "文件裡切不出驗收標準：改用文字審查，執行者會再依文件整體檢查一次。".into()).await;
@@ -310,7 +315,7 @@ impl Runner {
         let same_family = fam(builder) == fam(reviewer);
         let proven = self.engine.reviewer_proven(&reviewer.provider);
         let mut revisions = 0;
-        let mut feedback: Option<String> = None;
+        let mut feedback: Option<String> = first_fix;
         let mut build_no = 0;
         loop {
             build_no += 1;
@@ -318,7 +323,7 @@ impl Runner {
             let (round, b) = match prebuilt.take() {
                 Some(t) => (self.next_round().await, t),
                 None => {
-                    self.set_phase(if revisions == 0 { "實作" } else { "修訂實作" }).await;
+                    self.set_phase(if revisions == 0 && feedback.is_none() { "實作" } else { "修訂實作" }).await;
                     let round = self.next_round().await;
                     let last_verify = { self.ctl.record.lock().await.verify_runs.last().cloned() };
                     let ask = match &feedback {
@@ -369,8 +374,10 @@ impl Runner {
                         .iter()
                         .map(|id| {
                             let text = contract.criteria.iter().find(|c| &c.id == id).map(|c| c.text.as_str()).unwrap_or("");
-                            let why = spec.verdicts.iter().find(|r| &r.id == id).map(|r| if r.evidence.is_empty() { r.reason.clone() } else { r.evidence.clone() }).unwrap_or_default();
-                            format!("{id}：{text}\n  審查者：{why}")
+                            let row = spec.verdicts.iter().find(|r| &r.id == id);
+                            let why = row.map(|r| if r.evidence.is_empty() { r.reason.clone() } else { r.evidence.clone() }).unwrap_or_default();
+                            let fix = row.map(|r| r.fix_or_reason()).unwrap_or_default();
+                            format!("{id}：{text}\n  審查者：{why}\n  建議修法：{fix}")
                         })
                         .collect();
                     if verify.as_ref().is_some_and(|v| !v.ok) {
@@ -381,7 +388,10 @@ impl Runner {
                 crate::review::SpecOutcome::Unverified(ids) => {
                     let issues = ids
                         .iter()
-                        .map(|id| format!("{id}：{}", spec.verdicts.iter().find(|r| &r.id == id).map(|r| r.reason.clone()).unwrap_or_default()))
+                        .map(|id| {
+                            let row = spec.verdicts.iter().find(|r| &r.id == id);
+                            format!("{id}：{} → 建議：{}", row.map(|r| r.reason.clone()).unwrap_or_default(), row.map(|r| r.fix_or_reason()).unwrap_or_default())
+                        })
                         .collect();
                     self.set_verdict(Verdict {
                         outcome: "acceptance_unverified".into(),
@@ -402,7 +412,7 @@ impl Runner {
                     headline: "已達修訂上限，仍有驗收條件或品質問題未通過".into(),
                     grade: if verify.as_ref().is_some_and(|v| !v.ok) { EvidenceGrade::Unverified } else { EvidenceGrade::Candidate },
                     summary: self.delivery_summary(&b),
-                    open_issues: feedback.unwrap_or_default().lines().filter(|l| !l.starts_with("  ")).map(String::from).take(10).collect(),
+                    open_issues: open_with_fixes(feedback.as_deref().unwrap_or_default()),
                     memory_hint: None,
                 })
                 .await;
@@ -426,6 +436,9 @@ impl Runner {
     ) -> Result<Option<ReviewRecord>> {
         let wt = self.cwd();
         let mut rejected: Vec<String> = vec![];
+        // Conditions the rejected answer found failing: the retry must face them, not drop them
+        // (2026-12-02: the retry silently turned three fails into passes).
+        let mut rejected_fails: Vec<String> = vec![];
         for attempt in 1..=2u32 {
             let fp_before = crate::git::fingerprint(&wt).await.ok().flatten();
             // The retry says exactly what was rejected (v0.8.2: a real run repeated the same
@@ -434,8 +447,16 @@ impl Runner {
                 ask.to_string()
             } else {
                 let rounds: Vec<String> = self.ctl.record.lock().await.verify_runs.iter().map(|v| v.round.to_string()).collect();
+                let fails = if rejected_fails.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "\n上一個回覆判定**不通過**的條件（判定本身沒有被拒收）：\n{}\n這次若改判通過，evidence 必須說明上次的理由為什麼不成立。",
+                        rejected_fails.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n")
+                    )
+                };
                 format!(
-                    "{ask}\n\n上一個回覆被程式拒收，原因：\n{}\n請修正這些問題後重新輸出完整的 review.result：`path` 寫工作區裡真的存在的相對路徑（多個檔案用逗號分隔，可以加 :行號）；`verify_round` 只能是 {}。",
+                    "{ask}\n\n上一個回覆被程式拒收，原因：\n{}\n請修正這些問題後重新輸出完整的 review.result：`path` 寫工作區裡真的存在的相對路徑（多個檔案用逗號分隔，可以加 :行號）；`verify_round` 是 JSON 欄位，只能是 {}。{fails}",
                     rejected.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n"),
                     if rounds.is_empty() { "（這次沒有驗證紀錄，不要用 command）".to_string() } else { rounds.join("、") }
                 )
@@ -445,6 +466,7 @@ impl Runner {
             let fp_after = crate::git::fingerprint(&wt).await.ok().flatten();
             let verify_rounds: Vec<u32> = self.ctl.record.lock().await.verify_runs.iter().map(|v| v.round).collect();
             let exists = |p: &str| wt.join(p).exists();
+            let mut salvaged: Option<String> = None;
             let (outcome, problems, verdicts, findings) = if !t.ok {
                 (ReviewOutcome::Failed, vec![t.error.clone().unwrap_or_default()], vec![], vec![])
             } else if fp_before != fp_after {
@@ -452,10 +474,25 @@ impl Runner {
             } else if stage == ReviewStage::Spec {
                 let ev = crate::review::EvidenceContext { verify_rounds: &verify_rounds, path_exists: &exists };
                 let parsed = crate::review::parse_spec_review(&t.text, contract, &ev);
-                let o = if parsed.problems.is_empty() { ReviewOutcome::Accepted } else { ReviewOutcome::Rejected };
-                (o, parsed.problems, parsed.verdicts, vec![])
+                if parsed.problems.is_empty() {
+                    (ReviewOutcome::Accepted, vec![], parsed.verdicts, vec![])
+                } else if let Some(s) = (attempt == 2).then(|| parsed.clone().salvage()).flatten() {
+                    salvaged = Some(format!("規格審查第 2 次回覆仍有證據查不到：{}；其餘判定照常採用。", s.problems.join("；")));
+                    (ReviewOutcome::Accepted, s.problems, s.verdicts, vec![])
+                } else {
+                    rejected_fails = parsed
+                        .verdicts
+                        .iter()
+                        .filter(|r| r.verdict == crate::review::AcVerdict::Fail)
+                        .map(|r| format!("{}：{}", r.id, compact::truncate_chars(if r.evidence.is_empty() { &r.reason } else { &r.evidence }, 200)))
+                        .collect();
+                    (ReviewOutcome::Rejected, parsed.problems, parsed.verdicts, vec![])
+                }
             } else {
-                let parsed = crate::review::parse_quality_review(&t.text);
+                let parsed = crate::review::check_quality_locations(crate::review::parse_quality_review(&t.text), &exists);
+                if !parsed.downgraded.is_empty() {
+                    salvaged = Some(format!("品質審查有 {} 個高嚴重度發現的位置在工作區查不到（{}），已降為中，不單獨觸發修訂。", parsed.downgraded.len(), parsed.downgraded.join("、")));
+                }
                 let o = if parsed.problems.is_empty() { ReviewOutcome::Accepted } else { ReviewOutcome::Rejected };
                 (o, parsed.problems, vec![], parsed.findings)
             };
@@ -477,6 +514,9 @@ impl Runner {
             };
             self.ctl.record.lock().await.reviews.push(rec.clone());
             self.persist().await;
+            if let Some(n) = salvaged {
+                self.note(NoteLevel::Warn, n).await;
+            }
             if outcome == ReviewOutcome::Accepted {
                 return Ok(Some(rec));
             }
@@ -772,6 +812,9 @@ impl Runner {
     pub(super) async fn deliver(self: &Arc<Self>) -> Result<()> {
         let lead = self.spec.participants[0].clone();
         let other = self.spec.participants.get(1).cloned().unwrap_or_else(|| lead.clone());
+        if let Some(c) = self.spec.continue_from.clone() {
+            return self.deliver_continued(&lead, &other, c).await;
+        }
         let resumed = self.resume.lock().unwrap().take();
         if resumed.is_none() {
             self.set_phase("需求分析").await;
@@ -854,12 +897,34 @@ impl Runner {
             bail!("所有任務的執行者都失敗");
         };
         let reviewer = self.acceptance_reviewer(&board, &lead, &other);
+        // Fixes go to the family that is not reviewing (2026-12-02: the lead fixed and the lead
+        // reviewed, so every revision was self-reviewed).
+        let fixer = if reviewer.provider == lead.provider { other.clone() } else { lead.clone() };
         self.note(
             NoteLevel::Info,
-            format!("驗收：由 {} 依封存的驗收標準逐條審查；需要修訂時由 {} 修正。", family_name(self.family_of(&reviewer)), family_name(self.family_of(&lead))),
+            format!("驗收：由 {} 依封存的驗收標準逐條審查；需要修訂時由 {} 修正。", family_name(self.family_of(&reviewer)), family_name(self.family_of(&fixer))),
         )
         .await;
-        self.plan_build_loop(&lead, &reviewer, verify_cmd, Some(last)).await
+        self.plan_build_loop(&fixer, &reviewer, verify_cmd, Some(last)).await
+    }
+
+    /// 接續: the document, contract, board and worktree came from the earlier session
+    /// (`start_session`); your answers are the first fix, then acceptance runs again.
+    async fn deliver_continued(self: &Arc<Self>, lead: &Participant, other: &Participant, c: Continuation) -> Result<()> {
+        self.ensure_workspace().await;
+        let plan = self.current_plan().await;
+        let board = self.ctl.record.lock().await.pipeline.clone().unwrap_or(Pipeline { tasks: vec![], docs: vec![] });
+        let verify_cmd = plan.verify_command.clone().or_else(|| self.spec.verify_command.clone());
+        let reviewer = self.acceptance_reviewer(&board, lead, other);
+        let fixer = if reviewer.provider == lead.provider { other.clone() } else { lead.clone() };
+        self.note(
+            NoteLevel::Info,
+            format!("接續：{} 先依你的回答修改，{} 再依同一份驗收合約逐條審查。", family_name(self.family_of(&fixer)), family_name(self.family_of(&reviewer))),
+        )
+        .await;
+        let fix = format!("使用者看過上一次的結果後回答（以這些為準；說「算通過」的條件不要再改）：
+{}", c.feedback.trim());
+        self.plan_build_loop_from(&fixer, &reviewer, verify_cmd, None, Some(fix)).await
     }
 
     fn family_of(&self, p: &Participant) -> Family {
@@ -951,6 +1016,8 @@ impl Runner {
 
     /// Returns `true` to proceed to the build, `false` when the session ends with the plan.
     async fn approval_loop(self: &Arc<Self>, synth: &Participant, mut pending: Option<GateDecision>) -> Result<bool> {
+        // 交付流程: one automatic request to the analyst when the contract has gaps.
+        let mut gaps_sent_back = false;
         loop {
             let decision = match pending.take() {
                 Some(d) => d,
@@ -973,6 +1040,29 @@ impl Runner {
                         if let Some(cmd) = crate::pipeline::doc_verify_command(&plan.text) {
                             self.note(NoteLevel::Info, format!("沒有指定驗證指令：改用文件「驗證指令」寫的 `{cmd}`。")).await;
                             plan.verify_command = Some(cmd);
+                        }
+                    }
+                    // 交付流程 (2026-12-02): every condition needs a way to be verified. Gaps go back
+                    // to the analyst once, automatically; then you approve the fixed version. Never
+                    // stuck: if gaps remain (or no revision is left), it continues and says so.
+                    if self.spec.deliver && !self.spec.plan_only && self.spec.stage.is_none() {
+                        let gaps = crate::review::contract_gaps(crate::review::parse_contract(&plan.text).as_ref());
+                        if !gaps.is_empty() {
+                            if !gaps_sent_back && plan.revision < MAX_PLAN_REVISIONS {
+                                gaps_sent_back = true;
+                                self.set_plan(plan.clone()).await;
+                                self.note(NoteLevel::Info, format!("驗收合約不完整（{}）：先請分析師補齊，補好再請你核准。", gaps.join("；"))).await;
+                                pending = Some(GateDecision::Revise {
+                                    feedback: format!(
+                                        "驗收合約不完整：{}。請只補齊驗收標準：每一條結尾寫「（驗證：怎麼判定，例如哪個測試或可觀察的行為）」，其他內容不要改。",
+                                        gaps.join("；")
+                                    ),
+                                    comments: vec![],
+                                    plan_revision: None,
+                                });
+                                continue;
+                            }
+                            self.note(NoteLevel::Warn, format!("驗收合約仍不完整（{}）：照樣開始，審查時這幾條要特別附證據。", gaps.join("；"))).await;
                         }
                     }
                     plan.approved = true;
@@ -1091,5 +1181,39 @@ fn family_name(f: Family) -> &'static str {
     match f {
         Family::Claude => "Claude",
         Family::Gpt => "Codex",
+    }
+}
+
+/// The last revision request as verdict lines: each failing condition with its suggested fix
+/// on the same line, so the result page never shows a cross without a way forward.
+fn open_with_fixes(feedback: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for line in feedback.lines() {
+        if let Some(fix) = line.trim_start().strip_prefix("建議修法：").filter(|_| line.starts_with("  ")) {
+            if let Some(last) = out.last_mut() {
+                last.push_str(&format!(" → 建議：{fix}"));
+            }
+        } else if !line.starts_with("  ") {
+            out.push(line.to_string());
+        }
+    }
+    out.truncate(10);
+    out
+}
+
+#[cfg(test)]
+mod fix_tests {
+    #[test]
+    fn open_issues_carry_the_suggested_fix_on_the_same_line() {
+        let fb = "驗證指令失敗
+AC1：空輸入
+  審查者：沒處理
+  建議修法：入口檢查空輸入
+AC2：匯出
+  審查者：缺欄位";
+        assert_eq!(
+            super::open_with_fixes(fb),
+            vec!["驗證指令失敗".to_string(), "AC1：空輸入 → 建議：入口檢查空輸入".into(), "AC2：匯出".into()]
+        );
     }
 }

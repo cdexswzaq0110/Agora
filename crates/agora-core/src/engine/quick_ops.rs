@@ -11,6 +11,24 @@ use super::Engine;
 use crate::model::*;
 use crate::quick::{self, Preset, QuickRequest, VerifySuggestion};
 
+/// A new project's folder: created when missing, but only one level deep (its parent must
+/// exist), so a typo does not leave a chain of stray folders. Returns whether it was created.
+fn create_project_folder(dir: &Path) -> Result<bool> {
+    if dir.is_dir() {
+        return Ok(false);
+    }
+    if dir.is_relative() {
+        bail!("請填完整路徑（例如 C:\\Users\\你\\my-app）：{}", dir.display());
+    }
+    match dir.parent() {
+        Some(parent) if parent.is_dir() => {
+            std::fs::create_dir(dir).map_err(|e| anyhow!("無法建立資料夾 {}：{e}", dir.display()))?;
+            Ok(true)
+        }
+        _ => bail!("上一層資料夾不存在：{}", dir.display()),
+    }
+}
+
 /// What a client shows before starting: where, who, and which command proves it works.
 #[derive(Clone, Debug, Serialize)]
 pub struct QuickPreview {
@@ -158,8 +176,15 @@ impl Engine {
     /// events, `decide` (完整交付's gate), `diff`, `apply` and `discard` endpoints.
     pub async fn start_quick(self: &Arc<Self>, req: QuickRequest) -> Result<QuickStarted> {
         let preset = req.preset.ok_or_else(|| anyhow!("請選擇「小修改」或「交給 Agent 團隊」"))?;
+        let created = match (req.create_folder, req.project_id.as_deref().map(str::trim).filter(|s| !s.is_empty()), req.path.as_deref().map(str::trim)) {
+            (Some(true), None, Some(p)) if !p.is_empty() => create_project_folder(Path::new(p))?,
+            _ => false,
+        };
         let project = self.quick_project(req.project_id.as_deref(), req.path.as_deref())?;
         let (builder, reviewer, mut notes) = self.quick_cast(req.builder.as_deref(), req.reviewer.as_deref())?;
+        if created {
+            notes.insert(0, format!("已建立新資料夾 {}，並加入成程式庫「{}」。", project.path, project.name));
+        }
         let (verify_command, verify_source, verify_reason) = match req.verify_command.as_deref().map(str::trim) {
             Some("") => (None, "none", None),
             Some(c) => (Some(c.to_string()), "given", None),

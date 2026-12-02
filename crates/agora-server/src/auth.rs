@@ -13,6 +13,11 @@ use std::time::{Duration, Instant};
 const CODE_TTL_MS: u64 = 10 * 60_000;
 const MAX_FAILURES: usize = 8;
 const FAILURE_WINDOW_MS: u64 = 10 * 60_000;
+/// A paired device unused this long must pair again (2026-12-02 hardening: a lost phone's
+/// cookie should not stay valid for a year).
+pub const DEVICE_IDLE_MS: u64 = 30 * 24 * 60 * 60_000;
+/// `AGORA_ADMIN_TOKEN` shorter than this is ignored (too easy to guess).
+const ADMIN_TOKEN_MIN: usize = 24;
 
 fn host_header(headers: &HeaderMap) -> Option<String> {
     headers.get(header::HOST).and_then(|h| h.to_str().ok()).map(|s| s.to_ascii_lowercase())
@@ -38,6 +43,49 @@ pub fn is_local(addr: SocketAddr, headers: &HeaderMap) -> bool {
         Some(h) => matches!(strip_port(&h), "127.0.0.1" | "localhost" | "::1"),
         None => false,
     }
+}
+
+/// Where a non-local request may come from: loopback (e.g. `tailscale serve`), private LANs,
+/// Tailscale's CGNAT range, link-local and IPv6 unique-local. Anything else — a public address
+/// reaching the LAN listener through port forwarding or a misconfigured router — is refused
+/// before pairing is even considered.
+pub fn peer_allowed(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let [a, b, _, _] = v4.octets();
+            v4.is_loopback() || v4.is_private() || v4.is_link_local() || (a == 100 && (64..=127).contains(&b))
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return peer_allowed(IpAddr::V4(v4));
+            }
+            let first = v6.segments()[0];
+            v6.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+/// Docker / headless use: when `AGORA_ADMIN_TOKEN` is set (24+ characters), a request that
+/// carries it — header `x-agora-admin` or the `agora_admin` cookie set by `/api/admin` — is
+/// treated like the machine's own browser. Unset: never.
+pub fn admin_token() -> Option<String> {
+    std::env::var("AGORA_ADMIN_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| t.len() >= ADMIN_TOKEN_MIN)
+}
+
+pub fn is_admin(headers: &HeaderMap) -> bool {
+    let Some(want) = admin_token() else { return false };
+    let header = headers.get("x-agora-admin").and_then(|v| v.to_str().ok()).map(str::to_string);
+    let cookie = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).find_map(|c| {
+        c.split(';').find_map(|kv| {
+            let (k, v) = kv.trim().split_once('=')?;
+            (k == "agora_admin").then(|| v.to_string())
+        })
+    });
+    header.or(cookie).is_some_and(|got| ct_eq(&got, &want))
+}
+
+pub fn admin_matches(token: &str) -> bool {
+    admin_token().is_some_and(|want| ct_eq(token.trim(), &want))
 }
 
 /// `Origin` (when present) must name the same host:port as `Host`; `Sec-Fetch-Site:
@@ -85,6 +133,12 @@ pub fn device_for(engine: &Engine, headers: &HeaderMap) -> Option<String> {
     let token = cookie_token(headers)?;
     let s = engine.settings();
     let d = s.devices.iter().find(|d| ct_eq(&d.token, &token))?;
+    if now_ms().saturating_sub(d.last_seen) > DEVICE_IDLE_MS {
+        // Unused for 30 days: forget it, the phone pairs again.
+        let id = d.id.clone();
+        let _ = engine.update_settings(|s| s.devices.retain(|x| x.id != id));
+        return None;
+    }
     let (id, name, stale) = (d.id.clone(), d.name.clone(), now_ms().saturating_sub(d.last_seen) > 10 * 60_000);
     if stale {
         let _ = engine.update_settings(|s| {
@@ -143,6 +197,19 @@ impl Pairing {
         let mut s = self.inner.lock().unwrap();
         s.code = fresh_code();
         s.expires_at = now_ms() + CODE_TTL_MS;
+    }
+
+    /// One failed secret check (a wrong admin token) counts against the same lockout as a
+    /// wrong pairing code.
+    pub fn record_failure(&self) -> Result<(), String> {
+        let mut s = self.inner.lock().unwrap();
+        let now = now_ms();
+        s.failures.retain(|t| now.saturating_sub(*t) < FAILURE_WINDOW_MS);
+        if s.failures.len() >= MAX_FAILURES {
+            return Err("嘗試次數太多，請 10 分鐘後再試".into());
+        }
+        s.failures.push(now);
+        Ok(())
     }
 
     pub fn try_pair(&self, code: &str) -> Result<(), String> {
@@ -247,6 +314,15 @@ pub fn select_lan_candidate(candidates: &[LanCandidate], default: Option<IpAddr>
     }
 }
 
+/// A cached list is stale when the current default-route address is a private IPv4 that the
+/// list does not contain.
+pub fn cache_still_matches(cached: &[LanCandidate], current: Option<IpAddr>) -> bool {
+    match current {
+        Some(IpAddr::V4(ip)) if private_ipv4(ip) => cached.iter().any(|c| c.ip == ip),
+        _ => true,
+    }
+}
+
 fn fallback_lan_candidates(default: Option<IpAddr>) -> Vec<LanCandidate> {
     match default {
         Some(IpAddr::V4(ip)) if private_ipv4(ip) => vec![LanCandidate { ip, name: "區網".into(), virtual_adapter: false }],
@@ -262,14 +338,24 @@ fn fallback_lan_candidates(default: Option<IpAddr>) -> Vec<LanCandidate> {
 const PS_LIST_IPV4: &str = r"$j = Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceAlias,IPAddress | ConvertTo-Json -Compress; [regex]::Replace([string]$j, '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })";
 
 static LAN_CACHE: Mutex<Option<(Instant, Vec<LanCandidate>)>> = Mutex::new(None);
-const LAN_CACHE_TTL: Duration = Duration::from_secs(30);
+const LAN_CACHE_TTL: Duration = Duration::from_secs(10);
 
-/// Private IPv4 addresses of this machine (cached 30 s: PowerShell takes about a second to
+/// Private IPv4 addresses of this machine (cached 10 s: PowerShell takes about a second to
 /// start, and the settings page and the QR image both ask).
 pub async fn lan_candidates() -> Vec<LanCandidate> {
-    if let Some((at, v)) = LAN_CACHE.lock().unwrap().clone() {
-        if at.elapsed() < LAN_CACHE_TTL {
-            return v;
+    lan_candidates_fresh(false).await
+}
+
+/// `fresh`: skip the cache ("重新偵測網路"). The cache is also dropped when this machine's
+/// current outbound address (`lan_ip`, a cheap local lookup) is not in it — the network
+/// changed (another Wi-Fi, a new DHCP lease) and the QR code must not show the old address
+/// (2026-12-02: phones scanned a stale IP).
+pub async fn lan_candidates_fresh(fresh: bool) -> Vec<LanCandidate> {
+    if !fresh {
+        if let Some((at, v)) = LAN_CACHE.lock().unwrap().clone() {
+            if at.elapsed() < LAN_CACHE_TTL && cache_still_matches(&v, lan_ip()) {
+                return v;
+            }
         }
     }
     let list = discover_lan_candidates().await;
@@ -410,6 +496,25 @@ pub async fn enable_tailscale_serve(port: u16) -> Result<String, String> {
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
+
+    #[test]
+    fn only_private_and_tailscale_peers_reach_the_lan_listener() {
+        for ok in ["127.0.0.1", "192.168.1.20", "10.2.3.4", "172.17.0.1", "100.101.102.103", "169.254.3.4", "::1", "fd7a:115c:a1e0::1", "fe80::1", "::ffff:192.168.1.5"] {
+            assert!(peer_allowed(ok.parse().unwrap()), "{ok}");
+        }
+        for bad in ["8.8.8.8", "203.0.113.9", "100.128.0.1", "2001:4860:4860::8888", "::ffff:8.8.8.8"] {
+            assert!(!peer_allowed(bad.parse().unwrap()), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_new_network_address_invalidates_the_cached_list() {
+        let cached = vec![LanCandidate { ip: "192.168.1.8".parse().unwrap(), name: "Wi-Fi".into(), virtual_adapter: false }];
+        assert!(cache_still_matches(&cached, Some("192.168.1.8".parse().unwrap())));
+        assert!(!cache_still_matches(&cached, Some("192.168.0.23".parse().unwrap())), "moved to another Wi-Fi: re-detect");
+        assert!(cache_still_matches(&cached, None), "offline: keep what we have");
+        assert!(cache_still_matches(&cached, Some("100.64.1.2".parse().unwrap())), "a non-private route (VPN) is not a LAN change");
+    }
 
     fn h(pairs: &[(&'static str, &str)]) -> HeaderMap {
         let mut m = HeaderMap::new();
