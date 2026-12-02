@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="web/icon.svg" alt="Agora" width="96">
+<img src="docs/images/agora-cover.webp" alt="Agora — One question. Two minds. Clear answers." width="100%">
 
 # Agora
 
