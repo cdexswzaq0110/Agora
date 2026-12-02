@@ -112,6 +112,14 @@ pub fn app_server_args() -> Vec<String> {
     ["-c", "features.plugins=false", "app-server"].map(String::from).to_vec()
 }
 
+/// The last non-empty stderr lines, at most 300 characters, for an error message.
+pub fn stderr_tail(s: &str) -> String {
+    let lines: Vec<&str> = s.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let joined = lines[lines.len().saturating_sub(3)..].join(" / ");
+    let n = joined.chars().count();
+    if n > 300 { joined.chars().skip(n - 300).collect() } else { joined }
+}
+
 /// Spawn `codex app-server`, do the `initialize` handshake, send each `(method, params)`, and
 /// collect each response by method name.
 ///
@@ -129,6 +137,15 @@ pub async fn app_server_call(
     let mut stdin = child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?;
     let stdout = child.stdout.take().ok_or_else(|| anyhow!("no stdout"))?;
     let mut lines = BufReader::new(stdout).lines();
+    // Drain stderr so the child never blocks on a full pipe, and keep it for the error message:
+    // "app-server 提前結束" alone says nothing about why.
+    let stderr_task = child.stderr.take().map(|mut e| {
+        tokio::spawn(async move {
+            let mut buf = Vec::new();
+            let _ = tokio::io::AsyncReadExt::read_to_end(&mut e, &mut buf).await;
+            buf
+        })
+    });
 
     let work = async {
         let send = |v: Value| format!("{v}\n");
@@ -177,7 +194,16 @@ pub async fn app_server_call(
     let out = tokio::time::timeout(timeout, work).await;
     proc::kill_tree(&mut child).await;
     match out {
-        Ok(r) => r,
+        Ok(Ok(r)) => Ok(r),
+        Ok(Err(e)) => {
+            let status = child.try_wait().ok().flatten().map(|s| format!("（結束碼 {s}）")).unwrap_or_default();
+            let tail = match stderr_task {
+                Some(t) => tokio::time::timeout(Duration::from_secs(2), t).await.ok().and_then(Result::ok).unwrap_or_default(),
+                None => Vec::new(),
+            };
+            let tail = stderr_tail(&String::from_utf8_lossy(&tail));
+            if tail.is_empty() { Err(anyhow!("{e:#}{status}")) } else { Err(anyhow!("{e:#}{status}：{tail}")) }
+        }
         Err(_) => bail!("app-server 逾時"),
     }
 }
@@ -208,7 +234,10 @@ pub fn build_args(model: Option<&str>, effort: Option<Effort>, access: Access, c
         a.push("-c".into());
         a.push(format!("model_reasoning_effort=\"{}\"", e.as_str()));
     }
-    if let (true, Access::Write, Some(sb)) = (clean_config, access, windows_sandbox) {
+    // Read-only turns need it too: without a Windows sandbox Codex blocks every shell command
+    // ("blocked by policy", empty output), so a reviewer cannot even run `git status` and
+    // reports the work as missing (lessons/0018).
+    if let (true, Some(sb)) = (clean_config, windows_sandbox) {
         a.push("-c".into());
         a.push(format!("windows.sandbox=\"{sb}\""));
     }
@@ -652,13 +681,21 @@ mod tests {
     }
 
     #[test]
+    fn stderr_tail_keeps_the_last_lines() {
+        assert_eq!(stderr_tail(""), "");
+        assert_eq!(stderr_tail("a\n\n b \nc\nd\n"), "b / c / d");
+        assert_eq!(stderr_tail(&"x".repeat(500)).chars().count(), 300);
+    }
+
+    #[test]
     fn args_pick_sandbox_from_access_and_read_prompt_from_stdin() {
         let e = build_args(None, Some(Effort::High), Access::ReadOnly, Path::new("C:/p"), true, None);
         let i = e.iter().position(|x| x == "-c").expect("effort override");
         assert_eq!(e[i + 1], "model_reasoning_effort=\"high\"");
         assert_eq!(e.last().map(String::as_str), Some("-"), "prompt still comes from stdin");
         let a = build_args(Some("gpt-6-sol"), None, Access::ReadOnly, Path::new("C:/p"), true, Some("elevated")).join(" ");
-        assert!(!a.contains("windows.sandbox"), "read-only turns need no write sandbox");
+        assert!(a.contains("-c windows.sandbox=\"elevated\""), "read-only turns need it to run any command: {a}");
+        assert!(!build_args(None, None, Access::ReadOnly, Path::new("C:/p"), true, None).join(" ").contains("windows.sandbox"));
         assert!(!a.contains("model_reasoning_effort"), "no effort → nothing passed");
         assert!(a.contains("-s read-only") && a.contains("-m gpt-6-sol") && a.ends_with(" -"));
         assert!(a.contains("--ignore-user-config"));

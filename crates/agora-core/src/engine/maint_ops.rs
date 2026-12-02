@@ -368,6 +368,7 @@ impl Engine {
         let req = QuickRequest {
             project_id: Some(project_id.to_string()),
             path: None,
+            create_folder: None,
             preset: Some(preset.unwrap_or_else(|| default_preset(kind))),
             prompt,
             // The delivery's own command (absent → detect from the project's files).

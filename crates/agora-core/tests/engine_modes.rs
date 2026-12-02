@@ -320,14 +320,26 @@ async fn workshop_plan_only_auto_approve_with_red_team() {
 }
 
 #[tokio::test]
-async fn non_git_write_sessions_are_direct_and_say_so() {
+async fn non_git_write_sessions_get_a_snapshot_and_are_isolated() {
     let e = engine("direct");
     let mut s = spec(&e, Mode::Solo, vec![p("mock-claude")], "[mock:write] 改檔");
     s.access = Access::Write;
     let rec = e.start(s).await.unwrap();
     let r = wait_done(&e, &rec.id).await;
+    assert_eq!(r.workspace.unwrap().kind, WorkspaceKind::Worktree, "{:?}", r.notes);
+    assert!(r.notes.iter().any(|n| n.text.contains("初始快照")));
+}
+
+#[tokio::test]
+async fn turning_isolation_off_still_edits_the_folder_directly() {
+    let e = engine("direct-off");
+    let mut s = spec(&e, Mode::Solo, vec![p("mock-claude")], "[mock:write] 改檔");
+    s.access = Access::Write;
+    s.isolate = false;
+    let rec = e.start(s).await.unwrap();
+    let r = wait_done(&e, &rec.id).await;
     assert_eq!(r.workspace.unwrap().kind, WorkspaceKind::Direct);
-    assert!(r.notes.iter().any(|n| n.text.contains("不是 git repo")));
+    assert!(r.notes.iter().any(|n| n.text.contains("已關閉隔離")));
 }
 
 // ------------------------------------------------------------------ v0.2 helpers

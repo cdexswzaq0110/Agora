@@ -12,3 +12,7 @@ Thumbs.db
 /eval/results/*/*
 !/eval/results/*/report.md
 !/eval/results/*/meta.json
+
+# Docker (compose.yml): admin token and the mounted repos
+.env
+/workspace/

@@ -10,6 +10,9 @@ pub const MEMORY_BUDGET: usize = 3000;
 
 pub struct PromptContext<'a> {
     pub project: &'a Project,
+    /// Where the CLI actually runs: the isolated worktree when isolation is on, else the
+    /// project folder. The prompt must name this one (lessons/0019).
+    pub workdir: &'a str,
     pub spec: &'a SessionSpec,
     pub family: Family,
     pub role: Role,
@@ -44,6 +47,19 @@ pub fn bounded_memory(memory: &str, query: &str) -> String {
     )
 }
 
+/// The "where to work" line. In an isolated run the project folder has none of this session's
+/// changes until they are applied, so a model told to look there reports the work as missing.
+pub fn workdir_line(name: &str, project_path: &str, workdir: &str) -> String {
+    let same = std::path::Path::new(project_path) == std::path::Path::new(workdir);
+    if same || workdir.trim().is_empty() {
+        format!("專案：{name}（工作目錄：{project_path}）\n")
+    } else {
+        format!(
+            "專案：{name}（工作目錄：{workdir}）\n這是隔離的 git worktree：讀檔、執行指令、檢查改動都只在這個資料夾。原本的程式庫資料夾 {project_path} 在使用者按「套用」前不會有本次的改動，不要拿它來判斷做了什麼。\n"
+        )
+    }
+}
+
 pub fn build(ctx: &PromptContext) -> String {
     let access = match ctx.access {
         Access::ReadOnly => "本輪為**唯讀**：可以閱讀專案檔案，但不要修改任何檔案、不要執行會改變狀態的指令。",
@@ -60,7 +76,7 @@ pub fn build(ctx: &PromptContext) -> String {
         ctx.role.label(),
         ctx.round
     ));
-    p.push_str(&format!("專案：{}（工作目錄：{}）\n", ctx.project.name, ctx.project.path));
+    p.push_str(&workdir_line(&ctx.project.name, &ctx.project.path, ctx.workdir));
     p.push_str(access);
     p.push_str("\n請使用與議題相同的語言回答（預設繁體中文）。重要主張請標註證據等級：【已確認】直接觀察或測試過、【推論】由已確認事實推得、【候選】合理但仍有其他可能、【未知】查過但找不到、【未驗證】宣稱但尚未測試。\n");
 
@@ -386,7 +402,9 @@ pub fn ask_spec_review(contract: &crate::review::Contract, build: u32, verify: O
          ```review.result\n{{\"contract_sha256\": \"{}\", \"verdicts\": [{{\"id\": \"AC1\", \"verdict\": \"pass\", \"evidence_kind\": \"code\", \"path\": \"相對路徑\", \"evidence\": \"在哪裡、看到什麼\"}}]}}\n```\n\
          規則：每一條恰好一次；verdict 只能是 pass、fail、cannot_verify；pass 一定要有證據——\
          evidence_kind 為 `code` 時給工作區內的相對路徑 `path`，為 `command` 時給 `verify_round`（上面驗證結果的數字），為 `doc` 時說明依據；\
-         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。",
+         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。\
+         **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）；cannot_verify 的 `fix` 寫怎麼讓它可以被驗證（通常是補哪個測試）。\
+         只打叉不給修法，使用者和執行者都不知道下一步。",
         data("驗收合約", &criteria),
         verify_data(verify),
         data("本次變更的檔案", changed),
@@ -408,7 +426,8 @@ pub fn ask_regression_review(contract: &crate::review::Contract, verify: Option<
          ```review.result\n{{\"contract_sha256\": \"{}\", \"verdicts\": [{{\"id\": \"AC1\", \"verdict\": \"pass\", \"evidence_kind\": \"code\", \"path\": \"相對路徑\", \"evidence\": \"在哪裡、看到什麼\"}}]}}\n```\n\
          規則：每一條恰好一次；verdict 只能是 pass、fail、cannot_verify；pass 一定要有證據——\
          evidence_kind 為 `code` 時給程式庫內的相對路徑 `path`，為 `command` 時給 `verify_round`（上面驗證結果的數字），為 `doc` 時說明依據；\
-         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。",
+         cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。\
+         **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）。",
         data("驗收合約", &criteria),
         verify_data(verify),
         data("交付後有變動的檔案", drift),
@@ -578,6 +597,16 @@ pub fn headline(text: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workdir_line_names_the_worktree_when_isolated() {
+        let plain = workdir_line("demo", "D:\\demo", "D:\\demo");
+        assert_eq!(plain, "專案：demo（工作目錄：D:\\demo）\n");
+        assert_eq!(workdir_line("demo", "D:\\demo", ""), plain);
+        let iso = workdir_line("demo", "D:\\demo", "C:\\agora\\worktrees\\s-1");
+        assert!(iso.starts_with("專案：demo（工作目錄：C:\\agora\\worktrees\\s-1）\n"), "{iso}");
+        assert!(iso.contains("D:\\demo 在使用者按「套用」前不會有本次的改動"), "{iso}");
+    }
 
     #[test]
     fn review_takes_the_last_verdict_line() {

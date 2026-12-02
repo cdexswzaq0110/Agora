@@ -294,8 +294,10 @@ impl Runner {
             }
             let approved_plan = r.plan.as_ref().filter(|p| p.approved).map(|p| p.text.clone());
             let use_plan = matches!(role, Role::Builder | Role::Reviewer) && self.spec.mode == Mode::Workshop && self.spec.stage.is_none();
+            let workdir = self.cwd().display().to_string();
             let prompt = prompts::build(&PromptContext {
                 project: &self.project,
+                workdir: &workdir,
                 spec: &self.spec,
                 family: provider.family(),
                 role,
@@ -510,6 +512,18 @@ impl Runner {
             return;
         }
         let project = PathBuf::from(&self.project.path);
+        // Isolation needs a commit to branch from: a plain folder (or a repo with no commit yet)
+        // gets one holding the folder as it is now.
+        let baseline = if self.spec.isolate { Some(git::ensure_baseline(&project).await) } else { None };
+        match &baseline {
+            Some(Ok(true)) => {
+                self.note(NoteLevel::Info, "程式庫原本沒有 git 版本：已在資料夾內建立 git 並存一份初始快照（只多了 .git 資料夾），之後的修改都在隔離工作區進行。".into()).await;
+            }
+            Some(Err(e)) => {
+                self.note(NoteLevel::Warn, format!("無法替程式庫建立初始快照（{e:#}）。")).await;
+            }
+            _ => {}
+        }
         let (ws, note) = if !self.spec.isolate {
             (None, (NoteLevel::Warn, "已關閉隔離：模型會直接修改程式庫資料夾。".to_string()))
         } else if !git::is_repo(&project).await {

@@ -255,6 +255,18 @@ pub struct SessionSpec {
     /// the current code (`recheck()` in modes.rs). Set only by the engine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recheck: Option<String>,
+    /// 接續 (v0.9.2): continue an earlier 交付 session after its result, in the same worktree,
+    /// against the same sealed contract, with your answers as the first fix. Set only by
+    /// `Engine::continue_deliver`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continue_from: Option<Continuation>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Continuation {
+    pub session_id: String,
+    /// What you answered on the result page: the first fix the builder works on.
+    pub feedback: String,
 }
 
 impl SessionSpec {
@@ -284,6 +296,7 @@ impl SessionSpec {
             deliver: false,
             maintenance: None,
             recheck: None,
+            continue_from: None,
         }
     }
 }
@@ -466,6 +479,8 @@ pub enum WorkspaceState {
     Active,
     Applied,
     Discarded,
+    /// Passed on to a 接續 session, which now owns the worktree (apply or discard there).
+    HandedOff,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

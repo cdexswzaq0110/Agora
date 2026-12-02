@@ -85,7 +85,7 @@ async fn analysis_design_approval_dispatch_and_acceptance() {
     let builds: Vec<&str> = r.turns.iter().filter(|t| t.role == Role::Builder).map(|t| t.provider.as_str()).collect();
     assert_eq!(&builds[..2], &["mock-claude", "mock-gpt"], "T1 by Claude, T2 by Codex");
     assert!(builds.len() >= 3, "the acceptance review asked for one fix (mock fails AC1 on the first review): {builds:?}");
-    assert_eq!(builds[2], "mock-claude", "fixes go to the lead");
+    assert_eq!(builds[2], "mock-claude", "fixes go to the family that is not reviewing (Codex reviews here)");
     let board = r.pipeline.clone().unwrap();
     assert!(board.tasks.iter().all(|t| t.status == "done" && t.verify_ok == Some(true)), "{:?}", board.tasks);
     let doc = &board.docs[0];
@@ -95,6 +95,7 @@ async fn analysis_design_approval_dispatch_and_acceptance() {
     assert!(r.reviews.iter().any(|x| x.stage == ReviewStage::Spec) && r.reviews.iter().any(|x| x.stage == ReviewStage::Quality));
     let reviewers: Vec<&str> = r.turns.iter().filter(|t| t.role == Role::Reviewer).map(|t| t.provider.as_str()).collect();
     assert!(!reviewers.is_empty() && reviewers.iter().all(|p| *p == "mock-gpt"), "{reviewers:?}");
+    assert!(builds[2..].iter().all(|b| !reviewers.contains(b)), "no fix is reviewed by its own family: {builds:?} / {reviewers:?}");
     let v = r.verdict.clone().unwrap();
     assert_eq!(v.outcome, "approved", "{v:?}");
     assert_eq!(v.grade, EvidenceGrade::Confirmed, "verify passed + every condition passed on the same version");
@@ -144,6 +145,92 @@ async fn edited_document_reassigns_tasks() {
     assert_eq!(board.tasks[0].provider, "mock-gpt");
     let reviewers: Vec<&str> = r.turns.iter().filter(|t| t.role == Role::Reviewer).map(|t| t.provider.as_str()).collect();
     assert!(reviewers.iter().all(|p| *p == "mock-claude"), "Codex built everything, so Claude accepts: {reviewers:?}");
+}
+
+/// A contract with a condition nobody can verify goes back to the analyst once, automatically;
+/// you then approve the fixed version and every sealed condition says how it is checked.
+#[tokio::test]
+async fn a_contract_without_verification_methods_is_sent_back_once_then_sealed() {
+    let e = engine("gaps");
+    let repo = git_repo("gaps-repo");
+    let s = e.start_quick(deliver(&repo, "[mock:write] [mock:no-verification] 加一個匯出 CSV 的功能")).await.unwrap();
+    let r = at_gate(&e, &s.session.id).await;
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    // The gaps were sent back: the analyst revised, and the gate is open again for you.
+    let r = wait_until(&e, &r.id, |r| r.plan.as_ref().is_some_and(|p| p.revision == 1) && r.status == Status::AwaitingApproval).await;
+    assert!(r.notes.iter().any(|n| n.text.contains("驗收合約不完整") && n.text.contains("AC1、AC2、AC3 沒有寫驗證方式")), "{:?}", r.notes);
+    assert!(!r.plan.as_ref().unwrap().approved, "nothing is sealed before you approve the fixed version");
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    let r = wait_until(&e, &r.id, |r| !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "{:?}", r.error);
+    let c = r.plan.unwrap().contract.unwrap();
+    assert!(c.criteria.iter().all(|x| !x.verification.is_empty()), "{:?}", c.criteria);
+    let analysts = r.turns.iter().filter(|t| t.role == Role::Analyst).count();
+    assert_eq!(analysts, 2, "one analysis and exactly one automatic revision");
+}
+
+/// 接續: answers typed on the result page go back to the team in the same worktree, against
+/// the same contract; the earlier session hands the worktree off and can no longer apply it.
+#[tokio::test]
+async fn answers_on_the_result_page_continue_in_the_same_worktree() {
+    let e = engine("continue");
+    let repo = git_repo("continue-repo");
+    let s = e.start_quick(deliver(&repo, "[mock:write] [mock:review-unverified] 加一個匯出 CSV 的功能")).await.unwrap();
+    let r = at_gate(&e, &s.session.id).await;
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    let first = wait_until(&e, &r.id, |r| !r.status.is_live()).await;
+    assert_eq!(first.verdict.as_ref().unwrap().outcome, "acceptance_unverified", "{:?}", first.verdict);
+    let ws = first.workspace.clone().unwrap();
+
+    assert!(e.continue_deliver(&first.id, "  ").await.is_err(), "an empty answer is refused");
+    let next = e.continue_deliver(&first.id, "AC1：要修，空輸入要回錯誤訊息").await.unwrap();
+    assert_eq!(next.spec.continue_from.as_ref().unwrap().session_id, first.id);
+    let done = wait_until(&e, &next.id, |r| !r.status.is_live()).await;
+    assert_eq!(done.status, Status::Done, "{:?}", done.error);
+
+    // Same document and contract, same worktree; no new analysis or approval.
+    assert_eq!(done.plan.as_ref().unwrap().contract.as_ref().unwrap().sha256, first.plan.as_ref().unwrap().contract.as_ref().unwrap().sha256);
+    assert_eq!(done.workspace.as_ref().unwrap().path, ws.path);
+    assert!(done.turns.iter().all(|t| t.role != Role::Analyst && t.role != Role::Architect));
+    assert_eq!(done.turns[0].role, Role::Builder, "your answers are the first fix");
+    assert!(done.reviews.iter().any(|x| x.stage == ReviewStage::Spec), "acceptance runs again");
+    assert!(done.verdict.is_some());
+
+    let old = e.session(&first.id).await.unwrap();
+    assert_eq!(old.workspace.unwrap().state, WorkspaceState::HandedOff);
+    assert!(e.continue_deliver(&first.id, "再一次").await.is_err(), "handed off once");
+    assert!(e.workspace_diff(&first.id).await.is_err());
+    assert!(e.workspace_diff(&done.id).await.is_ok());
+}
+
+/// A new 專案 in a folder that does not exist yet: the folder is created, becomes its own 程式庫,
+/// gets a snapshot commit, and the work happens in an isolated worktree — never in the 沙盒.
+#[tokio::test]
+async fn a_new_folder_becomes_its_own_isolated_project() {
+    let e = engine("newdir");
+    let parent = temp_dir("newdir-parent");
+    std::fs::create_dir_all(&parent).unwrap();
+    let dir = parent.join("my-app");
+    let mut req = deliver(&dir, "[mock:write] 做一個待辦清單");
+    req.create_folder = Some(true);
+    let started = e.start_quick(req).await.unwrap();
+    assert!(dir.is_dir());
+    assert!(started.notes.iter().any(|n| n.contains("已建立新資料夾")), "{:?}", started.notes);
+    assert_eq!(started.project.name, "my-app");
+
+    let r = at_gate(&e, &started.session.id).await;
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    let r = wait_until(&e, &r.id, |r| !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "{:?}", r.error);
+    assert_eq!(r.workspace.as_ref().unwrap().kind, WorkspaceKind::Worktree, "{:?}", r.notes);
+    assert!(!dir.join("agora-mock.txt").exists(), "the folder is untouched until applied");
+
+    // Without the flag a missing folder is still an error, and a deep typo never creates a chain.
+    assert!(e.start_quick(deliver(&parent.join("nope"), "x")).await.is_err());
+    let mut deep = deliver(&parent.join("a").join("b"), "x");
+    deep.create_folder = Some(true);
+    assert!(e.start_quick(deep).await.is_err());
+    assert!(!parent.join("a").exists());
 }
 
 /// The desktop's auto-update restarts Agora only when nothing would be interrupted: a session

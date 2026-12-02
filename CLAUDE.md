@@ -7,6 +7,7 @@
 | 需要 | 去哪裡 |
 |---|---|
 | 專案是什麼、怎麼跑 | [README.md](README.md) |
+| 每個版本做了什麼（不放在 README） | [docs/CHANGELOG.md](docs/CHANGELOG.md) |
 | 為什麼這樣設計 | [ARCHITECTURE.md](ARCHITECTURE.md)、[docs/adr/](docs/adr/) |
 | 每個子系統怎麼運作、API、資料模型 | [docs/tech/](docs/tech/README.md) |
 | 做的過程與證據 | [docs/devlog/](docs/devlog/README.md) |

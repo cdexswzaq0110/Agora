@@ -23,6 +23,8 @@ struct Bundle;
 pub const MAX_SKILL_CHARS: usize = 4000;
 /// Skills per call.
 pub const MAX_SKILLS_PER_CALL: usize = 2;
+/// Characters per injected reference file (a skill's own `references/<file>` that its body names).
+pub const MAX_REFERENCE_CHARS: usize = 2500;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Skill {
@@ -34,8 +36,13 @@ pub struct Skill {
     pub sha256: String,
     #[serde(skip)]
     pub body: String,
-    /// Files under `references/` (not injected in phase 1; receipts mark them omitted).
+    /// Files under `references/`.
     pub references: Vec<String>,
+    /// `(path, text)` of the references the body names (`references/<file>`), verified with the
+    /// rest of the skill. Injected with it (2026-12-02: five core skills told the model to read a
+    /// reference it never received — the file exists only inside Agora's executable).
+    #[serde(skip)]
+    pub named_references: Vec<(String, String)>,
     /// `false` = a file failed verification; `problem` says which.
     pub ok: bool,
     pub problem: Option<String>,
@@ -62,6 +69,9 @@ pub struct SkillReceipt {
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub references_omitted: bool,
+    /// References sent with the skill (file names), so the receipt says what the model had.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references_injected: Vec<String>,
 }
 
 /// SE's normalization (`scripts/sync_skills.py`): valid UTF-8 → CRLF/CR to LF and trailing
@@ -156,11 +166,16 @@ pub fn load_from(read: &dyn Fn(&str) -> Option<Vec<u8>>) -> Registry {
         if problem.is_none() && name != folder {
             problem = Some(format!("name「{name}」與資料夾「{folder}」不同"));
         }
-        let references = m
+        let references: Vec<String> = m
             .files
             .iter()
             .filter(|x| x.path.starts_with(&format!("{dir}/references/")))
             .map(|x| x.path.clone())
+            .collect();
+        let named_references = references
+            .iter()
+            .filter(|path| path.rsplit('/').next().is_some_and(|file| body.contains(&format!("references/{file}"))))
+            .filter_map(|path| read(path).map(|b| (path.clone(), String::from_utf8_lossy(&b).into_owned())))
             .collect();
         skills.push(Skill {
             name: if name.is_empty() { folder } else { name },
@@ -169,6 +184,7 @@ pub fn load_from(read: &dyn Fn(&str) -> Option<Vec<u8>>) -> Registry {
             sha256: f.sha256.clone(),
             body,
             references,
+            named_references,
             ok: problem.is_none(),
             problem,
         });
@@ -289,12 +305,23 @@ pub fn inject(reg: &Registry, names: &[&str]) -> (String, Vec<SkillReceipt>) {
             reg.bundle_version,
             body.trim()
         ));
+        let mut injected = Vec::new();
+        let mut ref_truncated = false;
+        for (path, ref_body) in &s.named_references {
+            let file = path.rsplit('/').next().unwrap_or(path);
+            let cut = ref_body.chars().count() > MAX_REFERENCE_CHARS;
+            ref_truncated |= cut;
+            let shown: String = if cut { ref_body.chars().take(MAX_REFERENCE_CHARS).collect::<String>() + "\n〔已截斷〕" } else { ref_body.clone() };
+            text.push_str(&format!("\n### 參考資料（上面提到的 references/{file}，已附在這裡，不必去找檔案）\n\n{}\n", shown.trim()));
+            injected.push(file.to_string());
+        }
         receipts.push(SkillReceipt {
             id: s.name.clone(),
             version: reg.bundle_version.clone(),
             sha256: s.sha256.clone(),
-            truncated,
-            references_omitted: !s.references.is_empty(),
+            truncated: truncated || ref_truncated,
+            references_omitted: s.references.len() > injected.len(),
+            references_injected: injected,
         });
     }
     (text, receipts)
@@ -352,7 +379,22 @@ mod tests {
         let (text, receipts) = inject(reg, &["se-technical-design", "se-spec-review", "se-debug"]);
         assert_eq!(receipts.len(), MAX_SKILLS_PER_CALL);
         assert!(text.contains("## 方法（skill：se-technical-design@"));
-        assert!(receipts[0].references_omitted, "se-technical-design has references, not inlined in phase 1");
+        assert!(receipts[0].references_omitted, "se-technical-design names no specific reference, so none is inlined");
+        assert!(receipts.iter().all(|r| r.version == reg.bundle_version && r.sha256.len() == 64));
+    }
+
+    #[test]
+    fn a_reference_the_skill_names_is_sent_with_it() {
+        let reg = registry();
+        let (text, receipts) = inject(reg, &["se-quality-review"]);
+        assert_eq!(receipts[0].references_injected, vec!["smell-baseline.md".to_string()], "the body says to use references/smell-baseline.md");
+        assert!(!receipts[0].references_omitted, "its only reference was sent");
+        assert!(text.contains("參考資料（上面提到的 references/smell-baseline.md"));
+        let baseline = String::from_utf8_lossy(&Bundle::get("se-quality-review/references/smell-baseline.md").unwrap().data).into_owned();
+        let probe: String = baseline.lines().find(|l| l.chars().count() > 12).unwrap().chars().take(12).collect();
+        assert!(text.contains(&probe), "the reference's own text is in the prompt");
+        let (_, spec) = inject(reg, &["se-spec-review"]);
+        assert_eq!(spec[0].references_injected, vec!["two-axis-review.md".to_string()]);
         assert!(receipts.iter().all(|r| r.version == reg.bundle_version && r.sha256.len() == 64));
     }
 }

@@ -116,6 +116,51 @@ pub async fn create_worktree(project: &Path, wt_root: &Path, branch: &str) -> Re
     Ok(Worktree { root: wt_root.to_path_buf(), workdir, branch: branch.to_string(), base })
 }
 
+/// Folders that are almost always build output or dependencies: kept out of the baseline commit
+/// through `.git/info/exclude` (inside `.git`, so no file of the user's changes) when the folder
+/// has no `.gitignore` of its own. `.env` too, so secrets never land in a commit.
+const BASELINE_EXCLUDE: &str = "node_modules/\n.venv/\nvenv/\n__pycache__/\n.pytest_cache/\ndist/\nbuild/\ntarget/\n.next/\n.env\n.env.*\n";
+
+/// Make `project` isolatable: a folder that is not a git work tree gets `git init`, and a repo
+/// without any commit gets one, holding the folder as it is now ("初始快照"). Agora commits as
+/// itself (no user identity needed) and skips hooks. Returns whether anything was created.
+/// On failure, a `.git` this call created is removed again, so the folder is left as it was.
+pub async fn ensure_baseline(project: &Path) -> Result<bool> {
+    let created_repo = !is_repo(project).await;
+    if !created_repo && git(project, &["rev-parse", "--verify", "HEAD"]).await.is_ok() {
+        return Ok(false);
+    }
+    let run = async {
+        if created_repo {
+            git(project, &["init", "-q"]).await?;
+            if !project.join(".gitignore").exists() {
+                let info = project.join(".git").join("info");
+                std::fs::create_dir_all(&info)?;
+                let path = info.join("exclude");
+                let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+                text.push_str(BASELINE_EXCLUDE);
+                std::fs::write(&path, text)?;
+            }
+        }
+        git(project, &["add", "-A"]).await?;
+        git(
+            project,
+            &["-c", "user.name=Agora", "-c", "user.email=agora@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "--allow-empty", "-m", "Agora：初始快照"],
+        )
+        .await?;
+        anyhow::Ok(())
+    };
+    match run.await {
+        Ok(()) => Ok(true),
+        Err(e) => {
+            if created_repo {
+                let _ = std::fs::remove_dir_all(project.join(".git"));
+            }
+            Err(e)
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct DiffFile {
     pub path: String,
@@ -187,6 +232,13 @@ pub async fn apply(project: &Path, wt_root: &Path, base: &str) -> Result<usize> 
     Ok(parse_numstat(&git(wt_root, &["diff", "--cached", "--numstat", base]).await?).len())
 }
 
+/// The text diff a worktree would apply (staged against `base`; binary files are summarized by
+/// git, never decoded). For the pre-apply secret scan.
+pub async fn staged_patch(wt_root: &Path, base: &str) -> Result<String> {
+    git(wt_root, &["add", "-A"]).await?;
+    Ok(String::from_utf8_lossy(&git_bytes(wt_root, &["diff", "--cached", "--no-color", "-U0", base]).await?).into_owned())
+}
+
 /// Remove the worktree and its branch. Idempotent: missing pieces are not errors.
 pub async fn remove(project: &Path, wt_root: &Path, branch: &str) -> Result<()> {
     let wt = wt_root.display().to_string();
@@ -253,6 +305,30 @@ mod tests {
         remove(&project, &wt.root, &wt.branch).await.unwrap();
         assert!(!wt_root.exists());
         assert!(git(&repo, &["rev-parse", "--verify", "agora/test"]).await.is_err(), "branch deleted");
+        let _ = std::fs::remove_dir_all(&base_dir);
+    }
+
+    #[tokio::test]
+    async fn a_plain_folder_gets_a_baseline_and_can_be_isolated() {
+        let base_dir = std::env::temp_dir().join(format!("agora-git-{}", crate::model::random_hex(4)));
+        let project = base_dir.join("plain");
+        std::fs::create_dir_all(project.join("node_modules/x")).unwrap();
+        std::fs::write(project.join("app.js"), "one\n").unwrap();
+        std::fs::write(project.join("node_modules/x/i.js"), "dep\n").unwrap();
+        std::fs::write(project.join(".env"), "KEY=secret\n").unwrap();
+        assert!(!is_repo(&project).await);
+
+        assert!(ensure_baseline(&project).await.unwrap(), "init + snapshot");
+        assert!(!ensure_baseline(&project).await.unwrap(), "second call changes nothing");
+        let tracked = git(&project, &["ls-files"]).await.unwrap();
+        assert_eq!(tracked, "app.js", "dependencies and .env stay out of the snapshot: {tracked}");
+        assert!(!project.join(".gitignore").exists(), "no file of the user's is added");
+
+        let wt = create_worktree(&project, &base_dir.join("wt"), "agora/t").await.unwrap();
+        std::fs::write(wt.workdir.join("app.js"), "two\n").unwrap();
+        assert_eq!(std::fs::read_to_string(project.join("app.js")).unwrap(), "one\n", "the folder is untouched");
+        assert_eq!(apply(&project, &wt.root, &wt.base).await.unwrap(), 1);
+        assert_eq!(std::fs::read_to_string(project.join("app.js")).unwrap().replace("\r\n", "\n"), "two\n");
         let _ = std::fs::remove_dir_all(&base_dir);
     }
 }

@@ -27,6 +27,7 @@ pub mod scheduler;
 pub mod skills;
 pub mod store;
 pub mod review;
+pub mod secrets;
 pub mod team;
 pub mod templates;
 pub mod verify;

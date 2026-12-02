@@ -14,8 +14,13 @@ function who(id) {
   return providerById(id)?.name || id;
 }
 
+// The built-in 沙盒 is for questions; a 專案 belongs in its own folder, so the form opens on
+// 「新資料夾或其他資料夾」 instead of preselecting it.
+const isSandbox = (p) => p?.name === '沙盒';
+
 export function quickHtml(proj) {
-  const options = S.projects.map((p) => `<option value="${esc(p.id)}"${proj && p.id === proj.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const toPath = !proj || isSandbox(proj);
+  const options = S.projects.map((p) => `<option value="${esc(p.id)}"${!toPath && p.id === proj.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
   return `
   <section class="composer quick" aria-labelledby="quickTitle">
     <div class="quick-head">
@@ -23,9 +28,9 @@ export function quickHtml(proj) {
       <span class="hint">講得出「做完長什麼樣」就是專案；講不出來先寫成<a href="#/issues">議題</a>。</span>
     </div>
     <div class="quick-row">
-      <label class="field inline"><span>程式庫（資料夾）</span><select id="qProj">${options}<option value="__path">其他資料夾…</option></select></label>
-      <button class="btn small quiet" type="button" id="removeProj" title="只從 Agora 移除，不會刪除資料夾裡的任何檔案">移除程式庫…</button>
-      <label class="field inline grow" id="qPathBox" hidden><span>資料夾路徑（git repo；沒有對應的程式庫會自動建立）</span><input type="text" id="qPath" placeholder="C:\\Users\\你\\project" autocomplete="off" spellcheck="false"></label>
+      <label class="field inline"><span>程式庫（資料夾）</span><select id="qProj">${options}<option value="__path"${toPath ? ' selected' : ''}>新資料夾或其他資料夾…</option></select></label>
+      <button class="btn small quiet" type="button" id="removeProj" title="只從 Agora 移除，不會刪除資料夾裡的任何檔案"${toPath ? ' hidden' : ''}>移除程式庫…</button>
+      <label class="field inline grow" id="qPathBox"${toPath ? '' : ' hidden'}><span>資料夾路徑（不存在就建立；不是 git 會先存一份初始快照，再在隔離工作區實作）</span><input type="text" id="qPath" placeholder="C:\\Users\\你\\my-app" autocomplete="off" spellcheck="false"></label>
     </div>
     <label class="field"><span>做完長什麼樣</span><textarea id="quickPrompt" class="prompt quick-prompt" placeholder="要做什麼、做完長什麼樣（可以直接貼題目）。例：提供 POST /ask，答案引用 docs/ 的段落，沒有答案要拒答，一個指令跑完全部測試。">${esc(store.get('quickDraft', ''))}</textarea></label>
     <div class="quick-row">
@@ -44,7 +49,10 @@ export function quickHtml(proj) {
 async function loadPreview() {
   const mine = ++previewSeq;
   const input = $('#quickVerify');
-  if (!input || !S.projectId) return;
+  if (!input || !S.projectId || $('#qProj')?.value === '__path') {
+    if (input && $('#qProj')?.value === '__path') input.placeholder = '新資料夾：留空會用設計文件寫的驗證指令';
+    return;
+  }
   try {
     const p = await api(`/api/quick/preview?project_id=${encodeURIComponent(S.projectId)}`);
     if (mine !== previewSeq || !$('#quickVerify')) return;
@@ -71,7 +79,7 @@ async function start(preset, btn) {
   // or none (小修改).
   const verify = !usePath && preview?.verify && typed === preview.verify.command ? null : typed;
   const body = { preset, prompt, verify_command: verify };
-  if (usePath) body.path = path; else body.project_id = S.projectId;
+  if (usePath) { body.path = path; body.create_folder = true; } else body.project_id = S.projectId;
   if (preset === 'deliver' && !$('#quickGate').checked) body.auto_approve = true;
   starting = true;
   $$('.quick [data-preset]').forEach((b) => { b.disabled = true; });
@@ -104,6 +112,7 @@ export function bindQuick(onProject) {
   $('#qProj').addEventListener('change', (e) => {
     const other = e.target.value === '__path';
     $('#qPathBox').hidden = !other;
+    $('#removeProj').hidden = other;
     if (other) { $('#qPath').focus(); $('#quickVerify').value = ''; $('#quickVerify').placeholder = '新資料夾：留空會用設計文件寫的驗證指令'; return; }
     S.projectId = e.target.value; store.set('project', S.projectId);
     if (onProject) onProject();

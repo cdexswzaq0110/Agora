@@ -1,0 +1,30 @@
+# Agora in Docker (draft, not built yet — see docs/tech/19-docker-and-security.md).
+# Put AGORA_ADMIN_TOKEN in a .env file next to this one (git-ignored), 24+ random characters:
+#   python -c "import secrets; print('AGORA_ADMIN_TOKEN=' + secrets.token_urlsafe(32))" > .env
+services:
+  agora:
+    build: .
+    image: agora:local
+    restart: unless-stopped
+    environment:
+      AGORA_ADMIN_TOKEN: ${AGORA_ADMIN_TOKEN:?set AGORA_ADMIN_TOKEN in .env}
+    ports:
+      # Host loopback only. To reach it from a phone use `tailscale serve` on the host,
+      # never 0.0.0.0 here.
+      - "127.0.0.1:4717:4717"
+    volumes:
+      - agora-data:/data                      # sessions, settings, worktrees
+      - ./workspace:/workspace                # the repos Agora may work on
+      - claude-auth:/home/agora/.claude       # `claude auth login` once, kept across rebuilds
+      - codex-auth:/home/agora/.codex         # `codex login` once
+    # Not read_only: Claude Code keeps state in ~/.claude.json next to the mounted ~/.claude.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 4g
+    pids_limit: 512
+
+volumes:
+  agora-data:
+  claude-auth:
+  codex-auth:

@@ -21,3 +21,8 @@
 | 0015 | [在這個環境用 Bash heredoc 跑 Python，反斜線會被減半](0015-bash-heredoc-halves-backslashes.md) | 已確認 | 含反斜線的改檔腳本寫成檔案再執行；`PYTHONUTF8=1` |
 | 0016 | [連接埠綁不上，不代表已經有另一個 Agora 在跑](0016-a-refused-port-is-not-another-instance.md) | 已確認 | 綁不上時先問 `/api/whoami`；改用備用埠並通知；單一實例 |
 | 0017 | [查額度的 `codex app-server` 會順手升級外掛市集，被我們砍在 git 啟動中途](0017-codex-probe-killed-git-mid-startup.md) | 已確認 | 探測用的 app-server 帶 `-c features.plugins=false`；只讀資料的子行程要關掉啟動時的背景工作 |
+| 0018 | [唯讀的 Codex 審查者沒帶 Windows 沙盒，看不到任何改動](0018-read-only-codex-reviewer-had-no-windows-sandbox.md) | 已確認 | 唯讀也要帶回 `[windows] sandbox`；每個角色 × 模型組合都要用真模型跑過 |
+| 0019 | [提示詞寫的是程式庫資料夾，不是 worktree](0019-prompt-named-the-project-folder-not-the-worktree.md) | 已確認 | 提示詞的工作目錄一律用實際執行的資料夾；隔離要用另一家模型當審查者驗證 |
+| 0020 | [探測用的 app-server 從來不讀 stderr，桌面版的 Codex 健康檢查一直失敗](0020-app-server-probe-never-read-stderr.md) | 現象已確認／機制推論 | 管線接了就要讀；子程序失敗要附 stderr 最後幾行 |
+| 0021 | [審查回覆兩次被拒收是解析器太死；分析師把自己補的要求寫進驗收](0021-review-parser-rejected-two-real-answers.md) | 已確認 | 審查不能全有或全無：查不到的通過降為無法確認，不通過照樣觸發修訂；修訂者與審查者不同家；沒說的細節分析師自己決定，驗收只來自使用者 |
+| 0022 | [skill 叫模型去讀 `references/…`，但那個檔案只在 Agora 的執行檔裡](0022-skill-named-a-reference-the-model-could-not-read.md) | 已確認 | skill 本體點名的參考資料跟著注入（有上限），收據記錄送了哪些；交給別的執行環境前，確認方法文件引用的路徑讀得到 |

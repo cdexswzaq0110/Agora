@@ -13,8 +13,15 @@ pub(crate) async fn session_diff(State(st): State<AppState>, Path(id): Path<Stri
     Ok(Json(json!(st.engine.workspace_diff(&id).await?)))
 }
 
-pub(crate) async fn workspace_apply(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
-    Ok(Json(json!(st.engine.apply_workspace(&id).await?)))
+#[derive(Deserialize, Default)]
+pub(crate) struct ApplyBody {
+    /// The user saw the secret-scan hits and confirmed.
+    #[serde(default)]
+    allow_secrets: bool,
+}
+
+pub(crate) async fn workspace_apply(State(st): State<AppState>, Path(id): Path<String>, Json(b): Json<ApplyBody>) -> ApiResult<Value> {
+    Ok(Json(json!(st.engine.apply_workspace_checked(&id, b.allow_secrets).await?)))
 }
 
 pub(crate) async fn workspace_discard(State(st): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {

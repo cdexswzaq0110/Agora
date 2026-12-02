@@ -39,14 +39,16 @@ export async function renderSession(id) {
   S.planTab = 'preview';
   S.memLine = null;
   S.discoveryAnswers = {};
+  S.followup = {};
+  S.followupOther = '';
   S.stageWorkflowTitle = null;
   view().innerHTML = `<div id="sHead" class="session-head"><a class="back" href="#/sessions">← 專案</a><h1 id="sTitle" tabindex="-1">載入中…</h1></div>
     <div id="sSticky" class="session-sticky" hidden aria-hidden="true"></div>
     <div id="sStepper"></div>
     <div id="sGate"></div>
     <div id="sVerdict"></div>
-    <div id="sReview"></div>
     <div id="sWorkspace"></div>
+    <div id="sReview"></div>
     <div id="sPlanBox"></div>
     <div class="session-body">
       <aside class="rail" id="sRail" aria-label="專案概況"></aside>
@@ -384,9 +386,9 @@ function gateHtml(r) {
         </div>
       </div>
       <aside class="plan-actions" id="planActions" aria-label="核准決定">
-        ${discoveryQuestionsHtml(r)}
+        ${gateQuestionsHtml(r)}
         ${r.spec.plan_only ? '<p class="hint">這個專案只產出方案；核准後就結束，不會實作。</p>' : `<label class="field"><span>驗證指令</span><input type="text" id="planVerify" value="${esc(S.gateUi.verify ?? verify)}" placeholder="${esc(suggested ? `方案建議：${suggested}` : '例如 cargo test')}"><small>強烈建議：有它才可能得到「已確認」</small></label>`}
-        <button class="btn primary block" type="button" id="approveBtn" data-magnetic>${r.spec.plan_only ? '核准方案' : '核准並開始實作 ↗'}</button>
+        <button class="btn primary block" type="button" id="approveBtn" data-magnetic>${approveLabel(r)}</button>
         ${commentsHtml(p)}
         <button class="btn block" type="button" id="reviseToggle" aria-expanded="${S.gateUi.reviseOpen}" aria-controls="reviseBox"${p.revision >= 2 ? ' disabled title="已達修訂上限（2 次）"' : ''}>要求修訂${p.revision >= 2 ? '（已達上限）' : S.gateUi.comments.length ? `（含 ${S.gateUi.comments.length} 則留言）` : ''}</button>
         <div id="reviseBox" class="revise-box"${S.gateUi.reviseOpen ? '' : ' hidden'}>
@@ -400,19 +402,71 @@ function gateHtml(r) {
   </section>`;
 }
 
-function discoveryQuestions(r) {
-  if (r.spec.stage?.kind !== 'discovery') return [];
+// Questions the document puts to you, as answer boxes (2026-12-02: the analyst's 「需確認」
+// rows sat in a table inside the document and were easy to miss). Discovery stages list them
+// under 「待你回答的問題」; 交付 documents in the 「假設與待確認問題」 table, where most rows are
+// decisions already made (shown folded, still changeable) and a few are marked 「需確認」.
+function gateQuestions(r) {
   const lines = String(r.plan?.text || '').split(/\r?\n/);
-  const start = lines.findIndex((line) => /^##\s*待你回答的問題/.test(line));
-  if (start < 0) return [];
-  const end = lines.findIndex((line, i) => i > start && /^##\s+/.test(line));
-  return lines.slice(start + 1, end < 0 ? undefined : end).map((line) => line.match(/^\s*\d+[.)、]\s*(.+?)\s*$/)?.[1]).filter(Boolean).slice(0, 7);
+  const clean = (x) => x.replace(/\*\*|`/g, '').replace(/[【（(]?\s*需確認\s*[】）)]?[:：]?/g, '').trim();
+  const items = [];
+  lines.forEach((head, start) => {
+    const hm = head.match(/^(#{2,3})\s*(需要你確認|待你回答的問題|假設與待確認問題|待確認問題)/);
+    if (!hm) return;
+    const level = hm[1].length;
+    const askAll = hm[2] !== '假設與待確認問題' && hm[2] !== '待確認問題';
+    const end = lines.findIndex((line, i) => i > start && new RegExp(`^#{1,${level}}\\s`).test(line));
+    for (const line of lines.slice(start + 1, end < 0 ? undefined : end)) {
+      if (/^\s*\|/.test(line)) {
+        const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+        if (cells.every((c) => /^:?-{2,}:?$/.test(c) || !c) || /^問題$/.test(clean(cells[0]))) continue;
+        const def = clean(cells[1] || '');
+        const needs = askAll || /需確認/.test(line) || !def || /^[?？]$/.test(def);
+        items.push({ q: clean(cells[0]), def: /^[?？]$/.test(def) ? '' : def, impact: clean(cells[2] || ''), needs });
+        continue;
+      }
+      const m = line.match(/^\s*(?:\d+[.)、]|[-*])\s*(.+?)\s*$/);
+      if (!m || /^無[。.]?$/.test(m[1])) continue;
+      // `問題？（預設：答案；選錯的影響：…）`
+      let text = m[1];
+      let def = '';
+      let impact = '';
+      const paren = text.match(/[（(]([^（）()]*(?:預設|我的決定|建議)[:：][^（）()]*)[）)]\s*$/);
+      if (paren) {
+        text = text.slice(0, paren.index);
+        for (const part of paren[1].split(/[；;]/)) {
+          const kv = part.match(/^\s*(預設|我的決定|建議|選錯的影響|影響)[:：]\s*(.+)$/);
+          if (!kv) continue;
+          if (/影響/.test(kv[1])) impact = kv[2].trim(); else def = kv[2].trim();
+        }
+      }
+      items.push({ q: clean(text), def, impact, needs: askAll || /需確認|[?？]\s*$/.test(text) });
+    }
+  });
+  return items.filter((x) => x.q).slice(0, 25);
 }
 
-function discoveryQuestionsHtml(r) {
-  const questions = discoveryQuestions(r);
-  if (!questions.length) return '';
-  return `<fieldset class="discovery-answers"><legend>待你回答的問題</legend><p>回答會附在核准文件後，成為後續階段的條件。</p>${questions.map((question, i) => `<label class="field"><span>${i + 1}. ${esc(question)}</span><input type="text" data-discovery-answer="${i}" value="${esc(S.discoveryAnswers[i] || '')}" placeholder="留空則沿用建議的預設"></label>`).join('')}</fieldset>`;
+function answerInput(x, i) {
+  return `<input type="text" data-gate-answer="${i}" value="${esc(S.discoveryAnswers[i] || '')}" placeholder="${esc(x.def ? `留空就照預設：${x.def}` : '請回答')}">`;
+}
+
+function gateQuestionsHtml(r) {
+  const items = gateQuestions(r);
+  if (!items.length) return '';
+  const ask = items.map((x, i) => [x, i]).filter(([x]) => x.needs);
+  const made = items.map((x, i) => [x, i]).filter(([x]) => !x.needs);
+  const askHtml = ask.length ? `<fieldset class="discovery-answers"><legend>需要你回答（${ask.length}）</legend><p>沒回答的照預設做。</p>${ask.map(([x, i]) => `<label class="field"><span>${esc(x.q)}${x.impact ? `<small>選錯的影響：${esc(x.impact)}</small>` : ''}</span>${answerInput(x, i)}</label>`).join('')}</fieldset>` : '';
+  const madeHtml = made.length ? `<details class="decided"${ask.length ? '' : ' open'}><summary>我替你決定的（${made.length}）· 不同意就改</summary>${made.map(([x, i]) => `<label class="field"><span>${esc(x.q)} → <b>${esc(x.def)}</b></span>${answerInput(x, i)}</label>`).join('')}</details>` : '';
+  return askHtml + madeHtml;
+}
+
+function gateAnswers(r) {
+  return gateQuestions(r).map((x, i) => ({ ...x, a: (S.discoveryAnswers[i] || '').trim() })).filter((x) => x.a);
+}
+
+function approveLabel(r) {
+  if (gateAnswers(r).length && r.spec.deliver && r.plan.revision < 2) return '送出回答，更新文件';
+  return r.spec.plan_only ? '核准方案' : '核准並開始實作 ↗';
 }
 
 function planBoxHtml(r) {
@@ -426,7 +480,7 @@ function workspaceHtml(r) {
   const ws = r.workspace;
   if (!ws) return '';
   const wt = ws.kind === 'worktree';
-  const stateZh = { active: wt ? '隔離中' : '已直接修改', applied: '已套用到程式庫', discarded: '已丟棄' }[ws.state];
+  const stateZh = { active: wt ? '隔離中' : '已直接修改', applied: '已套用到程式庫', discarded: '已丟棄', handed_off: '已交給接續的專案' }[ws.state];
   const canAct = wt && ws.state === 'active' && !live(r);
   const d = S.diff;
   return `<section class="workspace" aria-label="工作區">
@@ -468,6 +522,77 @@ function memoryHtml(r) {
       <button class="btn small" type="button" id="rememberBtn">存入程式庫記憶</button>
       <p class="muted mem-preview" id="memPreview">會寫入：- [${esc(stamp(r.created_at).slice(0, 10))}] ${esc(line)}【${esc(GRADE[v.grade].zh)}】</p>
     </div>`;
+}
+
+// 接續 (2026-12-02): every condition the team could not settle gets an answer box right under
+// the verdict — 要修 (with what to change) or 算通過 — and one button hands the answers back to
+// the team, in the same worktree and against the same contract. Before this the page listed
+// 「需要你判斷」 and left you to work out where to reply.
+function followupItems(r) {
+  const contract = r.plan?.contract;
+  if (!contract) return [];
+  const spec = (r.reviews || []).filter((x) => x.stage === 'spec' && x.contract_sha256 === contract.sha256);
+  const accepted = [...spec].reverse().find((x) => x.outcome === 'accepted');
+  const ref = accepted || [...spec].reverse().find((x) => (x.verdicts || []).length);
+  const byId = new Map((ref?.verdicts || []).map((v) => [v.id, v]));
+  return (contract.criteria || []).map((c) => {
+    const v = byId.get(c.id);
+    return { id: c.id, text: c.text, verdict: v?.verdict || 'none', why: v ? (v.reason || v.evidence || '') : '', fix: v?.fix || '', adopted: !!accepted };
+  }).filter((x) => x.verdict !== 'pass' || !x.adopted);
+}
+
+function canFollowUp(r) {
+  return r.spec.deliver && !live(r) && r.verdict && r.verdict.outcome !== 'approved' && r.workspace?.state === 'active' && r.plan?.contract;
+}
+
+function followupHtml(r) {
+  if (!canFollowUp(r)) return '';
+  const items = followupItems(r);
+  const open = items.filter((x) => x.verdict !== 'pass');
+  const unadopted = items.filter((x) => x.verdict === 'pass');
+  const said = { fail: '審查者：未通過', cannot_verify: '審查者：無法確認', none: '還沒有判定' };
+  const row = (x) => {
+    const st = S.followup[x.id] || { choice: defaultChoice(x), text: '' };
+    return `<fieldset class="followup-row" data-fu="${esc(x.id)}"><legend><code>${esc(x.id)}</code> ${esc(x.text)}</legend>
+      <p class="muted">${esc(said[x.verdict] || '')}${x.why ? `：${esc(x.why)}` : ''}${x.adopted ? '' : '（回覆未被採用）'}</p>
+      ${x.verdict !== 'pass' ? `<p class="fix-suggest"><b>建議修法</b>${esc(x.fix || (x.why ? '審查者沒有另外寫修法：照上面的理由修正，並補上對應的測試。' : '請執行者依驗收條件補上實作與測試。'))}</p>` : ''}
+      <div class="followup-choice"><label class="check"><input type="radio" name="fu-${esc(x.id)}" value="fix"${st.choice === 'fix' ? ' checked' : ''}> 要修</label><label class="check"><input type="radio" name="fu-${esc(x.id)}" value="ok"${st.choice === 'ok' ? ' checked' : ''}> 算通過</label></div>
+      <input type="text" data-fu-text="${esc(x.id)}" value="${esc(st.text)}" placeholder="留空就照建議修法；要改做法寫這裡"></fieldset>`;
+  };
+  return `<section class="followup" aria-labelledby="fuTitle">
+    <div class="top"><span class="eyebrow">Your call · 需要你回答</span></div>
+    <h2 id="fuTitle">${open.length ? `${open.length} 條驗收條件等你決定` : '審查者的判定沒有被採用，等你確認'}</h2>
+    <p class="hint">每條都附了建議修法，預設選「要修」。不同意就改成「算通過」或寫你的做法，再按下面的按鈕：團隊會在同一個工作區、依同一份驗收合約接著修，再重新逐條驗收。</p>
+    ${open.map(row).join('')}
+    ${unadopted.length ? `<details class="followup-more"><summary>審查者判通過、但回覆沒被採用的（${unadopted.length}）· 有疑問再展開</summary>${unadopted.map(row).join('')}</details>` : ''}
+    <label class="field"><span>其他要修的（選填）</span><textarea id="fuOther" rows="2" placeholder="例如：首頁的表格太擠，加上分頁">${esc(S.followupOther)}</textarea></label>
+    <div class="toolbar"><button class="btn primary" type="button" id="fuSend">交給團隊繼續修 ↗</button><span class="hint" id="fuHint" aria-live="polite">${followupHint(r)}</span></div>
+  </section>`;
+}
+
+function followupFeedback(r) {
+  const items = followupItems(r);
+  const lines = [];
+  for (const x of items) {
+    const st = S.followup[x.id] || { choice: defaultChoice(x), text: '' };
+    const note = (st.text || '').trim();
+    if (st.choice === 'fix') lines.push(`${x.id}（${x.text}）：要修。${note ? `使用者的做法：${note}。` : `照建議修法：${x.fix || '依審查理由修正'}。`}${x.why ? `審查者：${x.why}` : ''}`);
+    else if (st.choice === 'ok') lines.push(`${x.id}：使用者確認算通過，不用改。${note ? `（${note}）` : ''}`);
+    else if (note) lines.push(`${x.id}（${x.text}）：${note}`);
+  }
+  const other = (S.followupOther || '').trim();
+  if (other) lines.push(`其他：${other}`);
+  return { text: lines.join('\n'), fixes: lines.some((l) => /要修|其他：/.test(l) || !/算通過/.test(l)) };
+}
+
+function defaultChoice(x) {
+  return x.verdict === 'fail' || (x.verdict === 'cannot_verify' && x.fix) ? 'fix' : '';
+}
+
+function followupHint(r) {
+  const f = followupFeedback(r);
+  if (!f.text) return '還沒有任何回答。';
+  return f.fixes ? '' : '全部算通過：不需要再修，可以直接在下方「套用到程式庫」。';
 }
 
 function verdictHtml(v, r) {
@@ -691,7 +816,8 @@ export function paintSession() {
   const gate = $('#sGate');
   if (!(r.status === 'awaiting_approval' && gate._html && gate.contains(document.activeElement))) swap(gate, gateHtml(r));
   decorateComments(r);
-  swap($('#sVerdict'), verdictHtml(r.verdict, r) + stageNextHtml(r) + issueNextHtml(r));
+  const vEl = $('#sVerdict');
+  if (!(vEl?.querySelector('.followup')?.contains(document.activeElement))) swap(vEl, verdictHtml(r.verdict, r) + followupHtml(r) + stageNextHtml(r) + issueNextHtml(r));
   swap($('#sReview'), reviewHtml(r));
   swap($('#sWorkspace'), workspaceHtml(r));
   swap($('#sPlanBox'), planBoxHtml(r));
@@ -858,18 +984,59 @@ function bindSession() {
   if (pv) pv.oninput = () => { S.gateUi.verify = pv.value; };
   const rt = $('#reviseText');
   if (rt) rt.oninput = () => { S.gateUi.reviseText = rt.value; };
-  $$('[data-discovery-answer]').forEach((input) => { input.oninput = () => { S.discoveryAnswers[input.dataset.discoveryAnswer] = input.value; }; });
+  $$('[data-gate-answer]').forEach((input) => {
+    input.oninput = () => {
+      S.discoveryAnswers[input.dataset.gateAnswer] = input.value;
+      const btn = $('#approveBtn');
+      if (btn) btn.textContent = approveLabel(r);
+    };
+  });
+  const fuEl = $('#sVerdict');
+  if (fuEl) {
+    const fuState = (id) => S.followup[id] || (S.followup[id] = { choice: defaultChoice(followupItems(r).find((x) => x.id === id) || {}), text: '' });
+    fuEl.oninput = (e) => {
+      const t = e.target;
+      if (t.dataset.fuText) fuState(t.dataset.fuText).text = t.value;
+      else if (t.id === 'fuOther') S.followupOther = t.value;
+      else if (t.type === 'radio' && t.closest('[data-fu]')) fuState(t.closest('[data-fu]').dataset.fu).choice = t.value;
+      else return;
+      const h = $('#fuHint');
+      if (h) h.textContent = followupHint(r);
+    };
+    fuEl.onchange = fuEl.oninput;
+  }
+  on('#fuSend', async (e) => {
+    const f = followupFeedback(r);
+    if (!f.text) { toast('請先在要修的條件選「要修」或寫下說明', true); return; }
+    if (!f.fixes) { toast('全部算通過：不需要再修，可以直接套用到程式庫'); return; }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const next = await api(`/api/sessions/${encodeURIComponent(id)}/continue`, { method: 'POST', body: { text: f.text } });
+      S.followup = {}; S.followupOther = '';
+      toast('已交給團隊：在同一個工作區繼續修');
+      location.hash = `#/s/${next.id}`;
+    } catch (err) { toast(err.message, true); btn.disabled = false; }
+  });
   on('#approveBtn', async () => {
     const n = S.gateUi.comments.length;
     if (n && !confirm(`你有 ${n} 則段落留言還沒送出。核准會忽略這些留言，確定要核准嗎？`)) return;
     const ta = $('#planText');
     let plan = ta ? ta.value : S.planEdit;
-    const questions = discoveryQuestions(r);
-    const hasAnswers = questions.some((_, i) => (S.discoveryAnswers[i] || '').trim());
-    if (hasAnswers) {
-      const base = plan ?? r.plan.text;
-      plan = `${base}\n\n## 你的回答\n${questions.map((question, i) => `${i + 1}. ${question} → ${(S.discoveryAnswers[i] || '').trim() || '（沿用建議的預設）'}`).join('\n')}`;
+    const answers = gateAnswers(r);
+    const lines = answers.map((x) => `- ${x.q}${x.def ? `（原本的決定：${x.def}）` : ''} → ${x.a}`).join('\n');
+    // 交付: answers can change what is built and the acceptance criteria, so the analyst
+    // revises the document first; you approve the updated version.
+    if (answers.length && r.spec.deliver && r.plan.revision < 2) {
+      try {
+        await api(`/api/sessions/${encodeURIComponent(id)}/decide`, { method: 'POST', body: { action: 'revise', feedback: `使用者對「假設與待確認問題」的回答（以這些為準更新需求、驗收標準與任務；其他沿用）：\n${lines}`, comments: [], plan_revision: r.plan.revision } });
+        S.discoveryAnswers = {};
+        S.pendingFocus = true;
+        toast('已送出回答：分析師會依你的回答更新文件，好了再核准');
+      } catch (e) { toast(e.message, true); }
+      return;
     }
+    if (answers.length) plan = `${plan ?? r.plan.text}\n\n## 你的回答\n${lines}`;
     const verify = $('#planVerify')?.value ?? null;
     try {
       await api(`/api/sessions/${encodeURIComponent(id)}/decide`, { method: 'POST', body: { action: 'approve', plan: plan ?? null, verify_command: verify } });
@@ -949,8 +1116,17 @@ function bindSession() {
   on('#diffBtn', loadDiff);
   on('#applyBtn', async () => {
     if (!confirm('把隔離工作區的變更套用到你的程式庫資料夾？（不會 commit，你可以先檢查再自己 commit）')) return;
-    try { S.rec = await api(`/api/sessions/${encodeURIComponent(id)}/workspace/apply`, { method: 'POST', body: {} }); S.diff = null; paintSession(); toast('已套用到程式庫'); }
-    catch (e) { toast(e.message, true); }
+    const applyOnce = (allow) => api(`/api/sessions/${encodeURIComponent(id)}/workspace/apply`, { method: 'POST', body: { allow_secrets: allow } });
+    try { S.rec = await applyOnce(false); S.diff = null; paintSession(); toast('已套用到程式庫'); }
+    catch (e) {
+      // The pre-apply scan stopped on a likely secret: show what and where (never the value).
+      if (!String(e.message).startsWith('偵測到疑似金鑰')) { toast(e.message, true); return; }
+      if (!confirm(`${e.message}
+
+仍要套用嗎？`)) { toast('沒有套用，程式庫沒有任何改動'); return; }
+      try { S.rec = await applyOnce(true); S.diff = null; paintSession(); toast('已套用（含你確認過的疑似金鑰）'); }
+      catch (e2) { toast(e2.message, true); }
+    }
   });
   on('#discardBtn', async () => {
     if (!confirm('丟棄隔離工作區的所有變更？這個動作無法復原。')) return;

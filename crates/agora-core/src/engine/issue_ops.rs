@@ -113,6 +113,7 @@ impl Engine {
         let req = QuickRequest {
             project_id: Some(i.project_id.clone()),
             path: None,
+            create_folder: None,
             preset: Some(Preset::Deliver),
             prompt: issues::project_prompt(&i, conclusion.as_deref()),
             verify_command: p.verify_command,

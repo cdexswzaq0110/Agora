@@ -31,6 +31,6 @@ sandbox = "elevated"
 
 ## 規則
 
-- `codex::build_args`：隔離個人設定、而且需要寫入時，**只**把 config.toml `[windows]` 表裡的 `sandbox` 值用 `-c windows.sandbox="<值>"` 帶回去（`parse_windows_sandbox`；只接受 `[A-Za-z0-9_-]`）。其他設定（MCP、外掛、預設模型）照樣不帶。測試：`windows_sandbox_is_the_only_key_read_from_config`、`args_pick_sandbox_from_access_and_read_prompt_from_stdin`。
+- `codex::build_args`：隔離個人設定時（2026-12-01 起唯讀也要，見 [lessons/0018](0018-read-only-codex-reviewer-had-no-windows-sandbox.md)），**只**把 config.toml `[windows]` 表裡的 `sandbox` 值用 `-c windows.sandbox="<值>"` 帶回去（`parse_windows_sandbox`；只接受 `[A-Za-z0-9_-]`）。其他設定（MCP、外掛、預設模型）照樣不帶。測試：`windows_sandbox_is_the_only_key_read_from_config`、`args_pick_sandbox_from_access_and_read_prompt_from_stdin`。
 - 「隔離」要列出**功能上必需**的設定，而不是全部丟掉。新增隔離旗標時，要用一次真的寫入確認寫得進去。
 - 尚未處理【候選】：使用者的 config.toml 完全沒有 `[windows] sandbox` 時，Codex 仍會是唯讀。之後可以偵測 Codex 輸出裡的 `read-only sandbox`，把它變成一則看得見的錯誤，而不是「實作者什麼都沒改」。

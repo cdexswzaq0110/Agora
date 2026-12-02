@@ -16,6 +16,10 @@
 | 模型輸出裡夾帶惡意 HTML | Markdown 先跳脫再轉換；HTML 回應帶 CSP `script-src 'self'`；連結只允許 http(s) | 程式審閱 |
 | 模型改壞你的專案 | 寫入在 git worktree 進行，套用要你按按鈕（ADR 0004） | `worktree_roundtrip…` |
 | agent 用到你的個人工具（例如電腦操控 MCP） | `isolate_cli_config` 預設開啟 | lessons/0007 |
+| 公網 IP 經由轉埠連到區網監聽 | 只接受本機、私有網段、Tailscale（100.64/10）、link-local、IPv6 ULA 的來源（0.9.2） | `only_private_and_tailscale_peers_reach_the_lan_listener` |
+| 遺失的手機 cookie 長期有效 | 30 天沒使用的裝置自動失效（0.9.2） | 程式審閱 |
+| QR code 顯示舊 IP | 網路改變時丟掉快取；頁面每 15 秒檢查並重畫（0.9.2） | `a_new_network_address_invalidates_the_cached_list` |
+| 容器內沒有 loopback 請求 | `AGORA_ADMIN_TOKEN` 管理權杖；`--bind` 非 loopback 時沒有權杖就拒絕啟動（0.9.2，見 [19](19-docker-and-security.md)） | 程式審閱 |
 | 專案 id 或日期被拿來做路徑穿越 | id 只允許英數和 `-`；日期必須是 `YYYY-MM-DD` | `rejects_path_traversal_ids`、`digest_dates_are_validated` |
 
 ## 呼叫者分級
