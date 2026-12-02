@@ -348,10 +348,32 @@ impl Runner {
             let changed = self.changed_files().await;
 
             self.set_phase("規格審查").await;
-            let spec_ask = prompts::ask_spec_review(&contract, build_no, verify.as_ref(), &changed);
-            let Some(spec) = self.review_attempts(ReviewStage::Spec, round, reviewer, &spec_ask, &contract, fp_verify.clone(), same_family).await? else {
+            let waived: Vec<String> = self.spec.continue_from.as_ref().map(|c| c.waived.clone()).unwrap_or_default();
+            let mut spec_ask = prompts::ask_spec_review(&contract, build_no, verify.as_ref(), &changed);
+            if !waived.is_empty() {
+                spec_ask.push_str(&format!("\n\n使用者已確認 {} 算通過：這幾條直接判 pass，evidence_kind 用 doc，evidence 寫「使用者確認」，不必再查。", waived.join("、")));
+            }
+            let Some(mut spec) = self.review_attempts(ReviewStage::Spec, round, reviewer, &spec_ask, &contract, fp_verify.clone(), same_family).await? else {
                 return self.review_unusable(&contract).await;
             };
+            // 接續: what you confirmed is passed by your decision, whatever the reviewer wrote.
+            for v in spec.verdicts.iter_mut().filter(|v| waived.contains(&v.id)) {
+                v.verdict = crate::review::AcVerdict::Pass;
+                v.evidence_kind = "doc".into();
+                v.evidence = "使用者在結果頁確認算通過".into();
+                v.reason.clear();
+                v.fix.clear();
+            }
+            if !waived.is_empty() {
+                // The stored review (what the 驗收合約 panel shows) says the same.
+                {
+                    let mut rec = self.ctl.record.lock().await;
+                    if let Some(stored) = rec.reviews.iter_mut().rev().find(|x| x.stage == ReviewStage::Spec && x.round == round) {
+                        stored.verdicts = spec.verdicts.clone();
+                    }
+                }
+                self.persist().await;
+            }
             let mut outcome = crate::review::spec_outcome(&spec.verdicts);
             if outcome == crate::review::SpecOutcome::AllPass && verify.as_ref().is_some_and(|v| !v.ok) {
                 outcome = crate::review::SpecOutcome::Failed(vec![]); // conditions pass on paper, the check does not
@@ -922,8 +944,10 @@ impl Runner {
             format!("接續：{} 先依你的回答修改，{} 再依同一份驗收合約逐條審查。", family_name(self.family_of(&fixer)), family_name(self.family_of(&reviewer))),
         )
         .await;
-        let fix = format!("使用者看過上一次的結果後回答（以這些為準；說「算通過」的條件不要再改）：
-{}", c.feedback.trim());
+        if !c.waived.is_empty() {
+            self.note(NoteLevel::Info, format!("你確認算通過：{}（記為通過，證據是你的確認，不再審查）。", c.waived.join("、"))).await;
+        }
+        let fix = format!("使用者看過上一次的結果後回答（以這些為準；說「算通過」的條件不要再改）：\n{}", c.feedback.trim());
         self.plan_build_loop_from(&fixer, &reviewer, verify_cmd, None, Some(fix)).await
     }
 

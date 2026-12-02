@@ -144,6 +144,11 @@ impl Engine {
     /// the same project that reuses the approved document, the sealed contract and the
     /// worktree, starts with your answers as the fix, then runs acceptance again.
     pub async fn continue_deliver(self: &Arc<Self>, id: &str, feedback: &str) -> Result<SessionRecord> {
+        self.continue_deliver_waiving(id, feedback, &[]).await
+    }
+
+    /// `waived`: conditions you marked 「算通過」 on the result page (ids of the sealed contract).
+    pub async fn continue_deliver_waiving(self: &Arc<Self>, id: &str, feedback: &str, waived: &[String]) -> Result<SessionRecord> {
         let feedback = feedback.trim();
         if feedback.is_empty() {
             bail!("請先寫下要修正的地方");
@@ -165,7 +170,10 @@ impl Engine {
         spec.title = Some(format!("接續：{}", src.title));
         spec.auto_approve = false;
         spec.seed = None;
-        spec.continue_from = Some(Continuation { session_id: src.id.clone(), feedback: feedback.to_string() });
+        let ids: Vec<String> = src.plan.as_ref().and_then(|p| p.contract.as_ref()).map(|c| c.criteria.iter().map(|x| x.id.clone()).collect()).unwrap_or_default();
+        let mut waived: Vec<String> = waived.iter().map(|w| w.trim().to_string()).filter(|w| ids.contains(w)).collect();
+        waived.dedup();
+        spec.continue_from = Some(Continuation { session_id: src.id.clone(), feedback: feedback.to_string(), waived });
         if let Some(v) = src.plan.as_ref().and_then(|p| p.verify_command.clone()) {
             spec.verify_command = Some(v);
         }
