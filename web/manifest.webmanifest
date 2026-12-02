@@ -1,7 +1,7 @@
 {
   "name": "Agora — 多模型協作平台",
   "short_name": "Agora",
-  "description": "讓 Claude 與 GPT 單獨作答、協做、討論或辯論；只使用 CLI 訂閱額度。",
+  "description": "讓 Claude 與 GPT 協作、交付與驗收；稍後看：把網址、圖片、影片整理成重點筆記。只使用 CLI 訂閱額度。",
   "lang": "zh-Hant",
   "start_url": "/",
   "scope": "/",
@@ -9,8 +9,29 @@
   "background_color": "#f5f5f5",
   "theme_color": "#111111",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
-  ]
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
 }

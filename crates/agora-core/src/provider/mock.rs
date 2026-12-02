@@ -171,6 +171,27 @@ impl MockProvider {
     }
 
     fn answer(&self, prompt: &str) -> String {
+        if prompt.contains(crate::inbox::MARKER) {
+            // 稍後看: the category follows the prompt's 「現有分類」 when one is listed (reuse), else 測試.
+            let reuse = prompt.split("現有分類：").nth(1).and_then(|r| r.split(['、', '。']).next()).filter(|c| !c.contains("還沒有")).unwrap_or("測試");
+            return format!(
+                "標題：模擬重點
+分類：{reuse}
+標籤：模擬, 稍後看
+## 一句話
+（模擬 {}）這是一篇模擬的重點整理。
+## 重點
+- 第一點
+- 第二點
+## 細節與數字
+無
+## 可以做的事
+無
+## 要不要看原文
+不用。",
+                self.family.label()
+            );
+        }
         if prompt.contains("【回歸驗收】") {
             return self.regression_answer(prompt);
         }

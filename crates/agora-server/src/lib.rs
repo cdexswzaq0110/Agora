@@ -8,11 +8,13 @@
 //! - State-changing requests must be same-origin JSON (CSRF / rebinding defence).
 
 pub mod auth;
+mod inbox_api;
 mod maint_api;
 mod team_api;
 mod v2;
 
 use maint_api::*;
+use inbox_api::*;
 use team_api::*;
 use v2::*;
 
@@ -224,6 +226,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/deliveries/{id}", get(get_delivery))
         .route("/api/deliveries/{id}/recheck", post(recheck_delivery))
         .route("/api/deliveries/{id}/change", post(change_delivery))
+        .route("/api/inbox", get(inbox_list).post(inbox_add))
+        .route("/api/inbox/upload", post(inbox_upload).layer(axum::extract::DefaultBodyLimit::max(inbox_api::UPLOAD_LIMIT)))
+        .route("/api/inbox/vault", post(inbox_vault))
+        .route("/api/inbox/{id}", post(inbox_mark).delete(inbox_remove))
+        .route("/api/inbox/{id}/retry", post(inbox_retry))
+        .route("/api/inbox/{id}/attachment", get(inbox_attachment))
         .route("/api/quick", post(quick_start))
         .route("/api/quick/preview", get(quick_preview))
         .route("/api/sessions", get(list_sessions).post(create_session))
@@ -324,7 +332,9 @@ pub struct Caller {
 }
 
 const PUBLIC_API: &[&str] = &["/api/whoami", "/api/pair", "/api/admin"];
-const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network"];
+const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network", "/api/inbox/vault"];
+/// The one POST that takes raw bytes (稍後看 uploads); everything else that changes state is JSON.
+const RAW_UPLOAD: &str = "/api/inbox/upload";
 
 async fn guard(State(st): State<AppState>, ConnectInfo(addr): ConnectInfo<SocketAddr>, mut req: Request, next: Next) -> Response {
     let path = req.uri().path().to_string();
@@ -339,7 +349,9 @@ async fn guard(State(st): State<AppState>, ConnectInfo(addr): ConnectInfo<Socket
         if !auth::same_origin(&headers) {
             return ApiError(StatusCode::FORBIDDEN, "跨來源請求被拒絕".into()).into_response();
         }
-        if matches!(method, Method::POST | Method::PATCH) && !auth::is_json(&headers) {
+        let raw_upload = path == RAW_UPLOAD
+            && headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.to_ascii_lowercase().starts_with("application/octet-stream"));
+        if matches!(method, Method::POST | Method::PATCH) && !auth::is_json(&headers) && !raw_upload {
             return ApiError(StatusCode::UNSUPPORTED_MEDIA_TYPE, "請使用 application/json".into()).into_response();
         }
     }

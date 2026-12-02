@@ -13,6 +13,7 @@ pub mod export;
 pub mod git;
 pub mod grade;
 pub mod history;
+pub mod inbox;
 pub mod issues;
 pub mod maintenance;
 pub mod memory;

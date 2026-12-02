@@ -209,7 +209,18 @@ flowchart TB
 | 每日技術情報 | Hacker News、GitHub Trending、Lobsters、Reddit、dev.to、Hugging Face Papers，整理成附來源的繁體中文摘要 |
 | 用量 | Claude／GPT 的 5 小時窗與每週窗剩餘額度、歷史與統計 |
 
-### 3.6 其他介面
+### 3.6 稍後看：網址、圖片、影片 → Obsidian 筆記
+
+常常存了網址、截圖或影片卻忘記看？導覽列 **稍後看**：
+
+- 貼上網址或文字、Ctrl+V 貼圖片、把圖片或影片拖進來；手機可以選相簿，或從 YouTube、瀏覽器「分享 → Agora」。
+- Agora 先自己讀內容：網頁全文、`yt-dlp` 抓影片字幕、`ffmpeg` 截影片畫面；再交給一個 CLI 模型整理成「一句話、重點、細節與數字、可以做的事、要不要看原文」。
+- 每一則自動分類，存成 **Obsidian 筆記**：`筆記庫/稍後看/<分類>/<日期> <標題>.md`，附屬性（來源、標籤、未看／已看）；`稍後看/首頁.md` 列出還沒看的。
+- 每則都寫明「整理時看到的是什麼」（全文、字幕、只有標題……），內容不夠時模型不會亂編。
+
+詳見 [技術說明 20](docs/tech/20-inbox-obsidian.md)。
+
+### 3.7 其他介面
 
 - **VS Code**：側邊欄交辦目前的資料夾，在面板核准，用 VS Code 的 diff 編輯器比對再套用；選取程式碼按右鍵，可以把檔案與行號帶進任務。見 [vscode/README.md](vscode/README.md)。
 
@@ -344,6 +355,7 @@ sequenceDiagram
 | 隔離 | `git.rs::ensure_baseline`、`create_worktree`、`diff`、`apply`；`engine/runner.rs::ensure_workspace` |
 | 驗收合約補齊、品質發現位置查證 | `review.rs::contract_gaps`、`split_verification`、`check_quality_locations`；`engine/modes.rs::approval_loop` |
 | 套用前金鑰掃描 | `secrets.rs::scan_patch`；`engine/ops.rs::apply_workspace_checked` |
+| 稍後看（網址、圖片、影片 → Obsidian 筆記） | `inbox.rs`、`engine/inbox_ops.rs`、`agora-server/src/inbox_api.rs`、`web/js/inbox.js` |
 
 ### 5.2 設計原則（每一條都寫進程式並有測試）
 
@@ -551,6 +563,7 @@ command = "C:\\path\\to\\agora-mcp.exe"
 | AI 工具 | Claude Code CLI、Codex CLI（`exec`、`app-server`） | 實際寫程式與審查 |
 | 協定 | MCP（stdio JSON-RPC 2.0）、JSON-RPC（Codex app-server）、SSE | 與外部工具、CLI、畫面溝通 |
 | 網路 | Tailscale（`tailscale serve`）、區網 | 手機連線 |
+| 稍後看 | `yt-dlp`（影片字幕與資訊）、`ffmpeg`／`ffprobe`（影片畫面）、Obsidian（筆記庫，就是一個 Markdown 資料夾）、PWA `share_target`（手機分享） | 把網址、圖片、影片整理成筆記 |
 | 方法論 | [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) 9 個核心 skill（`harness/se/`）、系統設計 SOP（`harness/sd/`） | 每個階段注入的方法 |
 | 腳本 | Python（只用標準函式庫）、Node（`scripts/check-web.mjs`） | 打包、發布、圖示、前端檢查 |
 | 評估 | Python + pytest（`eval/`） | 12 題隱藏測試評估集 |
@@ -596,6 +609,7 @@ crates/agora-core/        引擎（無 UI 相依）
   src/review.rs             驗收合約、審查解析與查證、救回、建議修法
   src/git.rs                初始快照、worktree、diff、套用、指紋
   src/skills.rs             harness skill 登錄與注入
+  src/inbox.rs              稍後看：輸入分類、網頁與字幕轉文字、筆記與首頁
   src/{quota,history,compact,memory,repo,digest,team,maintenance,store}.rs
   tests/                    端到端測試（模擬模型）
 crates/agora-server/      axum 伺服器、信任模型、內嵌 web/；bin/agora-mcp.rs
