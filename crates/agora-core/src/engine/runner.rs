@@ -269,7 +269,12 @@ impl Runner {
         // cannot run, the turn fails with what to do (never silently on the host).
         let (container, container_error) = if access == Access::Write {
             match self.container().await {
-                Ok(c) => (c, None),
+                // The container has its own login; a CLI that is not logged in there cannot run.
+                Ok(Some(c)) => match self.engine.runner_logins().await {
+                    l if provider.is_mock() || (provider.family() == Family::Claude && l.claude) || (provider.family() == Family::Gpt && l.codex) => (Some(c), None),
+                    _ => (None, Some(format!("執行環境裡的 {} 還沒登入：到「設定 → 隔離執行」按「登入 {}」", provider.family().label(), provider.family().label()))),
+                },
+                Ok(None) => (None, None),
                 Err(e) => (None, Some(e)),
             }
         } else {
@@ -372,10 +377,11 @@ impl Runner {
             self.note(NoteLevel::Warn, format!("隔離執行：{e}。這一則沒有執行（不會改在本機執行）。")).await;
             TurnOutput::fail(format!("隔離執行：{e}"))
         } else {
-            let logins = match &container {
+            // One container at a time: several at once could exhaust Docker's memory.
+            let _slot = match &container {
                 Some(c) => {
-                    self.note_once("在 Docker 容器裡執行", format!("隔離執行：這一則在 Docker 容器裡執行，只掛載工作區（{}）。", c.image)).await;
-                    crate::container::prepare_logins(&c.home).ok()
+                    self.note_once("在 Docker 容器裡執行", format!("隔離執行：這一則在 Docker 容器裡執行，只掛載工作區（{}，記憶體上限 {}）；依賴與登入都在容器自己的 volume。", c.image, c.memory)).await;
+                    Some(self.engine.container_slots.clone().acquire_owned().await)
                 }
                 None => None,
             };
@@ -415,11 +421,7 @@ impl Runner {
                     }
                 }
             }
-            let out = handle.await.unwrap_or_else(|e| TurnOutput::fail(format!("內部錯誤：{e}")));
-            if let Some(l) = logins {
-                l.sync_back();
-            }
-            out
+            handle.await.unwrap_or_else(|e| TurnOutput::fail(format!("內部錯誤：{e}")))
         };
 
         if out.unsupported_model {
@@ -484,9 +486,11 @@ impl Runner {
             return Ok(None);
         }
         let Some(ws) = self.ctl.record.lock().await.workspace.clone() else { return Ok(None) };
-        crate::container::check(crate::container::RUNNER_IMAGE).await.map_err(|e| format!("{e:#}"))?;
+        let total = crate::container::check(crate::container::RUNNER_IMAGE).await.map_err(|e| format!("{e:#}"))?;
         let mount = PathBuf::from(ws.root.clone().unwrap_or_else(|| ws.path.clone()));
-        Ok(Some(crate::container::Container::new(crate::container::RUNNER_IMAGE, &mount, &self.cwd(), self.engine.store.root().join("runner-home"))))
+        let c = crate::container::Container::new(crate::container::RUNNER_IMAGE, &mount, &self.cwd(), &self.session_id, crate::container::memory_for(total));
+        crate::container::prepare_deps(&c).await.map_err(|e| format!("{e:#}"))?;
+        Ok(Some(c))
     }
 
     /// A note that is written once per session (the first time its marker appears).
@@ -501,7 +505,11 @@ impl Runner {
         self.check_cancel()?;
         let timeout = Duration::from_secs(self.settings.verify_timeout_secs.max(10));
         let run = match self.container().await {
-            Ok(c) => run_verify_in(command, &self.cwd(), round, timeout, &self.ctl.cancel, c.as_ref()).await,
+            Ok(Some(c)) => {
+                let _slot = self.engine.container_slots.clone().acquire_owned().await;
+                run_verify_in(command, &self.cwd(), round, timeout, &self.ctl.cancel, Some(&c)).await
+            }
+            Ok(None) => run_verify_in(command, &self.cwd(), round, timeout, &self.ctl.cancel, None).await,
             Err(e) => VerifyRun {
                 command: command.to_string(),
                 round,

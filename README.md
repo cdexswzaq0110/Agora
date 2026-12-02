@@ -485,9 +485,11 @@ flowchart LR
 
 ### 7.3 隔離執行（Docker）
 
-設定 →「隔離執行（Docker）」開啟後，實作者的 CLI 和驗證指令都在 Docker 容器裡執行：
-- 只看得到這個專案的工作區，看不到你的其他檔案、`~/.ssh` 和環境變數。
-- 沒有 Linux 權限，也不是 root。
+設定 →「隔離執行（Docker）」開啟後，實作者的 CLI 和驗證指令都在 Docker 容器裡執行，**弄不壞這台電腦**：
+- 只看得到這個專案的工作區，`.git` 是唯讀的；看不到你的其他檔案、`~/.ssh` 和環境變數。
+- `node_modules`、`.venv` 裝在容器自己的 volume，不會寫進你的專案。
+- 用執行環境**自己的登入**，不碰你本機的登入。
+- 沒有 Linux 權限，不是 root，一次只跑一個；Agora 啟動時會清掉殘留的容器。
 
 分析、設計、審查、diff、套用仍在本機。執行環境（`agora-runner:1`）由 Agora 自己建立。詳見 [技術說明 19](docs/tech/19-docker-and-security.md)。
 

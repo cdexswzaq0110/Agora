@@ -177,6 +177,11 @@ pub async fn serve(state: AppState, listener: tokio::net::TcpListener) -> anyhow
 /// health every 30 minutes.
 pub fn spawn_background(engine: Arc<Engine>) {
     agora_core::scheduler::spawn(engine.clone());
+    // 隔離執行: containers a closed Agora left running, dependency volumes of finished sessions.
+    let e = engine.clone();
+    tokio::spawn(async move {
+        let _ = e.runner_housekeeping().await;
+    });
     tokio::spawn(async move {
         engine.refresh_health().await;
         engine.refresh_quotas().await;
@@ -234,6 +239,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/inbox/{id}/attachment", get(inbox_attachment))
         .route("/api/runner", get(runner_status).post(runner_set))
         .route("/api/runner/build", post(runner_build))
+        .route("/api/runner/login", post(runner_login))
         .route("/api/quick", post(quick_start))
         .route("/api/quick/preview", get(quick_preview))
         .route("/api/sessions", get(list_sessions).post(create_session))
@@ -569,6 +575,17 @@ struct RunnerSet {
 async fn runner_set(State(st): State<AppState>, Json(b): Json<RunnerSet>) -> ApiResult<Value> {
     st.engine.set_container_runner(b.enabled).await?;
     Ok(Json(json!(st.engine.runner_status().await)))
+}
+
+#[derive(Deserialize)]
+struct RunnerLogin {
+    cli: String,
+}
+
+/// Opens a terminal where you log the runner's own CLI in (your login here is untouched).
+async fn runner_login(State(st): State<AppState>, Json(b): Json<RunnerLogin>) -> ApiResult<Value> {
+    st.engine.runner_login(&b.cli)?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 async fn runner_build(State(st): State<AppState>) -> ApiResult<Value> {

@@ -392,7 +392,7 @@ function paint(s, pr, schedules, health) {
 
   <section class="block" id="sec-runner">
     <div class="block-head"><span class="index">05b / Sandbox</span><h2>隔離執行（Docker）</h2><span class="aside">${IMMEDIATE}</span></div>
-    <p class="muted" style="margin:0">開啟後，實作者的 CLI 與驗證指令在 Docker 容器裡執行：只看得到這個專案的工作區，看不到你的其他檔案、<code>~/.ssh</code> 與環境變數，沒有 Linux 權限、不是 root。分析、設計與唯讀審查仍在本機。</p>
+    <p class="muted" style="margin:0">開啟後，實作者的 CLI 與驗證指令在 Docker 容器裡執行，弄不壞這台電腦：只看得到這個專案的工作區（<code>.git</code> 唯讀），<code>node_modules</code>、<code>.venv</code> 裝在容器自己的空間，有自己的登入（不碰你本機的登入），看不到你的其他檔案、<code>~/.ssh</code> 與環境變數，沒有 Linux 權限、不是 root、一次只跑一個。分析、設計與唯讀審查仍在本機。</p>
     <div id="runnerBox"><p class="muted">檢查 Docker 中…</p></div>
   </section>
 
@@ -620,6 +620,8 @@ async function paintRunner() {
   const state = st.building ? '建立中…（第一次約需數分鐘）' : st.image_ready ? `已就緒：<code>${esc(st.image)}</code>` : esc(st.problem || '尚未就緒');
   box.innerHTML = `<div class="stack">
       <p style="margin:.6rem 0 0"><b>狀態</b>：${state}</p>
+      ${st.logins ? `<p style="margin:0"><b>執行環境自己的登入</b>：Claude ${st.logins.claude ? '✓ 已登入' : '✗ 未登入'} · Codex ${st.logins.codex ? '✓ 已登入' : '✗ 未登入'}</p>
+      <div class="toolbar"><button class="btn small" type="button" data-runner-login="claude">登入 Claude</button><button class="btn small" type="button" data-runner-login="codex">登入 Codex</button><span class="hint">會開一個終端機視窗，照指示在瀏覽器登入；完成後回來按「重新檢查」。</span><button class="btn small quiet" type="button" id="runnerRecheck">重新檢查</button></div>` : ''}
       <label class="check"><input type="checkbox" id="runnerOn"${st.enabled ? ' checked' : ''}${st.image_ready ? '' : ' disabled'}> 在 Docker 容器裡執行實作與驗證</label>
       <div class="toolbar"><button class="btn small" type="button" id="runnerBuild"${st.building || !st.docker ? ' disabled' : ''}>${st.image_ready ? '重新建立執行環境' : '建立執行環境'}</button></div>
       ${st.log ? `<details${st.building ? ' open' : ''}><summary class="muted">建立紀錄</summary><pre class="runner-log">${esc(st.log)}</pre></details>` : ''}
@@ -628,6 +630,14 @@ async function paintRunner() {
     try { await api('/api/runner', { method: 'POST', body: { enabled: e.target.checked } }); toast(e.target.checked ? '已開啟隔離執行' : '已關閉隔離執行'); }
     catch (err) { e.target.checked = !e.target.checked; toast(err.message, true); }
   };
+  $$('[data-runner-login]').forEach((b) => {
+    b.onclick = async () => {
+      try { await api('/api/runner/login', { method: 'POST', body: { cli: b.dataset.runnerLogin } }); toast('已開啟登入視窗，完成後按「重新檢查」'); }
+      catch (err) { toast(err.message, true); }
+    };
+  });
+  const recheck = $('#runnerRecheck');
+  if (recheck) recheck.onclick = () => paintRunner();
   $('#runnerBuild').onclick = async () => {
     try { await api('/api/runner/build', { method: 'POST', body: {} }); toast('開始建立執行環境'); paintRunner(); }
     catch (err) { toast(err.message, true); }

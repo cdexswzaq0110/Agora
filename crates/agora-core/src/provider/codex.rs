@@ -566,9 +566,18 @@ impl Provider for CodexCli {
         let Some(exe) = self.exe() else {
             return TurnOutput::fail("找不到 Codex CLI（npm install -g @openai/codex）");
         };
-        // Billing guard — fail closed.
-        let probe = self.probe(10 * 60_000).await;
-        match &probe.account {
+        // Billing guard — fail closed. In the runner container the login is the container's own,
+        // so that is the one checked (`codex login status` must say ChatGPT).
+        if let Some(ct) = &req.container {
+            if !crate::container::logins(&ct.image).await.codex {
+                let mut o = TurnOutput::fail("計費保護：執行環境裡的 Codex 不是用 ChatGPT 訂閱登入（或還沒登入），本輪不執行。到「設定 → 隔離執行」按「登入 Codex」。");
+                o.guard_tripped = true;
+                return o;
+            }
+        }
+        // On the host, this machine's login must be ChatGPT (the container's was checked above).
+        let account = if req.container.is_some() { Ok(AccountInfo { kind: "chatgpt".into(), plan: None }) } else { self.probe(10 * 60_000).await.account };
+        match &account {
             Ok(a) if a.kind == "chatgpt" => {}
             Ok(a) => {
                 let mut o = TurnOutput::fail(format!(

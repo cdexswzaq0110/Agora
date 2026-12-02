@@ -37,23 +37,28 @@
 
 ### 為什麼只隔離這一步
 
-worktree 已經把「改到哪些檔案」隔離了。還沒隔離的是實作者執行的指令（`npm install`、跑測試、裝套件）：在本機時它們以你的身分執行，讀得到 `~/.ssh`、瀏覽器資料、其他專案。放進容器後，它們只看得到這個專案的工作區。
+worktree 已經把「改到哪些檔案」隔離了。還沒隔離的是實作者執行的指令（`npm install`、跑測試、裝套件）：在本機時它們以你的身分執行，讀得到 `~/.ssh`、瀏覽器資料、其他專案，也可能把套件裝進你的專案、弄壞本機的開發環境。放進容器後，這些都碰不到。
 
-### 容器的邊界（`container::Container::run_args`）
+### 核心目的：容器裡發生什麼事，都弄不壞這台電腦
 
-| 限制 | 設定 |
+| 會弄壞本機的 | 怎麼防（`container::Container::run_args`） |
 |---|---|
-| 看得到的檔案 | 只有這個專案的工作區（掛在 `/work`），加上兩個 CLI 登入檔的**複本** |
-| 環境變數 | 不帶入任何本機環境變數（付費 API key 本來就進不去） |
-| 權限 | `--cap-drop ALL`、`--security-opt no-new-privileges`、非 root（uid 10001） |
-| 資源 | `--memory 4g`、`--pids-limit 512` |
-| 收尾 | `--rm`；停止或逾時時，`docker rm -f` 移除容器（`container::Cleanup`） |
+| 改到工作區以外的檔案 | 只掛載這個專案的工作區（`/work`）。你的其他資料夾、`~/.ssh`、瀏覽器資料都不在容器裡 |
+| 毀掉版本紀錄（例如 `git reset --hard`、改 refs） | `.git` **唯讀**掛載 |
+| `npm install`／`pip install` 把 **Linux 版套件寫進你的專案**，覆蓋本機的 `node_modules`、`.venv` | 這兩個目錄由 Docker volume 蓋住（`agora-deps-<專案>-node`／`-venv`）。安裝只進 volume，本機那份不會被動到。套用或丟棄後，volume 會一起刪除 |
+| 共用登入，token 更新時把**本機的 CLI 登出** | 容器有**自己的登入**，存在 volume `agora-runner-home`，在設定頁登入一次即可。你的 `~/.claude`、`~/.codex` 不會被掛載、讀取或寫入 |
+| 帶進付費 API key | 不帶入任何本機環境變數。計費防護也檢查容器自己的登入：Claude 必須是 `claude.ai` 訂閱，Codex 必須是 ChatGPT，否則不執行 |
+| 拿到系統權限 | `--cap-drop ALL`、`--security-opt no-new-privileges`、非 root（uid 10001） |
+| 吃光記憶體、拖垮 Docker Desktop | 記憶體上限是 Docker 總量的一半（最多 4 GB），`--pids-limit 512`，**一次只跑一個容器** |
+| Agora 被強制關閉後，容器繼續跑 | 每個容器都貼標籤 `org.agora.run=1`。Agora 啟動時移除殘留的容器，以及已結束專案的依賴 volume；沒有這個標籤的容器不會被碰到 |
+| 路徑有空格、中文、逗號時掛載失敗 | `--mount` 的值依 CSV 規則加上引號 |
 
 - 容器本身就是邊界，所以實作者在容器裡不需要逐一確認權限：Claude 用 `bypassPermissions`，Codex 用 `danger-full-access`，只限容器裡面。
-- **登入**：每次執行前，只把 `~/.claude/.credentials.json`、`~/.codex/auth.json` 複製到 `%APPDATA%\Agora\runner-home\`。CLI 在容器裡換了新 token，只有在本機檔案這段期間沒變時才寫回（`container::Logins::sync_back`）。`~/.claude`、`~/.codex` 的其他內容不會進容器。
-- 計費防護照舊：Claude 的 `apiKeySource` 仍由串流檢查，Codex 的帳號類型仍在本機確認。
 - 提示詞的工作目錄改寫成 `/work`，並說明「你在隔離的容器裡」，避免 lesson 0019 寫錯工作目錄的問題。
-- **失敗時不退回本機**：Docker 沒開或執行環境沒建立時，那一則直接失敗並寫明原因，不會悄悄改在本機執行。
+- **失敗時不退回本機**：下列情況那一則直接失敗並寫明原因，不會悄悄改在本機執行：
+  - Docker 沒開。
+  - 執行環境沒建立。
+  - 執行環境裡的 CLI 還沒登入。
 - 測試與建置快取（`__pycache__`、`.pytest_cache`、`node_modules`……）不會進 diff 和套用（`git::ARTIFACTS`；第一次容器實跑時，pytest 留下的 `.pyc` 差點被套用回去）。
 
 ### 執行環境（`docker/runner.Dockerfile`，映像 `agora-runner:1`）
@@ -64,26 +69,38 @@ worktree 已經把「改到哪些檔案」隔離了。還沒隔離的是實作�
 
 1. 打開 Docker Desktop。
 2. 設定 →「隔離執行（Docker）」→「建立執行環境」：第一次約 1–3 分鐘，映像約 1.8 GB。
-3. 勾選「在 Docker 容器裡執行實作與驗證」。執行環境還沒就緒時，這個開關無法勾選。
+3. 按「登入 Claude」、「登入 Codex」：會開一個終端機視窗。
+   - Claude：給一個網址，在瀏覽器登入後貼回代碼。
+   - Codex：用裝置碼登入。
+   - 這是執行環境自己的登入，不會動到你本機的。
+4. 勾選「在 Docker 容器裡執行實作與驗證」。還沒登入任何 CLI 時，這個開關無法開啟。
 
-### 證據（2026-12-02）
+### 證據
 
-- 在限制條件下實際執行：
-  - 容器裡的 Claude 用複製的訂閱登入回答（`apiKeySource: none`），也能用 Bash 在 `/work` 寫檔。
-  - 容器裡的 Codex 能連到帳號；當時回報 5 小時額度已用完，所以沒有實際寫檔。
-- 開發伺服器完整跑一次「小修改」，隔離執行開啟：
-  - 實作者在容器裡修改。
-  - `python3 -m pytest` 在容器裡跑，2 passed。
-  - 審查在本機，Codex 額度用完，改派 Claude。
-  - 結論 approved，證據等級「已確認」。
-- 測試：`container::tests`（只掛載工作區與兩個登入資料夾、不帶環境變數、非 root、不帶 build context），以及 `git::tests` 確認快取不進 diff。
+- 2026-12-03，真實 Docker（`cargo test -p agora-core -- --ignored real_docker`），資料夾路徑含空格、中文和逗號：
+  - 容器可以寫它該寫的檔案。
+  - 容器裡裝的 `node_modules` 進了 volume，本機那份內容不變，也沒有多出 Linux 套件。
+  - 寫 `.git/HEAD` 失敗。
+  - uid 是 10001；看不到你的登入檔，也沒有 API key 環境變數。
+  - 帶 Agora 標籤的殘留容器被移除，沒有標籤的容器不受影響。
+- 2026-12-02，第一版（當時還是複製你的登入）：
+  - 容器裡的 Claude 能回答，也能用 Bash 寫檔。
+  - 開發伺服器完整跑一次「小修改」，結論 approved，證據等級「已確認」。
+  - 改成獨立登入後，模型實跑要等執行環境登入才能做。
+- 單元測試 `container::tests`：
+  - 只綁定工作區。
+  - `.git` 唯讀。
+  - 依賴與登入都在 volume，不帶環境變數。
+  - 引號、記憶體計算、登入指令。
 
-### 限制
+### 還沒解決
 
-- 映像只內建 Node 與 Python。其他語言（Rust、Go、Java……）的專案，驗證指令在容器裡會找不到工具，需要另外做一個衍生映像，或關掉隔離執行。
+- **容器可以連外網**（呼叫模型需要）：惡意套件可能把工作區的程式碼送出去，但已經拿不到你本機的登入和其他檔案。真正的解法是只允許連到 Anthropic、OpenAI、npm／pypi，改動較大。
+- 映像裡的 CLI 停在建立時的版本，要定期按「重新建立執行環境」。
+- 映像只內建 Node 與 Python。其他語言（Rust、Go、Java……）要另外做衍生映像，或關掉隔離執行。
 - 容器裡讀不到 git 歷史：worktree 的 `.git` 指向本機路徑。diff 由 Agora 在本機計算，不受影響。
-- 容器裡用 `npm install` 裝的 `node_modules` 是 Linux 版本，回到本機執行可能要重裝。這些目錄不會被套用回你的專案。
 - 唯讀的審查者仍在本機（它本來就不能寫）。
+- Codex 在容器裡寫檔，要等執行環境登入 Codex 後才能實測。
 
 ## 三、整套放進容器（草稿，給常駐伺服器用）
 

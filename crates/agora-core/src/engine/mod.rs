@@ -141,6 +141,10 @@ pub struct Engine {
     /// 隔離執行: the runner image is being built; the end of the last build's output.
     runner_building: AtomicBool,
     runner_log: std::sync::Mutex<String>,
+    /// One runner container at a time (Docker Desktop's memory is shared by all of them).
+    pub(crate) container_slots: Arc<tokio::sync::Semaphore>,
+    /// The runner's own login state, checked at most every few minutes.
+    runner_login_cache: std::sync::Mutex<Option<(std::time::Instant, crate::container::Logins)>>,
 }
 
 pub(crate) fn now_secs() -> u64 {
@@ -195,6 +199,8 @@ impl Engine {
             inbox_lock: std::sync::Mutex::new(()),
             runner_building: AtomicBool::new(false),
             runner_log: std::sync::Mutex::new(String::new()),
+            container_slots: Arc::new(tokio::sync::Semaphore::new(1)),
+            runner_login_cache: std::sync::Mutex::new(None),
         };
         e.recover_interrupted();
         e.reconcile_workflows_at_startup();

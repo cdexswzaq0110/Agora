@@ -280,6 +280,7 @@ impl Engine {
         // 維護 (v0.8): what landed, read from the worktree before it is removed.
         let changed = git::changed_paths(&root, &base).await.unwrap_or_default();
         git::remove(&project, &root, &branch).await?;
+        crate::container::remove_session_deps(&r.id).await;
         let delivery = self.record_delivery(&r, changed, &base).await;
         let mut rec = self.update_workspace(r, WorkspaceState::Applied, format!("已把 {n} 個檔案的變更套用到程式庫（尚未 commit，請檢查後自行 commit）；隔離工作區已移除。")).await?;
         let note = match delivery {
@@ -308,6 +309,7 @@ impl Engine {
         let (root, _, branch) = Self::worktree_parts(&ws)?;
         let project = PathBuf::from(&self.project(&r.spec.project_id).ok_or_else(|| anyhow!("找不到程式庫"))?.path);
         git::remove(&project, &root, &branch).await?;
+        crate::container::remove_session_deps(&r.id).await;
         self.update_workspace(r, WorkspaceState::Discarded, "已丟棄隔離工作區，程式庫沒有任何改動。".into()).await
     }
 
