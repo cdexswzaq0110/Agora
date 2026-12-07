@@ -236,6 +236,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/inbox", get(inbox_list).post(inbox_add))
         .route("/api/inbox/upload", post(inbox_upload).layer(axum::extract::DefaultBodyLimit::max(inbox_api::UPLOAD_LIMIT)))
         .route("/api/inbox/vault", post(inbox_vault))
+        .route("/api/inbox/whisper", post(inbox_whisper))
         .route("/api/inbox/{id}", post(inbox_mark).delete(inbox_remove))
         .route("/api/inbox/{id}/retry", post(inbox_retry))
         .route("/api/inbox/{id}/attachment", get(inbox_attachment))
@@ -347,7 +348,7 @@ pub struct Caller {
 }
 
 const PUBLIC_API: &[&str] = &["/api/whoami", "/api/pair", "/api/admin"];
-const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network", "/api/inbox/vault", "/api/runner"];
+const LOCAL_ONLY_PREFIX: &[&str] = &["/api/pairing", "/api/network", "/api/inbox/vault", "/api/inbox/whisper", "/api/runner"];
 /// The one POST that takes raw bytes (稍後看 uploads); everything else that changes state is JSON.
 const RAW_UPLOAD: &str = "/api/inbox/upload";
 

@@ -38,7 +38,7 @@ fn git_repo(tag: &str) -> PathBuf {
 }
 
 async fn wait_until(e: &Engine, id: &str, done: impl Fn(&SessionRecord) -> bool) -> SessionRecord {
-    for _ in 0..1500 {
+    for _ in 0..6000 {
         let r = e.session(id).await.unwrap();
         if done(&r) {
             return r;

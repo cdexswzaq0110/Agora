@@ -533,3 +533,17 @@ async fn memos_are_shared_with_paired_phones_only() {
     let (_, _, v) = call(app(&st, LOCAL), get("/api/memos", h)).await;
     assert_eq!(v["groups"], json!([]));
 }
+
+#[tokio::test]
+async fn a_paired_phone_cannot_choose_the_speech_program() {
+    let st = state();
+    let (code, _) = st.pairing.current();
+    let (_, cookie, _) = call(app(&st, PHONE), post("/api/pair", "192.168.1.5:4718", json!({"code": code, "name": "iPhone"}))).await;
+    let token = cookie.unwrap().split(';').next().unwrap().to_string();
+    let mut req = post("/api/inbox/whisper", "192.168.1.5:4718", json!({"path": ""}));
+    req.headers_mut().insert(header::COOKIE, token.parse().unwrap());
+    let (s, _, _) = call(app(&st, PHONE), req).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "it names a program this computer runs");
+    let (s, _, v) = call(app(&st, LOCAL), post("/api/inbox/whisper", "127.0.0.1:4717", json!({"path": ""}))).await;
+    assert_eq!((s, &v["whisper_python"]), (StatusCode::OK, &Value::Null));
+}

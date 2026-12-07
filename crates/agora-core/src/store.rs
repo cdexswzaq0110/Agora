@@ -64,6 +64,8 @@ pub struct Settings {
     pub isolate_cli_config: bool,
     /// 稍後看 (v0.10): the Obsidian vault notes are written to (`None` → `文件\Agora 筆記庫`).
     pub obsidian_vault: Option<String>,
+    /// 稍後看: a Python that has `faster-whisper`, for videos without subtitles (`None` → off).
+    pub whisper_python: Option<String>,
     /// 隔離執行 (v0.10): the builder's CLI and the verify command run in the runner container.
     pub container_runner: bool,
     pub digest: DigestSettings,
@@ -103,6 +105,7 @@ impl Default for Settings {
             context_pack: true,
             isolate_cli_config: true,
             obsidian_vault: None,
+            whisper_python: None,
             container_runner: false,
             digest: DigestSettings::default(),
             schedules: vec![],

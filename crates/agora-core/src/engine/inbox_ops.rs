@@ -21,11 +21,17 @@ use crate::provider::{Provider, ProviderEvent, TurnRequest};
 pub const MAX_UPLOAD_BYTES: usize = 300 * 1024 * 1024;
 const FETCH_LIMIT_BYTES: usize = 3 * 1024 * 1024;
 const VIDEO_FRAMES: u32 = 6;
+/// Speech to text: the longest video, and the time one transcription may take.
+const MAX_SPEECH_SECS: f64 = 3.0 * 3600.0;
+const SPEECH_TIMEOUT_SECS: u64 = 45 * 60;
+const TRANSCRIBE: &str = include_str!("../transcribe.py");
 
 #[derive(Clone, Debug, Serialize)]
 pub struct InboxTools {
     pub yt_dlp: bool,
     pub ffmpeg: bool,
+    /// The Python that turns speech into text, when one is set.
+    pub whisper_python: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -54,6 +60,13 @@ async fn run_tool(exe: &Path, args: &[&str], cwd: &Path, secs: u64) -> Result<st
     Ok(out)
 }
 
+/// The last line a tool wrote to stderr. Windows programs may answer in the system code page; that
+/// would only show as garbage, so it is left out.
+fn last_error(out: &std::process::Output) -> String {
+    let text = std::str::from_utf8(&out.stderr).unwrap_or("");
+    text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("沒有說明原因").trim().to_string()
+}
+
 impl Engine {
     pub fn inbox_vault(&self) -> PathBuf {
         self.settings().obsidian_vault.filter(|p| !p.trim().is_empty()).map(PathBuf::from).unwrap_or_else(default_vault)
@@ -70,6 +83,26 @@ impl Engine {
         self.update_settings(|s| s.obsidian_vault = Some(p.display().to_string()))?;
         self.inbox_reindex();
         Ok(p)
+    }
+
+    /// Speech to text for videos without subtitles: a Python that has `faster-whisper`. It is run
+    /// once here, so a wrong path is refused now and not at the first video. Empty turns it off.
+    pub async fn set_whisper_python(&self, path: &str) -> Result<Option<String>> {
+        let path = path.trim().trim_matches('"');
+        if path.is_empty() {
+            self.update_settings(|s| s.whisper_python = None)?;
+            return Ok(None);
+        }
+        let p = PathBuf::from(path);
+        if !p.is_absolute() || !p.is_file() {
+            bail!("找不到這個檔案，請填 python.exe 的完整路徑，例如 D:\\Whisper\\.venv\\Scripts\\python.exe");
+        }
+        let out = run_tool(&p, &["-I", "-X", "utf8", "-c", "import faster_whisper; print('faster-whisper ok')"], self.store.root(), 90).await?;
+        if !String::from_utf8_lossy(&out.stdout).contains("faster-whisper ok") {
+            bail!("這個程式不能用 faster-whisper（{}）。在它的環境執行 pip install faster-whisper 後再試", last_error(&out));
+        }
+        self.update_settings(|s| s.whisper_python = Some(p.display().to_string()))?;
+        Ok(Some(p.display().to_string()))
     }
 
     pub fn inbox_categories(&self) -> Vec<String> {
@@ -96,7 +129,11 @@ impl Engine {
             unread: items.iter().filter(|i| i.status == ItemStatus::Done && !i.read).count(),
             vault: self.inbox_vault().display().to_string(),
             categories: self.inbox_categories(),
-            tools: InboxTools { yt_dlp: tool(&["yt-dlp.exe", "yt-dlp"]).is_some(), ffmpeg: tool(&["ffmpeg.exe", "ffmpeg"]).is_some() },
+            tools: InboxTools {
+                yt_dlp: tool(&["yt-dlp.exe", "yt-dlp"]).is_some(),
+                ffmpeg: tool(&["ffmpeg.exe", "ffmpeg"]).is_some(),
+                whisper_python: self.settings().whisper_python,
+            },
             items,
         }
     }
@@ -323,13 +360,14 @@ impl Engine {
         if !meta.status.success() {
             // Still a note: the video page's own title and description. An outdated yt-dlp is the
             // usual cause (2026-12-02: 2025.09 could not read YouTube any more) — say how to fix it.
-            let why = String::from_utf8_lossy(&meta.stderr).lines().rev().find(|l| l.contains("ERROR")).unwrap_or("").replace("ERROR: ", "").trim().to_string();
+            let why = inbox::video_error(&String::from_utf8_lossy(&meta.stderr));
             let (_, material, files) = self.inbox_fetch_page(url).await?;
-            return Ok((format!("只有影片頁的標題與簡介（yt-dlp 讀不到字幕：{why}；更新 yt-dlp 後按「重試」）"), material, files));
+            return Ok((format!("只有影片頁的標題與簡介（{why}）"), material, files));
         }
         let v: serde_json::Value = serde_json::from_slice(&meta.stdout).unwrap_or_default();
         let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-        let minutes = v.get("duration").and_then(|d| d.as_f64()).map(|d| format!("{:.0} 分鐘", d / 60.0)).unwrap_or_default();
+        let seconds = v.get("duration").and_then(|d| d.as_f64());
+        let minutes = seconds.map(inbox::length_words).unwrap_or_default();
         let chapters = v
             .get("chapters")
             .and_then(|c| c.as_array())
@@ -348,20 +386,71 @@ impl Engine {
             ["zh-hant", "zh-tw", "zh-hans", "zh.", "en-orig", "en.", "ja."].iter().position(|l| n.contains(l)).unwrap_or(99)
         };
         subs.sort_by_key(rank);
-        let transcript = subs.first().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| inbox::vtt_to_text(&t)).unwrap_or_default();
+        let mut transcript = subs.first().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| inbox::vtt_to_text(&t)).unwrap_or_default();
+        let mut heading = "字幕";
         let basis = if transcript.chars().count() > 50 {
             format!("影片字幕{}（{minutes}）", if subs.first().is_some_and(|p| p.to_string_lossy().contains("orig") || rank(p) > 3) { "（自動產生或外文）" } else { "" })
         } else {
-            "只有影片的標題、簡介與章節（這支影片沒有字幕）".into()
+            match self.inbox_speech(&ytdlp, url, seconds, dir).await {
+                Ok(text) => {
+                    transcript = text;
+                    heading = "語音自動轉錄（沒有人校對，人名、產品名和同音字可能有錯，請依上下文判讀）";
+                    format!("影片的語音，自動轉成文字（{minutes}，可能有錯字；沒有看畫面）")
+                }
+                Err(why) => format!("只有影片的標題、簡介與章節（這支影片沒有字幕；{why}）"),
+            }
         };
         let material = format!(
-            "標題：{}\n頻道：{}\n長度：{minutes}\n章節：{chapters}\n簡介：\n{}\n\n字幕：\n{}",
+            "標題：{}\n頻道：{}\n長度：{minutes}\n章節：{chapters}\n簡介：\n{}\n\n{heading}：\n{}",
             s("title"),
             s("uploader"),
             inbox::clip(&s("description"), 3000),
             inbox::clip(&transcript, inbox::MAX_MATERIAL_CHARS)
         );
         Ok((basis, material, vec![]))
+    }
+
+    /// No subtitles: fetch the sound only and turn it into text on this computer. The sound file is
+    /// removed afterwards, whatever happened. The error says what you can do about it.
+    async fn inbox_speech(&self, ytdlp: &Path, url: &str, seconds: Option<f64>, dir: &Path) -> Result<String> {
+        let python = self.settings().whisper_python.ok_or_else(|| anyhow!("要聽聲音，請在電腦上的稍後看頁面底部設定「語音轉文字」，再按「重新整理」"))?;
+        match seconds {
+            None => bail!("不知道長度，可能是直播，沒有轉錄"),
+            Some(s) if s > MAX_SPEECH_SECS => bail!("超過 {:.0} 小時，沒有轉錄", MAX_SPEECH_SECS / 3600.0),
+            Some(_) => {}
+        }
+        let sound = || -> Vec<PathBuf> {
+            let named = |p: &PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("sound."));
+            std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(named).collect()).unwrap_or_default()
+        };
+        let clear = || sound().iter().for_each(|p| drop(std::fs::remove_file(p)));
+        clear();
+        let result = async {
+            let got = run_tool(ytdlp, &["--no-playlist", "--no-warnings", "--no-update", "--no-progress", "-f", "ba/b", "--max-filesize", "500M", "-o", "sound.%(ext)s", url], dir, 600).await?;
+            let file = sound().into_iter().find(|p| p.extension().is_some_and(|x| x != "part" && x != "ytdl"));
+            let Some(file) = file.filter(|_| got.status.success()) else {
+                bail!("抓不到聲音，可能檔案太大或沒有音軌：{}", last_error(&got));
+            };
+            std::fs::write(dir.join("transcribe.py"), TRANSCRIBE)?;
+            let _ = std::fs::remove_file(dir.join("speech.txt"));
+            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let out = run_tool(Path::new(&python), &["-I", "-X", "utf8", "transcribe.py", &name, "speech.txt"], dir, SPEECH_TIMEOUT_SECS).await?;
+            if !out.status.success() {
+                let err = String::from_utf8_lossy(&out.stderr).into_owned();
+                if err.contains("NO_MODEL") {
+                    bail!("語音轉文字沒有可用的模型，或模型跑不起來：{}", crate::compact::truncate_chars(err.split("NO_MODEL").nth(1).unwrap_or("").trim(), 300));
+                }
+                bail!("語音轉文字失敗：{}", last_error(&out));
+            }
+            let text = std::fs::read_to_string(dir.join("speech.txt"))?;
+            if text.chars().count() < 20 {
+                bail!("聽不到說話的內容，可能只有音樂");
+            }
+            Ok(text)
+        }
+        .await;
+        clear();
+        result
     }
 
     async fn inbox_frames(&self, dir: &Path) -> Result<(String, String, Vec<String>)> {

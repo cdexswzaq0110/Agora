@@ -120,3 +120,15 @@ async fn nothing_to_read_is_refused_and_a_failure_can_be_retried() {
     assert!(matches!(again.status, ItemStatus::Pending | ItemStatus::Working | ItemStatus::Done | ItemStatus::Failed));
     wait_done(&e, 1).await;
 }
+
+#[tokio::test]
+async fn speech_to_text_refuses_a_path_that_cannot_work() {
+    let (e, vault) = engine("speech");
+    assert!(e.set_whisper_python("python.exe").await.is_err(), "a relative path would depend on the working folder");
+    assert!(e.set_whisper_python(&vault.join("nope.exe").display().to_string()).await.is_err());
+    // A program that runs but is not a Python with faster-whisper: this test binary.
+    let other = std::env::current_exe().unwrap().display().to_string();
+    assert!(e.set_whisper_python(&other).await.is_err());
+    assert_eq!(e.inbox_view().tools.whisper_python, None, "a refused path is not stored");
+    assert_eq!(e.set_whisper_python("  ").await.unwrap(), None, "empty turns it off");
+}

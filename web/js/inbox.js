@@ -31,12 +31,14 @@ function itemHtml(i) {
     actions.push(`<button class="btn small${i.read ? ' quiet' : ' primary'}" type="button" data-ib-read="${esc(i.id)}" data-read="${i.read ? '0' : '1'}">${i.read ? '改回未看' : '看完了 ✓'}</button>`);
     if (i.note_path && S.whoami?.local) actions.push(`<a class="btn small" href="${esc(obsidianLink(data.vault, i.note_path))}">在 Obsidian 開啟 ↗</a>`);
   }
+  // Only the title could be read: worth another go once the cause (yt-dlp, 語音轉文字) is fixed.
+  if (i.status === 'done' && i.kind === 'video' && (i.basis || '').startsWith('只有')) actions.push(`<button class="btn small" type="button" data-ib-retry="${esc(i.id)}">重新整理</button>`);
   if (i.status === 'failed') actions.push(`<button class="btn small primary" type="button" data-ib-retry="${esc(i.id)}">重試</button>`);
   if (!busy) actions.push(`<button class="btn small quiet" type="button" data-ib-remove="${esc(i.id)}" title="只從這個清單移除；Obsidian 裡的筆記會保留">移除</button>`);
   const body = i.status === 'done'
     ? `<details class="ib-body"${i.read ? '' : ' open'}><summary>重點</summary><div class="md">${md(i.summary || '')}</div></details>`
     : i.status === 'failed' ? `<p class="err">${esc(i.error || '整理失敗')}</p>`
-    : '<p class="muted">Agora 正在讀內容、整理重點，完成後會自動出現。</p>';
+    : `<p class="muted">Agora 正在讀內容、整理重點，完成後會自動出現。${i.kind === 'video' ? '沒有字幕的影片要先聽過一遍，會比較久。' : ''}</p>`;
   return `<article class="ib-item${i.read ? ' is-read' : ''}" data-ib="${esc(i.id)}">
     <p class="ib-meta"><span class="chip">${esc(KIND[i.kind] || i.kind)}</span>${i.category ? `<span class="ib-cat">${esc(i.category)}</span>` : ''}<span class="muted">${esc(rel(i.created_at))}</span>${state}</p>
     <h3>${esc(i.title)}</h3>
@@ -136,6 +138,7 @@ export async function renderInbox() {
       <div class="toolbar"><button class="btn primary" type="button" id="ibAdd">整理 ↗</button><label class="btn quiet ib-file">選圖片或影片<input type="file" id="ibFile" accept="image/*,video/*" multiple hidden></label><span class="hint" id="ibTools"></span></div>
     </div>
     <div id="ibListBox"><p class="muted">載入中…</p></div>
+    <details class="ib-vault" id="ibSpeech" hidden><summary>語音轉文字（沒有字幕的影片）</summary><div id="ibSpeechBody"></div></details>
     <details class="ib-vault" id="ibVault"><summary>Obsidian 筆記庫</summary><div id="ibVaultBody"></div></details>
   </section>`;
   try { data = await api('/api/inbox'); }
@@ -145,7 +148,26 @@ export async function renderInbox() {
   $('#ibTools').textContent = [t.yt_dlp ? '' : '沒有 yt-dlp：影片只能讀標題與簡介', t.ffmpeg ? '' : '沒有 ffmpeg：不能整理影片檔'].filter(Boolean).join('；');
   $('#ibVaultBody').innerHTML = `<p class="muted">筆記寫在 <code>${esc(data.vault)}</code> 的 <code>稍後看/</code> 資料夾：每個分類一個資料夾，<code>稍後看/首頁.md</code> 列出未看的與全部分類。用 Obsidian 選「開啟資料夾作為 vault」打開這個資料夾就能看。</p>
     ${S.whoami?.local ? `<label class="field"><span>換一個筆記庫（例如你已經有的 Obsidian vault；只會寫在裡面的「稍後看」資料夾）</span><input type="text" id="ibVaultPath" value="${esc(data.vault)}" spellcheck="false"></label><div class="toolbar"><button class="btn small" type="button" id="ibVaultSave">儲存</button></div>` : ''}`;
+  paintSpeech();
   bind();
+}
+
+/** Which Python listens to videos without subtitles. Set on the computer only: it names a program. */
+function paintSpeech() {
+  if (!S.whoami?.local) return;
+  const py = data.tools.whisper_python;
+  $('#ibSpeech').hidden = false;
+  $('#ibSpeechBody').innerHTML = `<p class="muted">${py ? '已開啟。' : '還沒設定，沒有字幕的影片只會有標題和簡介。'}聲音在這台電腦上轉成文字，不花額度，轉完就刪掉音檔。需要裝好 <code>faster-whisper</code> 並下載過模型的 Python。</p>
+    <label class="field"><span>python.exe 的完整路徑（留空就關閉）</span><input type="text" id="ibSpeechPath" value="${esc(py || '')}" placeholder="D:\\Whisper\\.venv\\Scripts\\python.exe" spellcheck="false"></label><div class="toolbar"><button class="btn small" type="button" id="ibSpeechSave">檢查並儲存</button></div>`;
+  $('#ibSpeechSave').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await api('/api/inbox/whisper', { method: 'POST', body: { path: $('#ibSpeechPath').value } });
+      data.tools.whisper_python = r.whisper_python;
+      toast(r.whisper_python ? '語音轉文字已開啟' : '語音轉文字已關閉');
+      paintSpeech();
+    } catch (err) { toast(err.message, true); e.target.disabled = false; }
+  };
 }
 
 function bind() {

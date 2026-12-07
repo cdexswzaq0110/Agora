@@ -102,8 +102,43 @@ pub fn host_of(url: &str) -> Option<String> {
     (!host.is_empty()).then_some(host)
 }
 
+/// Sites that also hold posts and photos: only these paths are videos.
+const SOCIAL_VIDEO_PATHS: &[(&str, &[&str])] = &[
+    ("facebook.com", &["/reel/", "/reels/", "/videos/", "/watch/", "/share/r/", "/share/v/", "/video.php/"]),
+    ("fb.watch", &["/"]),
+    ("instagram.com", &["/reel/", "/reels/", "/tv/"]),
+];
+
 pub fn is_video_url(url: &str) -> bool {
-    host_of(url).is_some_and(|h| VIDEO_HOSTS.iter().any(|v| h == *v || h.ends_with(&format!(".{v}"))))
+    let Some(h) = host_of(url) else { return false };
+    let on = |site: &str| h == site || h.ends_with(&format!(".{site}"));
+    if VIDEO_HOSTS.iter().any(|v| on(v)) {
+        return true;
+    }
+    let path = url.split_once("://").and_then(|(_, r)| r.find('/').map(|i| &r[i..])).unwrap_or("").split(['?', '#']).next().unwrap_or("");
+    let path = format!("{path}/");
+    SOCIAL_VIDEO_PATHS.iter().any(|(site, paths)| on(site) && paths.iter().any(|p| path.contains(p)))
+}
+
+/// Why yt-dlp could not read a video, and what to do, from its stderr. Its own text is a paragraph
+/// of command-line advice; a login-only video needs none of it.
+pub fn video_error(stderr: &str) -> String {
+    let line = stderr.lines().rev().find(|l| l.contains("ERROR")).unwrap_or("").replace("ERROR: ", "");
+    let low = line.to_lowercase();
+    if ["logged-in", "logged in", "log in", "login", "cookies", "private"].iter().any(|w| low.contains(w)) {
+        return "這支影片可能要登入才看得到，或已經移除；Agora 只讀公開的影片".into();
+    }
+    let first = line.split(". ").next().unwrap_or("").trim().to_string();
+    format!("yt-dlp 讀不到影片：{first}；更新 yt-dlp 後按「重新整理」")
+}
+
+/// 「10 分鐘」, or seconds for a short clip.
+pub fn length_words(seconds: f64) -> String {
+    if seconds < 60.0 {
+        format!("{seconds:.0} 秒")
+    } else {
+        format!("{:.0} 分鐘", seconds / 60.0)
+    }
 }
 
 /// Links in what was pasted become one item each (video sites → 影片); text that is more than
@@ -521,6 +556,26 @@ mod tests {
         assert_eq!(split_input(text), vec![(Kind::Text, text.to_string())]);
         assert!(split_input("ok").is_empty());
         assert!(is_video_url("https://m.youtube.com/shorts/x") && !is_video_url("https://notyoutube.com/x"));
+        for v in [
+            "https://www.facebook.com/reel/2343494746446451?fs=e&s=m",
+            "https://m.facebook.com/watch/?v=1",
+            "https://www.facebook.com/watch?v=1",
+            "https://www.facebook.com/video.php?v=1",
+            "https://www.facebook.com/someone/videos/123/",
+            "https://www.facebook.com/share/r/1AbC/",
+            "https://fb.watch/abc/",
+            "https://www.instagram.com/reel/C0abc/",
+        ] {
+            assert!(is_video_url(v), "{v}");
+        }
+        for page in ["https://www.facebook.com/someone/posts/123", "https://www.facebook.com/watchmaker", "https://www.facebook.com/share/p/1AbC/", "https://www.instagram.com/p/C0abc/", "https://example.com/?u=facebook.com/reel/1"] {
+            assert!(!is_video_url(page), "{page}");
+        }
+        let private = video_error("WARNING: x
+ERROR: [facebook] 1: No video found. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies");
+        assert!(private.contains("登入") && !private.contains("--cookies"), "{private}");
+        assert_eq!(video_error("ERROR: [youtube] x: Unable to extract data. Confirm you are on the latest version"), "yt-dlp 讀不到影片：[youtube] x: Unable to extract data；更新 yt-dlp 後按「重新整理」");
+        assert_eq!((length_words(22.4), length_words(599.0)), ("22 秒".to_string(), "10 分鐘".to_string()));
         assert_eq!(kind_for_file("截圖.PNG"), Some(Kind::Image));
         assert_eq!(kind_for_file("clip.mov"), Some(Kind::VideoFile));
         assert_eq!(kind_for_file("notes.pdf"), None);

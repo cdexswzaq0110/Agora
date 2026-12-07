@@ -73,6 +73,11 @@ pub(crate) async fn inbox_vault(State(st): State<AppState>, Json(b): Json<InboxV
     Ok(Json(json!({ "vault": p.display().to_string() })))
 }
 
+/// Local only: this names a program Agora will run.
+pub(crate) async fn inbox_whisper(State(st): State<AppState>, Json(b): Json<InboxVault>) -> ApiResult<Value> {
+    Ok(Json(json!({ "whisper_python": st.engine.set_whisper_python(&b.path).await? })))
+}
+
 /// The note's attachment (a pasted image, a video's first frame) for the list's thumbnail. Only
 /// the path the engine recorded for this item is ever served.
 pub(crate) async fn inbox_attachment(State(st): State<AppState>, Path(id): Path<String>) -> Result<Response, ApiError> {

@@ -215,7 +215,7 @@ flowchart TB
 常常存了網址、截圖或影片卻忘記看？導覽列 **稍後看**：
 
 - 貼上網址或文字、Ctrl+V 貼圖片、把圖片或影片拖進來；手機可以選相簿，或從 YouTube、瀏覽器「分享 → Agora」。
-- Agora 先自己讀內容：網頁全文、`yt-dlp` 抓影片字幕、`ffmpeg` 截影片畫面；再交給一個 CLI 模型整理成「一句話、重點、細節與數字、可以做的事、要不要看原文」。
+- Agora 先自己讀內容：網頁全文、`yt-dlp` 抓影片字幕（沒有字幕就在這台電腦上把語音轉成文字，[要先設定](docs/tech/20-inbox-obsidian.md#沒有字幕的影片語音轉文字)）、`ffmpeg` 截影片畫面；再交給一個 CLI 模型整理成「一句話、重點、細節與數字、可以做的事、要不要看原文」。
 - 每一則自動分類，存成 **Obsidian 筆記**：`筆記庫/稍後看/<分類>/<日期> <標題>.md`，附屬性（來源、標籤、未看／已看）；`稍後看/首頁.md` 列出還沒看的。
 - 每則都寫明「整理時看到的是什麼」（全文、字幕、只有標題……），內容不夠時模型不會亂編。
 
@@ -585,7 +585,7 @@ command = "C:\\path\\to\\agora-mcp.exe"
 | AI 工具 | Claude Code CLI、Codex CLI（`exec`、`app-server`） | 實際寫程式與審查 |
 | 協定 | MCP（stdio JSON-RPC 2.0）、JSON-RPC（Codex app-server）、SSE | 與外部工具、CLI、畫面溝通 |
 | 網路 | Tailscale（`tailscale serve`）、區網 | 手機連線 |
-| 稍後看 | `yt-dlp`（影片字幕與資訊）、`ffmpeg`／`ffprobe`（影片畫面）、Obsidian（筆記庫，就是一個 Markdown 資料夾）、PWA `share_target`（手機分享） | 把網址、圖片、影片整理成筆記 |
+| 稍後看 | `yt-dlp`（影片字幕與資訊）、`faster-whisper`（選用，沒有字幕的影片轉成文字）、`ffmpeg`／`ffprobe`（影片畫面）、Obsidian（筆記庫，就是一個 Markdown 資料夾）、PWA `share_target`（手機分享） | 把網址、圖片、影片整理成筆記 |
 | 方法論 | [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) 9 個核心 skill（`harness/se/`）、需求釐清的 grill-me（`harness/grill-me/`，改寫自 [mattpocock/skills](https://github.com/mattpocock/skills)，MIT）、系統設計 SOP（`harness/sd/`） | 每個階段注入的方法 |
 | 腳本 | Python（只用標準函式庫）、Node（`scripts/check-web.mjs`） | 打包、發布、圖示、前端檢查 |
 | 評估 | Python + pytest（`eval/`） | 12 題隱藏測試評估集 |
