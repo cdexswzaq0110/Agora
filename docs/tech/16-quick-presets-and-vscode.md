@@ -8,7 +8,7 @@
 
 | 步驟 | 誰 | 權限 | 注入的方法 | 產出 |
 |---|---|---|---|---|
-| 需求分析 | lead（`participants[0]`，預設 Claude），角色「需求分析師」| 唯讀 | `harness/sd/requirements.md`（SOP Stage 0–2）、se-problem-definition、se-product-contract | `## 需求分析`（問題重述、需求清單、功能／非功能需求、不做的事、假設、**驗收標準**、第一個風險） |
+| 需求分析 | lead（`participants[0]`，預設 Claude），角色「需求分析師」| 唯讀 | `harness/sd/requirements.md`（SOP Stage 0–2）、grill-me（[15](15-review-and-skills.md)）、se-product-contract | `## 需求分析`（問題重述、需求清單、功能／非功能需求、不做的事、假設、**驗收標準**、第一個風險） |
 | 設計與任務分派 | 另一家（預設 Codex），角色「架構師」| 唯讀 | `harness/sd/design.md`（Stage 3–9、七條鐵律、決策卡）、se-technical-design、se-work-order | `## 設計`、`## 任務分派`（`### T1：…` ＋ 負責／檔案／依賴／對應驗收）、`## 驗證指令` |
 | ★ 核准 | 你 | — | — | 驗收標準封存成 AC1…ACn；可以先改文字；可以要求修訂（由 lead 重寫整份文件，最多 2 次） |
 | 分工實作 | 依任務指定 Claude 或 Codex，角色「執行者」| 寫入 worktree | se-minimal-implementation | 每個任務後跑驗證指令；任務看板更新 |

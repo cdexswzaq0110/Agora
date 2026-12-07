@@ -411,7 +411,9 @@ function gateQuestions(r) {
   const clean = (x) => x.replace(/\*\*|`/g, '').replace(/[【（(]?\s*需確認\s*[】）)]?[:：]?/g, '').trim();
   const items = [];
   lines.forEach((head, start) => {
-    const hm = head.match(/^(#{2,3})\s*(需要你確認|待你回答的問題|假設與待確認問題|待確認問題)/);
+    // Any 「待…確認」 heading counts: a real analyst put three open questions under its own
+    // 「待使用者或環境確認問題」 and none of them got a box (2026-12-07).
+    const hm = head.match(/^(#{2,3})\s*(需要你確認|待你回答的問題|假設與待確認問題|待確認問題|待.{1,12}確認)/);
     if (!hm) return;
     const level = hm[1].length;
     const askAll = hm[2] !== '假設與待確認問題' && hm[2] !== '待確認問題';

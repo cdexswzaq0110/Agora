@@ -87,6 +87,10 @@ python eval/run.py report eval/results/<資料夾>
 2. `python eval/run.py validate --tasks <id>` 全部打勾才算數。
 3. 隱藏測試只考 request.md 寫明的行為；寫不清楚的地方不能考。
 
+## 需求釐清
+
+這個評估集量不到需求釐清：題目規格寫死，`deliver` 又自動核准。另外有一組小對照：[eval/clarify](clarify/README.md)。
+
 ## 限制（誠實說）
 
 - 題目少（12 題）、只有 Python、規格寫得很明確：比較像「照規格實作」，不是 SWE-bench 那種在大型既有 repo 裡找問題。

@@ -1,5 +1,5 @@
 //! 專案範本 (Playbooks) — one-click session presets distilled from the user's skill
-//! libraries (Serendipity-Epiphany, mattpocock `grill-me`/`tdd`/`to-spec`, milktea, …).
+//! libraries (Serendipity-Epiphany, mattpocock `tdd`/`to-spec`, milktea, …).
 
 use serde::{Deserialize, Serialize};
 
@@ -93,17 +93,6 @@ pub fn builtins() -> Vec<Template> {
     d.adr = true;
     d.source = Some("Serendipity-Epiphany templates/ADR.md".into());
     v.push(d);
-
-    let mut g = t(
-        "grill-me",
-        "需求拷問",
-        "兩個模型盡可能找出想法裡的模糊、矛盾與遺漏，各提出最關鍵的問題並排序。適合動手前先跑一次。",
-        Mode::Roundtable,
-        "我的想法：\n\n請找出模糊、矛盾、遺漏與隱藏假設，提出最關鍵的 10 個問題並依重要性排序。\n",
-    );
-    g.rounds = Some(1);
-    g.source = Some("mattpocock grill-me / milktea grill-check-needs".into());
-    v.push(g);
 
     let mut r = t(
         "pr-review",

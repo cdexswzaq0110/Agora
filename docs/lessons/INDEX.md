@@ -26,3 +26,4 @@
 | 0020 | [探測用的 app-server 從來不讀 stderr，桌面版的 Codex 健康檢查一直失敗](0020-app-server-probe-never-read-stderr.md) | 現象已確認／機制推論 | 管線接了就要讀；子程序失敗要附 stderr 最後幾行 |
 | 0021 | [審查回覆兩次被拒收是解析器太死；分析師把自己補的要求寫進驗收](0021-review-parser-rejected-two-real-answers.md) | 已確認 | 審查不能全有或全無：查不到的通過降為無法確認，不通過照樣觸發修訂；修訂者與審查者不同家；沒說的細節分析師自己決定，驗收只來自使用者 |
 | 0022 | [skill 叫模型去讀 `references/…`，但那個檔案只在 Agora 的執行檔裡](0022-skill-named-a-reference-the-model-could-not-read.md) | 已確認 | skill 本體點名的參考資料跟著注入（有上限），收據記錄送了哪些；交給別的執行環境前，確認方法文件引用的路徑讀得到 |
+| 0023 | [修訂提示只列出幾個標題，模型就把其他章節刪掉](0023-revision-prompt-listed-some-headings-and-lost-the-rest.md) | 現象已確認／原因推論 | 寫「每一節都要保留」，並由程式比對少了哪些章節 |

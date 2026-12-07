@@ -400,7 +400,9 @@ async fn skills_are_listed_verified_and_readonly_proof_is_local_only() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["ok"], true, "{v}");
     let core: Vec<&Value> = v["skills"].as_array().unwrap().iter().filter(|x| x["tier"] == "core").collect();
-    assert_eq!(core.len(), 9);
+    assert_eq!(core.len(), 10, "the bundle's nine and grill-me");
+    let grill = core.iter().find(|x| x["name"] == "grill-me").unwrap();
+    assert_ne!(grill["version"], v["bundle_version"]);
     assert!(core.iter().all(|x| x["ok"] == true && x["sha256"].as_str().unwrap().len() == 64));
     let spec = core.iter().find(|x| x["name"] == "se-spec-review").unwrap();
     assert!(spec["used_by"].as_array().unwrap().iter().any(|u| u == "工作坊・規格審查"));
