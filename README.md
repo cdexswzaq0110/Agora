@@ -220,7 +220,16 @@ flowchart TB
 
 詳見 [技術說明 20](docs/tech/20-inbox-obsidian.md)。
 
-### 3.7 其他介面
+### 3.7 備忘錄
+
+導覽列 **備忘錄**：一面便利貼牆。每張便利貼是一個**大類**（例如「考試」），底下列出它的**項目**。
+
+- 大類：新增、改名、換顏色（六種）、釘選到最前面、刪除（連同裡面的項目）。
+- 項目：按 Enter 連續新增，打勾完成，點文字修改，✕ 刪除；已完成的排到下面，可以一次清除。
+- 存在電腦的 `memos.json`，配對過的手機看到的是同一份。
+- 不經過模型，不花額度。
+
+### 3.8 其他介面
 
 - **VS Code**：側邊欄交辦目前的資料夾，在面板核准，用 VS Code 的 diff 編輯器比對再套用；選取程式碼按右鍵，可以把檔案與行號帶進任務。見 [vscode/README.md](vscode/README.md)。
 
@@ -356,6 +365,7 @@ sequenceDiagram
 | 驗收合約補齊、品質發現位置查證 | `review.rs::contract_gaps`、`split_verification`、`check_quality_locations`；`engine/modes.rs::approval_loop` |
 | 套用前金鑰掃描 | `secrets.rs::scan_patch`；`engine/ops.rs::apply_workspace_checked` |
 | 稍後看（網址、圖片、影片 → Obsidian 筆記） | `inbox.rs`、`engine/inbox_ops.rs`、`agora-server/src/inbox_api.rs`、`web/js/inbox.js` |
+| 備忘錄 | `engine/memo_ops.rs`、`store.rs::memos`、`agora-server/src/memo_api.rs`、`web/js/memos.js` |
 
 ### 5.2 設計原則（每一條都寫進程式並有測試）
 

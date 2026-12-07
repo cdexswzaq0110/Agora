@@ -9,6 +9,7 @@
 ```text
 settings.json            設定、配對的裝置、預設模型、不支援的模型、情報設定、排程、自訂範本
 projects.json            專案（含程式庫記憶）
+memos.json               備忘錄；讀不懂時報錯，不覆蓋
 quota.json               每個提供者最後一次的額度快照
 quota_history.jsonl      額度歷史（每行一筆 QuotaSample）
 sessions/<id>.json       完整的專案紀錄

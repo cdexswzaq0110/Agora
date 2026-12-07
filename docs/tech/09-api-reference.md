@@ -104,6 +104,21 @@
 | POST | `/api/deliveries/{id}/recheck` | P | 開始回歸驗收（唯讀）→ 專案紀錄 |
 | POST | `/api/deliveries/{id}/change` | P | `{kind:"corrective"\|"adaptive"\|"perfective"\|"preventive", prompt, preset?}` → 和 `/api/quick` 相同的回應 |
 
+## 備忘錄（v0.10）
+
+每個大類（group）是一張便利貼，裡面有項目（item）。更新時沒給的欄位不變。
+
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/memos` | P | `{groups:[{id, title, color, pinned, created_at, items:[{id, text, done, created_at}]}]}`；大類新的在前，項目舊的在前 |
+| POST | `/api/memos` | P | `{title, color?}`：新增大類；名稱最多 60 字，最多 100 個。`color`：`yellow`（預設）、`orange`、`pink`、`purple`、`blue`、`green` |
+| POST | `/api/memos/{id}` | P | `{title?, color?, pinned?}` |
+| DELETE | `/api/memos/{id}` | P | 刪除大類和裡面的項目 |
+| POST | `/api/memos/{id}/items` | P | `{text}`：新增項目；最多 2,000 字，每個大類最多 500 個 |
+| POST | `/api/memos/{id}/items/{item}` | P | `{text?, done?}` |
+| DELETE | `/api/memos/{id}/items/{item}` | P | 刪除項目 |
+| POST | `/api/memos/{id}/clear-done` | P | 刪除這個大類裡已完成的項目 → `{removed}` |
+
 ## 比較實驗、情報、排程
 
 | 方法 | 路徑 | 權限 | 說明 |

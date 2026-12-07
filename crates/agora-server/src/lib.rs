@@ -9,12 +9,14 @@
 
 pub mod auth;
 mod inbox_api;
+mod memo_api;
 mod maint_api;
 mod team_api;
 mod v2;
 
 use maint_api::*;
 use inbox_api::*;
+use memo_api::*;
 use team_api::*;
 use v2::*;
 
@@ -237,6 +239,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/inbox/{id}", post(inbox_mark).delete(inbox_remove))
         .route("/api/inbox/{id}/retry", post(inbox_retry))
         .route("/api/inbox/{id}/attachment", get(inbox_attachment))
+        .route("/api/memos", get(memo_list).post(memo_add_group))
+        .route("/api/memos/{id}", post(memo_update_group).delete(memo_remove_group))
+        .route("/api/memos/{id}/clear-done", post(memo_clear_done))
+        .route("/api/memos/{id}/items", post(memo_add_item))
+        .route("/api/memos/{id}/items/{item}", post(memo_update_item).delete(memo_remove_item))
         .route("/api/runner", get(runner_status).post(runner_set))
         .route("/api/runner/build", post(runner_build))
         .route("/api/runner/login", post(runner_login))

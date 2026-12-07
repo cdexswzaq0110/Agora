@@ -15,6 +15,7 @@ const base = () => [
   { id: 'issues', label: '前往議題', search: 'issues idea 議題 想法 討論', run: () => { location.hash = '#/issues'; } },
   { id: 'repo', label: '前往維護', search: 'repo maintenance 維護 交付紀錄 回歸', run: () => { location.hash = '#/repo'; } },
   { id: 'team', label: '深入規劃（18 人專案團隊）', search: 'team 團隊 工作流 workflow 深入 規劃', run: () => { location.hash = '#/team'; } },
+  { id: 'memos', label: '前往備忘錄', search: 'memo note todo 備忘錄 備忘 待辦 筆記', run: () => { location.hash = '#/memos'; } },
   { id: 'digest', label: '前往情報', search: 'digest 技術情報', run: () => { location.hash = '#/digest'; } },
   { id: 'usage', label: '前往用量', search: 'usage 配額', run: () => { location.hash = '#/usage'; } },
   { id: 'skills', label: 'Skills', search: 'skills 方法 能力 審查', run: () => { location.hash = '#/skills'; } },

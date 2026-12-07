@@ -16,6 +16,7 @@ import { initCommandPalette } from './cmdk.js';
 import { renderSkills } from './skills.js';
 import { renderIssues } from './issues.js';
 import { renderInbox, takeShared } from './inbox.js';
+import { renderMemos } from './memos.js';
 import { renderRepo, renderDelivery, onMaintenanceEvent, leaveMaintenance } from './repo.js';
 
 const view = () => $('#view');
@@ -51,6 +52,7 @@ async function route() {
   // 深入規劃 (the 18-role, five-stage team) is reached from 議題; no longer the home page.
   else if (hash.startsWith('#/team')) { setNav('issues'); await renderTeam(); }
   else if (hash.startsWith('#/inbox')) { setNav('inbox'); await renderInbox(); }
+  else if (hash.startsWith('#/memos')) { setNav('memos'); await renderMemos(); }
   else if (hash.startsWith('#/digest')) { setNav('digest'); await renderDigest(); }
   else if (hash.startsWith('#/usage')) { setNav('usage'); await renderUsage(); }
   else if (hash.startsWith('#/skills')) { setNav(''); await renderSkills(); }

@@ -8,6 +8,7 @@
 
 mod modes;
 mod inbox_ops;
+mod memo_ops;
 mod sandbox_ops;
 mod ops;
 mod runner;
@@ -20,6 +21,7 @@ mod issue_ops;
 
 pub use assistant::{AssistantAnswer, AssistantError};
 pub use inbox_ops::{InboxTools, InboxView, MAX_UPLOAD_BYTES};
+pub use memo_ops::{MemoColor, MemoGroup, MemoGroupPatch, MemoItem};
 pub use sandbox_ops::RunnerStatus;
 pub use ops::{Experiment, SECRET_BLOCK};
 pub use team_ops::{NewWorkflow, OverCap};
@@ -138,6 +140,8 @@ pub struct Engine {
     /// 稍後看: one item is worked on at a time; the list is read-modify-written under the lock.
     inbox_running: AtomicBool,
     inbox_lock: std::sync::Mutex<()>,
+    /// 備忘錄: the list is read-modify-written under the lock.
+    memo_lock: std::sync::Mutex<()>,
     /// 隔離執行: the runner image is being built; the end of the last build's output.
     runner_building: AtomicBool,
     runner_log: std::sync::Mutex<String>,
@@ -197,6 +201,7 @@ impl Engine {
             workflow_lock: Mutex::new(()),
             inbox_running: AtomicBool::new(false),
             inbox_lock: std::sync::Mutex::new(()),
+            memo_lock: std::sync::Mutex::new(()),
             runner_building: AtomicBool::new(false),
             runner_log: std::sync::Mutex::new(String::new()),
             container_slots: Arc::new(tokio::sync::Semaphore::new(1)),

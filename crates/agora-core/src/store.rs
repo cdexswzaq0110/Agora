@@ -180,6 +180,21 @@ impl Store {
         self.root.join("inbox").join(id)
     }
 
+    /// 備忘錄. You typed these and there is no other copy, so a file that exists but cannot be read
+    /// is an error, never an empty list that the next save would write over it.
+    pub fn memos(&self) -> Result<Vec<crate::engine::MemoGroup>> {
+        let path = self.root.join("memos.json");
+        match fs::read_to_string(&path) {
+            Ok(raw) => serde_json::from_str(&raw).with_context(|| format!("備忘錄檔案讀不懂，沒有更動它：{}", path.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+            Err(e) => Err(e).with_context(|| format!("讀取備忘錄 {}", path.display())),
+        }
+    }
+
+    pub fn save_memos(&self, groups: &[crate::engine::MemoGroup]) -> Result<()> {
+        self.write_json("memos.json", &groups)
+    }
+
     pub fn sandbox_dir(&self) -> PathBuf {
         self.root.join("sandbox")
     }

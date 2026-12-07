@@ -495,3 +495,39 @@ async fn maintenance_api() {
     let (s, _, v) = call(app(&st, LOCAL), post("/api/sessions", h, spec)).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
 }
+
+#[tokio::test]
+async fn memos_are_shared_with_paired_phones_only() {
+    let st = state();
+    let h = "127.0.0.1:4717";
+    let (s, _, g) = call(app(&st, LOCAL), post("/api/memos", h, json!({"title": "考試", "color": "pink"}))).await;
+    assert_eq!((s, g["color"].clone()), (StatusCode::OK, json!("pink")));
+    let group = format!("/api/memos/{}", g["id"].as_str().unwrap());
+    let (_, _, i) = call(app(&st, LOCAL), post(&format!("{group}/items"), h, json!({"text": "數學"}))).await;
+    let item = format!("{group}/items/{}", i["id"].as_str().unwrap());
+
+    let lan = "192.168.1.10:4718";
+    let (s, _, _) = call(app(&st, PHONE), get("/api/memos", lan)).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "an unpaired phone cannot read them");
+    let (s, _, _) = call(app(&st, PHONE), post(&item, lan, json!({"done": true}))).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    let (_, _, v) = call(app(&st, LOCAL), post(&item, h, json!({"done": true}))).await;
+    assert_eq!((v["done"].clone(), v["text"].clone()), (json!(true), json!("數學")));
+    let (s, _, _) = call(app(&st, LOCAL), post(&format!("{group}/items"), h, json!({"text": "  "}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    call(app(&st, LOCAL), post(&group, h, json!({"title": "期末考", "pinned": true}))).await;
+    let (_, _, v) = call(app(&st, LOCAL), post(&format!("{group}/clear-done"), h, json!({}))).await;
+    assert_eq!(v["removed"], 1);
+    let (_, _, v) = call(app(&st, LOCAL), get("/api/memos", h)).await;
+    let g = &v["groups"][0];
+    assert_eq!((g["title"].clone(), g["pinned"].clone(), g["items"].clone()), (json!("期末考"), json!(true), json!([])));
+
+    let del = |path: String| Request::delete(path).header(header::HOST, h).header(header::ORIGIN, format!("http://{h}")).body(Body::empty()).unwrap();
+    let (s, _, _) = call(app(&st, LOCAL), del(item)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "already cleared");
+    let (s, _, _) = call(app(&st, LOCAL), del(group)).await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, _, v) = call(app(&st, LOCAL), get("/api/memos", h)).await;
+    assert_eq!(v["groups"], json!([]));
+}

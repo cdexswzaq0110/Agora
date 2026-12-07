@@ -854,7 +854,7 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0.1rem 0.35rem; border: 
   :root { --bottomnav-h: calc(58px + env(safe-area-inset-bottom)); }
   body.kb-open { --bottomnav-h: 0px; }
   .topbar { grid-template-columns: auto 1fr; }
-  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; background: #111111; border-top: 1px solid #333; padding-bottom: env(safe-area-inset-bottom); grid-column: auto; grid-row: auto; }
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; background: #111111; border-top: 1px solid #333; padding-bottom: env(safe-area-inset-bottom); grid-column: auto; grid-row: auto; }
   .nav a { min-height: 58px; justify-content: center; align-items: center; border-bottom: 0; border-top: 3px solid transparent; font-size: 0.74rem; letter-spacing: 0.06em; }
   .nav a.active { border-top-color: #ffffff; border-bottom: 0; }
   body.kb-open .nav { display: none; }
@@ -1313,5 +1313,48 @@ code.drifted { color: var(--warn); text-decoration: underline dotted; text-under
 .ib-tags { margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 .ib-empty { padding: 1rem 0; }
 .ib-vault summary { cursor: pointer; color: var(--muted); }
+
+/* ------------------------------------------------------------------ 備忘錄 (v0.10) */
+.memos { display: grid; gap: 1.2rem; }
+.memos .aside { direction: ltr; }
+.memo-new { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; align-items: center; }
+.memo-new > input { flex: 1 1 14rem; min-width: 0; }
+.memo-colors { display: flex; gap: 0.5rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.memo-colors label { position: relative; width: 1.9rem; height: 1.9rem; cursor: pointer; }
+.memo-colors input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.memo-colors span { display: block; width: 100%; height: 100%; box-sizing: border-box; border: 1px solid #00000040; background: var(--note); }
+.memo-colors input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.memo-colors input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.note-yellow { --note: #fbe98a; } .note-orange { --note: #fbcf9d; } .note-pink { --note: #f8c6d2; }
+.note-purple { --note: #dccdf3; } .note-blue { --note: #bfdcf5; } .note-green { --note: #c9e7bd; }
+.memo-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1.1rem; align-items: start; }
+.memo-wall > p { grid-column: 1 / -1; margin: 0; max-width: none; }
+/* A note is paper in both themes: dark ink on its own colour, so the theme's tokens are set here. */
+.note { color-scheme: light; --ink: #211d17; --muted: #574f43; --hair: #00000026; --line: #00000059; --paper: #ffffff8c; --surface: #ffffffb3; color: var(--ink); background: var(--note); padding: 0.9rem 0.9rem 0.8rem; min-width: 0; box-shadow: 0 1px 2px #0000002e, 0 8px 16px -8px #00000059; display: grid; gap: 0.5rem; }
+.note-head { display: flex; align-items: flex-start; gap: 0.2rem; }
+.note-head h2 { flex: 1; min-width: 0; margin: 0.2rem 0 0; font: 700 1.15rem/1.35 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
+.note-left { font: 400 0.8rem/1 var(--font-body); color: var(--muted); margin-left: 0.45rem; white-space: nowrap; }
+.note .note-btn { flex: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.82rem; padding: 0.4rem; min-height: 32px; cursor: pointer; }
+.note .note-btn:hover, .note .note-btn[aria-pressed="true"] { color: var(--ink); text-decoration: underline; }
+.note .note-clear { justify-self: start; padding-left: 0; }
+.note-items { list-style: none; margin: 0; padding: 0; }
+.note-item { display: flex; align-items: flex-start; gap: 0.5rem; border-bottom: 1px solid var(--hair); }
+.note-item.is-editing { display: grid; padding: 0.5rem 0; }
+.note-item input[type="checkbox"] { flex: none; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0.65rem 0 0; accent-color: #211d17; cursor: pointer; }
+.note .note-text { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; line-height: 1.5; text-align: left; padding: 0.45rem 0; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.note-item.is-done .note-text { text-decoration: line-through; color: var(--muted); }
+.note textarea, .note input[type="text"] { width: 100%; box-sizing: border-box; background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+.note textarea { resize: vertical; }
+.note ::placeholder { color: var(--muted); opacity: 1; }
+.note-add { display: flex; gap: 0.4rem; }
+.note-add input { flex: 1; min-width: 0; }
+.note-edit { display: grid; gap: 0.6rem; }
+@media (max-width: 760px) {
+  .memo-colors label { width: 2.4rem; height: 2.4rem; }
+  .note .note-btn, .note .note-text { min-height: 44px; }
+  .note .note-btn { min-width: 44px; }
+  .note .note-text { padding: 0.65rem 0; }
+  .note-item input[type="checkbox"] { width: 1.4rem; height: 1.4rem; margin-top: 0.7rem; }
+}
 
 .runner-log { max-height: 14rem; overflow: auto; font-size: .78rem; white-space: pre-wrap; }
