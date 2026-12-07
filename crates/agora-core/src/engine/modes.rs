@@ -1163,10 +1163,17 @@ impl Runner {
                     };
                     let s = self.turn(turn_plan, self.visible_now().await).await?;
                     if s.ok {
+                        let before = std::mem::take(&mut plan.text);
                         plan.text = match &self.spec.stage {
                             Some(_) => team::extract_stage_doc(&s.text),
                             None => prompts::extract_plan(&s.text),
                         };
+                        if self.spec.deliver {
+                            let dropped = pipeline::dropped_sections(&before, &plan.text);
+                            if !dropped.is_empty() {
+                                self.note(NoteLevel::Warn, format!("修訂後的文件少了這幾節：{}。核准前請確認；需要的話從上一版的發言補回來。", dropped.join("、"))).await;
+                            }
+                        }
                         plan.revision += 1;
                         self.set_plan(plan).await;
                     } else {

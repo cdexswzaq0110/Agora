@@ -106,7 +106,7 @@ pub(crate) async fn list_skills(State(st): State<AppState>) -> Json<Value> {
         "skills": reg.skills.iter().map(|s| {
             let u = usage.get(&s.name).cloned().filter(|_| s.tier == "core").unwrap_or_default();
             json!({
-                "name": s.name, "description": s.description, "tier": s.tier, "sha256": s.sha256,
+                "name": s.name, "version": s.version, "description": s.description, "tier": s.tier, "sha256": s.sha256,
                 "ok": s.ok, "problem": s.problem, "references": s.references.len(),
                 "used_by": if s.tier == "core" { agora_core::skills::used_by(&s.name) } else { vec![] },
                 "injected": u.injected, "truncated": u.truncated,

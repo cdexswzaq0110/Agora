@@ -1,6 +1,6 @@
 # Skill 使用說明
 
-Agora 用的 skill 來自 [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) v2.1.0（Agent Skills 標準格式）。同一份 skill 用在三個地方：
+Agora 用的 skill 來自 [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) v2.1.0（Agent Skills 標準格式），只有需求釐清用的 [`grill-me`](#grill-me需求釐清) 例外。同一份 skill 用在三個地方：
 
 | 在哪裡 | 怎麼用 | 你要做什麼 |
 |---|---|---|
@@ -22,9 +22,11 @@ Agora 用的 skill 來自 [Serendipity-Epiphany](https://github.com/cdexswzaq011
 | 團隊：技術設計 | `se-technical-design` |
 | 團隊：上面三個階段的整合、修訂 | 該階段的 skill＋`se-spec-review` |
 | 團隊：任務拆分；工作坊：提案、整合方案 | `se-work-order` |
-| 工作坊：實作、修訂 | `se-minimal-implementation`（修訂時加 `se-debug`） |
-| 工作坊：規格審查／品質審查 | `se-spec-review`／`se-quality-review` |
-| 單人、協作、討論、辯論 | 不帶 skill |
+| 交給 Agent 團隊：需求分析、依你的回答更新文件 | `grill-me`＋`se-product-contract` |
+| 交給 Agent 團隊：設計與任務分派 | `se-technical-design`＋`se-work-order` |
+| 工作坊、交給 Agent 團隊：實作、修訂 | `se-minimal-implementation`（修訂時加 `se-debug`） |
+| 工作坊、交給 Agent 團隊：規格審查／品質審查 | `se-spec-review`／`se-quality-review` |
+| 單人、協作（含「小修改」）、討論、辯論 | 不帶 skill |
 
 **在哪裡看**
 
@@ -63,6 +65,14 @@ Agora 用的 skill 來自 [Serendipity-Epiphany](https://github.com/cdexswzaq011
 | `se-quality-review` | 規格全部通過後才做；每個發現標高／中／低、位置和理由 |
 | `se-debug` | 先重現，再提出可量測的假設，一次只改一個變因，修好後做回歸驗證 |
 
+### grill-me（需求釐清）
+
+改寫自 Matt Pocock 的 [`grill-me`／`grilling`](https://github.com/mattpocock/skills/blob/72188b29/skills/productivity/grilling/SKILL.md)（MIT，Copyright (c) 2026 Matt Pocock；授權全文在 [`harness/grill-me/LICENSE`](../harness/grill-me/LICENSE)）。
+
+- **你會看到**：核准關卡的「需要你回答」。填了就按「送出回答，更新文件」，分析師更新文件，並只問這個回答新打開的問題；最多 3 輪。
+- **不想回答**：留空直接核准，全部照預設做。
+- **和原版不同**：原版一定要等你回答、不限題數；Agora 每題都先有預設答案、每輪最多 5 題。為什麼這樣改，見[開發日誌](devlog/2026-12-07-17-grill-me.md)。
+
 延伸 skill 的清單在 [`harness/se/INDEX.md`](../harness/se/INDEX.md)，例如 `se-ml-lifecycle`、`se-sdlc`、`se-branch-lifecycle`。不透過 Agora 時，在 Claude Code 或 Codex 裡可以手動叫用。
 
 ## 三、不透過 Agora，直接在你的程式庫用
@@ -95,3 +105,5 @@ python scripts/sync_skills.py install --bundle <bundle 資料夾> --dest <你的
    - Claude Code 用 `--dest .claude/skills --layout flat`；
    - Serendipity-Epiphany-Codex 用 `--dest .agents/skills`。
 4. Agora 要重新編譯，因為 skill 是編譯時嵌進程式裡的。
+
+**`grill-me` 例外**：它是 Agora 自己改寫的，直接改 `harness/grill-me/SKILL.md` 再重新編譯。跟進原版的新版本時，`source` 和 `skills.rs` 的 `GRILL_ME_VERSION` 要一起改。

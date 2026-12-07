@@ -127,6 +127,73 @@ async fn revise_the_document_then_keep_it_without_building() {
     assert!(r.workspace.is_none(), "nothing was built");
 }
 
+/// grill-me's rounds on the existing gate: an answer settles its question and opens the next
+/// level; every question has a default, so approving without answering is always enough.
+#[tokio::test]
+async fn an_answer_opens_the_next_round_and_the_rounds_are_bounded() {
+    let e = engine("rounds");
+    let repo = git_repo("rounds-repo");
+    let s = e.start_quick(deliver(&repo, "[mock:write] 加一個匯出 CSV 的功能")).await.unwrap();
+    let asked = |r: &SessionRecord| {
+        let text = r.plan.as_ref().unwrap().text.clone();
+        let body = text.split("### 需要你確認（沒回答就照預設）\n").nth(1).expect("the section is always there").to_string();
+        body.lines().take_while(|l| !l.starts_with('#')).map(str::to_string).collect::<Vec<_>>()
+    };
+    let answer = |q: &str, a: &str| GateDecision::Revise {
+        feedback: format!("使用者對「假設與待確認問題」的回答（以這些為準更新需求、驗收標準與任務；其他沿用）：\n- {q} → {a}"),
+        comments: vec![],
+        plan_revision: None,
+    };
+
+    let r = at_gate(&e, &s.session.id).await;
+    assert!(r.notes.iter().any(|n| n.text.contains("最多 16 次")), "the rounds reuse the two document revisions, no extra calls: {:?}", r.notes);
+    let round1 = asked(&r);
+    assert!(round1.len() == 1 && round1[0].contains("要包含標題列嗎？（預設："), "{round1:?}");
+
+    e.decide(&r.id, answer("匯出檔要包含標題列嗎？", "要")).await.unwrap();
+    let r = wait_until(&e, &r.id, |r| r.plan.as_ref().is_some_and(|p| p.revision == 1) && r.status == Status::AwaitingApproval).await;
+    let round2 = asked(&r);
+    assert!(round2.len() == 1 && round2[0].contains("標題列用中文嗎？（預設："), "the settled question is gone, the next level is asked: {round2:?}");
+
+    assert!(r.notes.iter().any(|n| n.text.contains("少了這幾節") && n.text.contains("不做的事")), "the mock's revision drops sections; you are told: {:?}", r.notes);
+
+    e.decide(&r.id, answer("標題列用中文嗎？", "對")).await.unwrap();
+    let r = wait_until(&e, &r.id, |r| r.plan.as_ref().is_some_and(|p| p.revision == 2) && r.status == Status::AwaitingApproval).await;
+    assert_eq!(asked(&r), ["無"], "the frontier is empty");
+    let analysts: Vec<Vec<&str>> = r.turns.iter().filter(|t| t.role == Role::Analyst).map(|t| t.skills.iter().map(|s| s.id.as_str()).collect()).collect();
+    assert_eq!(analysts, vec![vec!["grill-me", "se-product-contract"]; 3]);
+
+    // The cap: a further round is refused with a note, and the gate stays open for approval.
+    e.decide(&r.id, answer("再問一輪", "好")).await.unwrap();
+    let r = wait_until(&e, &r.id, |r| r.status == Status::AwaitingApproval && r.notes.iter().any(|n| n.text.contains("已達方案修訂上限"))).await;
+    assert_eq!(r.turns.iter().filter(|t| t.role == Role::Analyst).count(), 3);
+    e.decide(&r.id, GateDecision::Approve { plan: None, verify_command: None }).await.unwrap();
+    let r = wait_until(&e, &r.id, |r| !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "{:?}", r.error);
+    assert!(r.turns.len() <= 16);
+}
+
+/// Nobody is interrogated where nobody answers: 全自動 runs on the defaults without a stop, and a
+/// 小修改 has no analyst at all.
+#[tokio::test]
+async fn automatic_and_small_changes_are_never_held_up_by_questions() {
+    let e = engine("no-grill");
+    let repo = git_repo("no-grill-repo");
+    let mut auto = deliver(&repo, "[mock:write] 加一個匯出 CSV 的功能");
+    auto.auto_approve = Some(true);
+    let s = e.start_quick(auto).await.unwrap();
+    let r = wait_until(&e, &s.session.id, |r| !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "{:?}", r.error);
+    assert_eq!(r.turns.iter().filter(|t| t.role == Role::Analyst).count(), 1);
+
+    let mut fast = deliver(&repo, "[mock:write] 修一個錯字");
+    fast.preset = Some(Preset::Fast);
+    let s = e.start_quick(fast).await.unwrap();
+    let r = wait_until(&e, &s.session.id, |r| !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "{:?}", r.error);
+    assert!(r.turns.iter().all(|t| t.role != Role::Analyst && t.skills.iter().all(|s| s.id != "grill-me")));
+}
+
 #[tokio::test]
 async fn edited_document_reassigns_tasks() {
     let e = engine("edit");

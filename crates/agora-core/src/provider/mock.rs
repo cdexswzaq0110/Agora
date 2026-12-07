@@ -254,7 +254,13 @@ impl MockProvider {
                 )
             }
             "需求分析師" if prompt.contains("要求修訂") => format!(
-                "（{who}）\n\n## 修訂說明\n- 依你的意見補上一條驗收標準。\n\n## 最終方案\n## 需求分析\n### 問題重述\n完成「{topic}」。\n### 驗收標準\n1. 新功能有測試且通過（驗證：新功能的測試）\n2. 空輸入回傳錯誤訊息（驗證：空輸入的測試）\n3. 舊測試全部通過（驗證：完整測試）\n4. 依你的意見補上的條件（驗證：補上的測試）\n## 設計\n### 關鍵取捨\n| 決策 | 選擇 |\n## 任務分派\n### T1：實作核心功能\n- 負責：Claude\n- 檔案：src/feature.rs\n- 依賴：無\n- 對應驗收：1、2、4\n### T2：補上測試\n- 負責：Codex\n- 檔案：tests/feature.rs\n- 依賴：T1\n- 對應驗收：3\n## 驗證指令\n`cargo test`\n整體證據等級：推論"
+                "（{who}）\n\n## 修訂說明\n- 依你的意見補上一條驗收標準。\n\n## 最終方案\n## 需求分析\n### 問題重述\n完成「{topic}」。\n### 需要你確認（沒回答就照預設）\n{}\n### 驗收標準\n1. 新功能有測試且通過（驗證：新功能的測試）\n2. 空輸入回傳錯誤訊息（驗證：空輸入的測試）\n3. 舊測試全部通過（驗證：完整測試）\n4. 依你的意見補上的條件（驗證：補上的測試）\n## 設計\n### 關鍵取捨\n| 決策 | 選擇 |\n## 任務分派\n### T1：實作核心功能\n- 負責：Claude\n- 檔案：src/feature.rs\n- 依賴：無\n- 對應驗收：1、2、4\n### T2：補上測試\n- 負責：Codex\n- 檔案：tests/feature.rs\n- 依賴：T1\n- 對應驗收：3\n## 驗證指令\n`cargo test`\n整體證據等級：推論",
+                // Answering the first round's question opens the next level, once.
+                if prompt.contains("使用者對「假設與待確認問題」的回答") && !prompt.contains("標題列用中文嗎？") {
+                    "1. 標題列用中文嗎？（預設：對，用中文；選錯的影響：匯入時欄位對不上）"
+                } else {
+                    "無"
+                }
             ),
             "需求分析師" => {
                 let criteria = if prompt.contains("[mock:no-verification]") {

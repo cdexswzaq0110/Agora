@@ -69,12 +69,29 @@ skill 的唯一來源是使用者的 harness [Serendipity-Epiphany](https://gith
 | 團隊 | 可行性分析、需求與體驗、技術設計（產出） | `se-feasibility`／`se-product-contract`／`se-technical-design` |
 | 團隊 | 同上（整合、修訂） | 該階段的 skill＋`se-spec-review` |
 | 團隊 | 任務拆分 | `se-work-order` |
+| 交付流程 | 需求分析、修訂文件 | `grill-me`＋`se-product-contract` |
+| 交付流程 | 設計與任務分派 | `se-technical-design`＋`se-work-order` |
 | 工作坊 | 提案、整合、修訂方案 | `se-work-order` |
 | 工作坊 | 實作／修訂實作 | `se-minimal-implementation`（＋`se-debug`） |
 | 工作坊 | 規格審查／品質審查 | `se-spec-review`／`se-quality-review` |
 | 其他模式 | — | 不注入 |
 
 Agora **自己把 skill 的內容放進提示詞**（「方法」區塊，每個最多 4,000 字），不靠 CLI 自動觸發——設定重的時候，`claude -p` 的 skill 自動觸發可能完全不發生。`references/` 這一版不內嵌，收據標 `references_omitted`。延伸 skill（`extended/`）是選用的舊版本與其他能力，**永遠不會被自動注入**，即使與核心 skill 同名。【已確認，兩個對應表測試的期望值寫在測試裡，不與正式程式共用】
+
+### grill-me：需求釐清（2026-12-07）
+
+`harness/grill-me/SKILL.md` 改寫自 mattpocock 的 `grilling`（MIT），取代分析師原本的 `se-problem-definition`。它不是同步來的副本，所以沒有 manifest；收據的版本寫原版的 commit（`mattpocock-72188b29`）。
+
+```
+需求分析（第 1 輪問題）→ ★ 核准關卡
+  ├─ 不回答 → 核准，全部照預設
+  └─ 回答 → ask_revise：定案、重算前緣 → 第 2 輪問題 → ★（最多修訂 2 次，所以最多 3 輪）
+```
+
+- 兩輪的問題格式由同一個 `pipeline::questions_format` 產生，介面的 `gateQuestions` 把每一題變成回答框。【已確認，`check-web.mjs`】
+- 輪數就是文件修訂次數（`MAX_PLAN_REVISIONS`），早已算進 `Engine::turn_budget`；達到上限後仍可核准。自動補驗收合約也會用掉一次修訂。【已確認，`an_answer_opens_the_next_round_and_the_rounds_are_bounded`】
+- 修訂後少了「需求分析」的哪一節，`pipeline::dropped_sections` 會寫進過程紀錄。【已確認】
+- 實際效果只有 2 題的前後對照：[報告](../../eval/results/clarify-20261207/report.md)。
 
 ### 收據與統計
 
@@ -85,4 +102,4 @@ Agora **自己把 skill 的內容放進提示詞**（「方法」區塊，每個
 - 從審查中途續跑（重啟後）還沒做；紀錄完整，但目前重啟會把進行中的專案標為中斷。【已確認，程式行為】
 - 唯讀證明只證明「那一次嘗試寫入失敗」；模型若根本沒嘗試，證明較弱。【推論】
 - 證據的**語義**是否正確仍是模型判斷：程式只確認引用的檔案與驗證紀錄存在且屬於這個版本。【推論】
-- skill 對實際品質的影響還沒用真的 CLI 做開／關對照。【未驗證】
+- skill 對實際品質的影響還沒用真的 CLI 做開／關對照；只有需求釐清做過 2 題的小對照，不足以下結論。【未驗證】

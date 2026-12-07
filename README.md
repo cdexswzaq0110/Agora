@@ -136,6 +136,7 @@ flowchart TB
 - 分析師會先確認執行環境（語言版本、已安裝的套件），再寫需求分析文件。
 - 你沒說的細節（數字、上限、計算方式……），分析師會直接決定，寫進「假設與待確認問題」。
 - 說得不清楚、選錯會改變做法的，寫進「**需要你確認（沒回答就照預設）**」，而且每一條都附**預設答案**和選錯的影響。
+- 查得到的事分析師自己查，不拿來問你；你回答之後，只會再問這個回答新打開的問題（方法是 [grill-me](docs/SKILLS.md#grill-me需求釐清)，最多 3 輪）。
 - 驗收標準只來自你的要求；分析師自己補的要求不會列入驗收。
 - 架構師用**垂直切片**拆任務（最多 3 片），每片都自帶測試、可以單獨驗證，並分派給 Claude 或 Codex。
 
@@ -585,7 +586,7 @@ command = "C:\\path\\to\\agora-mcp.exe"
 | 協定 | MCP（stdio JSON-RPC 2.0）、JSON-RPC（Codex app-server）、SSE | 與外部工具、CLI、畫面溝通 |
 | 網路 | Tailscale（`tailscale serve`）、區網 | 手機連線 |
 | 稍後看 | `yt-dlp`（影片字幕與資訊）、`ffmpeg`／`ffprobe`（影片畫面）、Obsidian（筆記庫，就是一個 Markdown 資料夾）、PWA `share_target`（手機分享） | 把網址、圖片、影片整理成筆記 |
-| 方法論 | [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) 9 個核心 skill（`harness/se/`）、系統設計 SOP（`harness/sd/`） | 每個階段注入的方法 |
+| 方法論 | [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) 9 個核心 skill（`harness/se/`）、需求釐清的 grill-me（`harness/grill-me/`，改寫自 [mattpocock/skills](https://github.com/mattpocock/skills)，MIT）、系統設計 SOP（`harness/sd/`） | 每個階段注入的方法 |
 | 腳本 | Python（只用標準函式庫）、Node（`scripts/check-web.mjs`） | 打包、發布、圖示、前端檢查 |
 | 評估 | Python + pytest（`eval/`） | 12 題隱藏測試評估集 |
 
