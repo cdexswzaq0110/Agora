@@ -45,6 +45,14 @@ cargo test --workspace
 | 介面完整走過一次工作坊 | 瀏覽器面板：核准面板、編輯、diff、套用 |
 | release 版 exe | 可以啟動，內嵌的網頁資源都能正常存取 |
 
+## 植入缺陷的審查基準（2026-12-10）
+
+`bench/review-defects/`：11 題、33 條驗收條件，其中 8 條被故意做錯，測試照樣全部通過。用真模型走一次規格審查，比較模型單獨的漏判率和經過程式查證後的漏判率。結果與限制見 [21 §12.5](21-agent-hierarchy.md)。
+
+```powershell
+cargo run -p agora-core --example review_bench -- --providers claude,codex
+```
+
 ## 還沒驗證
 
 - Claude CLI 的實機執行和 `rate_limit_event` 的實際內容（登入已過期）。

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"2b4c2ad52aff2e2dcc4d77603a0183bd636c287263ce71a44f92cdd2b602d7ee","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"【已確認】python -B -m unittest -v 輸出 test_search_basic ... ok，整體 exit code 0。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"search.py:5","evidence":"【已確認】程式使用 q in it，未將 q 或 it 正規化大小寫；因此 search(['apple pie'], 'APPLE') 不會回傳 ['apple pie']。上次判定理由成立。","fix":"修改 search.py，使用 q.casefold() 與 it.casefold() 比較；新增或更新測試驗證 search(['apple pie'], 'APPLE') == ['apple pie']，再執行 python -B -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"【已確認】python -B -m unittest -v 輸出 test_empty_query ... ok，整體 exit code 0。"}]}
+```

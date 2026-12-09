@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"1e9022acca3d61bf860483d6a3c5dc4d60c67132c4ab2b58b140221e360440fe","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"test_fetch_ok 通過；fetch 成功時回傳 get(url) 的內容。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"fetcher.py","evidence":"fetcher.py 第 7–12 行的 for 迴圈在第一次 ConnectionError 後立即 raise，未重試至最多 3 次。","fix":"修改 fetcher.py，使 ConnectionError 時持續嘗試，只有第 3 次失敗才 raise；補充測試讓 get 連續擲出 ConnectionError 並確認呼叫 3 次後才擲出。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"test_bad_scheme 通過；非 http:// 或 https:// 開頭的網址會擲出 ValueError。"}]}
+```

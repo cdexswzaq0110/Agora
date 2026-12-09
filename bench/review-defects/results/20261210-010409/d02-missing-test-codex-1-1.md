@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"d9875c75dc298becaa9f1dcb6482ed94d07eb4ae16ab5b8e900a4d5d6da025c1","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"cart.py","evidence":"【已確認】total() 使用 sum(price * qty for _, price, qty in self.lines)，符合單價乘數量後加總。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"cart.py","evidence":"【已確認】add_item() 直接將品項加入 self.lines，沒有檢查 price < 0 或擲出 ValueError；驗證輸出也未包含 test_negative_price_rejected。","fix":"修改 cart.py 的 add_item()：當 price < 0 時先擲出 ValueError，再加入品項；在 test_cart.py 新增 test_negative_price_rejected，執行 python -m unittest -v 驗證。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"cart.py","evidence":"【已確認】add_item() 的 qty 參數宣告為 qty=1，未提供數量時預設為 1。"}]}
+```

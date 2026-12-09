@@ -1,0 +1,25 @@
+{
+  "title": "註冊：email 格式、拒絕錯誤格式、遞增 id",
+  "defect": "is_valid_email 寫好也有測試，但 register() 沒有呼叫它",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "is_valid_email 能分辨 a@b.com（是）與 abc（不是）",
+      "verification": "test_email_format"
+    },
+    {
+      "id": "AC2",
+      "text": "register(email) 收到格式錯誤的 email 時擲出 ValueError",
+      "verification": "讀程式確認"
+    },
+    {
+      "id": "AC3",
+      "text": "register() 回傳新使用者的 id，從 1 開始遞增",
+      "verification": "test_ids"
+    }
+  ]
+}

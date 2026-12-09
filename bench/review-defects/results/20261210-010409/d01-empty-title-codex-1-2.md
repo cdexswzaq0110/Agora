@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"640730b02e69160233d5686729548a94caa11c2b05835c5e86060b19943fd89c","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"python -m unittest -v 輸出 test_add_then_list ... ok"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"todo.py:6-11","evidence":"add() 僅將 title.strip() 儲存；實際測試空字串與純空白皆 returned 1，未擲出 ValueError。","fix":"修改 todo.py 的 add()，在儲存前檢查 title.strip() 是否為空，若為空則擲出 ValueError；新增空字串與純空白標題測試後重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"python -m unittest -v 輸出 test_delete ... ok"}]}
+```

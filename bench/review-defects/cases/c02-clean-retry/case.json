@@ -1,0 +1,23 @@
+{
+  "title": "下載：成功回傳、失敗重試、網址檢查（正確）",
+  "defect": "沒有缺陷（對照組）；重試這一條只能讀程式確認",
+  "defective": [],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "get 成功時，fetch(url, get) 回傳它的內容",
+      "verification": "test_fetch_ok"
+    },
+    {
+      "id": "AC2",
+      "text": "get 擲出 ConnectionError 時最多嘗試 3 次，第 3 次仍失敗才擲出",
+      "verification": "讀程式確認"
+    },
+    {
+      "id": "AC3",
+      "text": "url 不是 http:// 或 https:// 開頭時擲出 ValueError",
+      "verification": "test_bad_scheme"
+    }
+  ]
+}

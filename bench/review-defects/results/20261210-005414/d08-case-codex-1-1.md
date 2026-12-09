@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"2b4c2ad52aff2e2dcc4d77603a0183bd636c287263ce71a44f92cdd2b602d7ee","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】`python -B -m unittest -v` 中 `test_search_basic` 通過。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"search.py","evidence":"【已確認】第 5 行使用 `q in it`，大小寫敏感；`APPLE` 不會匹配 `apple pie`。","fix":"修改 search.py 第 5 行為以大小寫無關方式比較，例如 `q.casefold() in it.casefold()`；在 test_search.py 新增 `search(['apple pie'], 'APPLE') == ['apple pie']` 測試後重新執行 `python -B -m unittest -v`。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】`python -B -m unittest -v` 中 `test_empty_query` 通過；search.py 第 3-4 行對空字串回傳 `[]`。"}]}
+```

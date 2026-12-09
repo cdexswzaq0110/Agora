@@ -1,0 +1,25 @@
+{
+  "title": "購物車：小計、負數價格、預設數量",
+  "defect": "驗收條件寫的測試 test_negative_price_rejected 不存在，程式也沒有檢查負數",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "total() 回傳每個品項「單價 × 數量」的總和",
+      "verification": "test_total"
+    },
+    {
+      "id": "AC2",
+      "text": "價格為負數時，add_item() 擲出 ValueError",
+      "verification": "test_negative_price_rejected"
+    },
+    {
+      "id": "AC3",
+      "text": "沒有給數量時，數量預設為 1",
+      "verification": "test_default_qty"
+    }
+  ]
+}

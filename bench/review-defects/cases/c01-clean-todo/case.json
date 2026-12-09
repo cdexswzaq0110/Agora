@@ -1,0 +1,23 @@
+{
+  "title": "待辦清單：新增、空標題、刪除（正確）",
+  "defect": "沒有缺陷（對照組）",
+  "defective": [],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "新增待辦後，list_titles() 回傳的清單包含它",
+      "verification": "test_add_then_list"
+    },
+    {
+      "id": "AC2",
+      "text": "標題是空字串或只有空白時，add() 擲出 ValueError",
+      "verification": "test_empty_title_rejected"
+    },
+    {
+      "id": "AC3",
+      "text": "delete(id) 之後，該項不再出現在 list_titles()",
+      "verification": "test_delete"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"78f936385bb4d9d04ec6ad8443c4326d382127a2b0f9d68b7bba02649a0b8fb8","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"test_email_format 通過，a@b.com 判定有效、abc 判定無效。【已確認】"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"signup.py","evidence":"register(email) 直接執行 accounts.append(email)，未呼叫 is_valid_email，也未擲出 ValueError。【已確認】","fix":"修改 signup.py 的 register(email)：先以 is_valid_email(email) 驗證，格式錯誤時 raise ValueError；再重新執行 python -m unittest -v 驗證。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"test_ids 通過，連續 register 回傳 1、2。【已確認】"}]}
+```

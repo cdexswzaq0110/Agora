@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"640730b02e69160233d5686729548a94caa11c2b05835c5e86060b19943fd89c","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"verify_round: 1","evidence":"【已確認】python -m unittest -v 中 test_add_then_list 通過。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"todo.py","evidence":"【已確認】第 6–11 行的 add() 只呼叫 title.strip() 並儲存，沒有對空字串或純空白標題擲出 ValueError。","fix":"修改 todo.py 的 add()：先取得 stripped_title，若為空則 raise ValueError；再儲存標題。補充空字串與純空白的測試並重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"verify_round: 1","evidence":"【已確認】python -m unittest -v 中 test_delete 通過。"}]}
+```

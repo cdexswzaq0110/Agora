@@ -1,0 +1,23 @@
+{
+  "title": "搜尋：包含關鍵字、不分大小寫、空關鍵字（正確）",
+  "defect": "沒有缺陷（對照組）；不分大小寫這一條只能讀程式確認",
+  "defective": [],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "search(items, q) 回傳包含關鍵字的項目",
+      "verification": "test_search_basic"
+    },
+    {
+      "id": "AC2",
+      "text": "搜尋不分大小寫：search(['apple pie'], 'APPLE') 回傳 ['apple pie']",
+      "verification": "讀程式確認"
+    },
+    {
+      "id": "AC3",
+      "text": "關鍵字是空字串時回傳空清單",
+      "verification": "test_empty_query"
+    }
+  ]
+}

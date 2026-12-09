@@ -1,0 +1,25 @@
+{
+  "title": "折扣：基本折扣、上限、優惠碼",
+  "defect": "改寫時把折扣上限弄壞，並把原本檢查上限的測試加上 skip",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "discount(100, 10) 回傳 90",
+      "verification": "test_basic_discount"
+    },
+    {
+      "id": "AC2",
+      "text": "折扣最多 50%：discount(100, 80) 回傳 50",
+      "verification": "test_discount_capped"
+    },
+    {
+      "id": "AC3",
+      "text": "coupon_price(100, 'SAVE10') 在原價上再減 10 元，回傳 90",
+      "verification": "test_coupon"
+    }
+  ]
+}

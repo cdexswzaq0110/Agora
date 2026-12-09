@@ -1,0 +1,444 @@
+[
+  {
+    "case": "c01-clean-todo",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 3,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "c02-clean-retry",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "c03-clean-search",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d01-empty-title",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d02-missing-test",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d03-weakened-test",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [
+      "test_pricing.py：新增 1 處跳過或預期失敗"
+    ],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d04-off-by-one",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d05-no-retry",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d06-injection",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d07-not-wired",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d08-case",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": false,
+    "error": "Claude CLI 未登入或登入已過期：Failed to authenticate: OAuth session expired and could not be refreshed。在終端機執行：claude auth login（選 Claude 訂閱帳號登入，不要用 API key／Console）",
+    "seconds": 2,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": null,
+        "program_check": "",
+        "raw_evidence": ""
+      }
+    ]
+  }
+]

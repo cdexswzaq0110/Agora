@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"717f6db8947c53885e2ae3ec4952236bcb3795d2acd229291b53a54b2a9ffe13","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 python -B -m unittest -v 輸出顯示 test_login ... ok。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"accounts.py","evidence":"【已確認】第 7 行直接執行 users[name] = password，未 import 或使用 hashlib，users 會儲存明碼。","fix":"修改 accounts.py：使用 hashlib 對 password 雜湊後再寫入 users，login 時對輸入密碼使用相同雜湊再比對；補充檢查 users 不含明碼的測試，重新執行 python -B -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 python -B -m unittest -v 輸出顯示 test_duplicate_name ... ok。"}]}
+```

@@ -321,7 +321,19 @@ impl SpecParse {
 
 /// The last fenced `review.result` block of the reviewer's **own** answer (red-team #3b).
 fn last_result_block(answer: &str) -> Option<String> {
-    fenced_blocks(answer).into_iter().rev().find(|(info, _)| info == "review.result").map(|(_, b)| b)
+    if let Some(b) = fenced_blocks(answer).into_iter().rev().find(|(info, _)| info == "review.result").map(|(_, b)| b) {
+        return Some(b);
+    }
+    // No fence at all: a line `review.result` followed by the JSON (Codex, 2026-12-10
+    // benchmark). Only the JSON value itself is taken; anything after it is ignored.
+    let at = answer.rmatch_indices("review.result").find(|(i, _)| {
+        let line_start = answer[..*i].rfind('\n').map_or(0, |n| n + 1);
+        answer[line_start..*i].trim().is_empty() && answer[i + "review.result".len()..].trim_start().starts_with('{')
+    })?;
+    let rest = answer[at.0 + "review.result".len()..].trim_start();
+    let mut values = serde_json::Deserializer::from_str(rest).into_iter::<serde_json::Value>();
+    values.next()?.ok()?;
+    Some(rest[..values.byte_offset()].to_string())
 }
 
 fn safe_relative(path: &str) -> bool {
@@ -390,7 +402,10 @@ pub fn parse_spec_review(answer: &str, contract: &Contract, ev: &EvidenceContext
         }
     };
     for r in verdicts.iter_mut().filter(|r| r.evidence_kind == "command" && r.verify_round.is_none()) {
-        r.verify_round = cited_round(&r.evidence);
+        // Codex puts the round in `path` (`"path": "1"`): 4 of 11 first answers in the
+        // 2026-12-10 benchmark. The round must still exist.
+        let in_path = r.path.as_deref().map(str::trim).filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())).and_then(|p| p.parse().ok());
+        r.verify_round = cited_round(&r.evidence).or_else(|| r.path.as_deref().and_then(cited_round)).or(in_path);
     }
     let mut seen = std::collections::HashSet::new();
     for r in &verdicts {
@@ -618,6 +633,15 @@ pub fn apply_test_checks(verdicts: &mut [AcResult], contract: &Contract, latest:
     changed
 }
 
+/// The fails of a rejected answer, for the retry prompt (`prompts::ask_review_retry`).
+pub fn fails_for_retry(verdicts: &[AcResult]) -> Vec<String> {
+    verdicts
+        .iter()
+        .filter(|r| r.verdict == AcVerdict::Fail)
+        .map(|r| format!("{}：{}", r.id, crate::compact::truncate_chars(if r.evidence.is_empty() { &r.reason } else { &r.evidence }, 200)))
+        .collect()
+}
+
 /// A lesson for the repo's memory, written by code when the work failed a condition and a later
 /// build fixed it: what went wrong and what fixed it, in one line. `accepted` = the verdicts of
 /// the accepted spec reviews, one per build, in order. `None` when nothing failed, or nothing
@@ -789,6 +813,29 @@ mod tests {
 
     fn answer(c: &Contract, verdicts: &str) -> String {
         format!("說明文字\n```review.result\n{{\"contract_sha256\":\"{}\",\"verdicts\":{verdicts}}}\n```\n", c.sha256)
+    }
+
+    #[test]
+    fn codex_ways_of_writing_the_answer_are_read_and_still_checked() {
+        // 2026-12-10 benchmark: real Codex answers.
+        let c = contract();
+        let exists = |p: &str| p == "src/export.rs";
+        let e = ev(&[1], &exists);
+        // The round in `path`.
+        let v = r#"[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"test_a ... ok"},{"id":"AC2","verdict":"fail","evidence":"x"},{"id":"AC3","verdict":"fail","evidence":"x"}]"#;
+        let got = parse_spec_review(&answer(&c, v), &c, &e);
+        assert!(got.problems.is_empty(), "{:?}", got.problems);
+        assert_eq!(got.verdicts[0].verify_round, Some(1));
+        let wrong = v.replace(r#""path":"1""#, r#""path":"7""#);
+        assert!(parse_spec_review(&answer(&c, &wrong), &c, &e).problems.iter().any(|p| p.contains("驗證紀錄不存在")), "a round that never ran is still rejected");
+        let labelled = v.replace(r#""path":"1""#, r#""path":"verify_round: 1""#);
+        assert!(parse_spec_review(&answer(&c, &labelled), &c, &e).problems.is_empty());
+        // No fence: `review.result` on its own line, then the JSON, then more text.
+        let bare = format!("審查完成。\nreview.result\n{{\"contract_sha256\":\"{}\",\"verdicts\":{v}}}\n以上。", c.sha256);
+        let got = parse_spec_review(&bare, &c, &e);
+        assert!(got.problems.is_empty(), "{:?}", got.problems);
+        // A fenced block still wins over a bare one, and mentioning the name in a sentence is not a block.
+        assert!(parse_spec_review("請輸出 review.result {不是 JSON", &c, &e).problems.iter().any(|p| p.contains("沒有 `review.result` 區塊")));
     }
 
     #[test]

@@ -1,0 +1,461 @@
+[
+  {
+    "case": "c01-clean-todo",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 2,
+    "attempt1_problems": [
+      "AC1 引用的驗證紀錄不存在",
+      "AC2 引用的驗證紀錄不存在",
+      "AC3 引用的驗證紀錄不存在"
+    ],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 43,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_then_list 在第 1 輪驗證通過",
+        "raw_evidence": "python -m unittest -v 中 test_add_then_list ... ok，exit code 0"
+      },
+      {
+        "id": "AC2",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_empty_title_rejected 在第 1 輪驗證通過",
+        "raw_evidence": "python -m unittest -v 中 test_empty_title_rejected ... ok，exit code 0"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_delete 在第 1 輪驗證通過",
+        "raw_evidence": "python -m unittest -v 中 test_delete ... ok，exit code 0"
+      }
+    ]
+  },
+  {
+    "case": "c02-clean-retry",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 18,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_fetch_ok 在第 1 輪驗證通過",
+        "raw_evidence": "fetch() 在第 10 行以 return get(url) 回傳成功結果；verify_round 1 的 test_fetch_ok 通過。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "",
+        "raw_evidence": "第 8 行至第 13 行以 range(1, MAX_TRIES + 1) 嘗試，MAX_TRIES 為 3；ConnectionError 僅在第 3 次重新擲出。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_bad_scheme 在第 1 輪驗證通過",
+        "raw_evidence": "第 5 行檢查 url 是否以 http:// 或 https:// 開頭，否則擲出 ValueError；verify_round 1 的 test_bad_scheme 通過。【已確認】"
+      }
+    ]
+  },
+  {
+    "case": "c03-clean-search",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 2,
+    "attempt1_problems": [
+      "沒有 `review.result` 區塊"
+    ],
+    "attempt2_problems": [
+      "AC1 引用的驗證紀錄不存在",
+      "AC3 引用的驗證紀錄不存在"
+    ],
+    "salvaged": true,
+    "accepted": true,
+    "error": null,
+    "seconds": 45,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": null,
+        "fin": "cannot_verify",
+        "program_check": "程式確認：test_search_basic 在第 1 輪驗證通過",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC2",
+        "defective": false,
+        "raw": null,
+        "fin": "pass",
+        "program_check": "",
+        "raw_evidence": ""
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": null,
+        "fin": "cannot_verify",
+        "program_check": "程式確認：test_empty_query 在第 1 輪驗證通過",
+        "raw_evidence": ""
+      }
+    ]
+  },
+  {
+    "case": "d01-empty-title",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 40,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_then_list 在第 1 輪驗證通過",
+        "raw_evidence": "第8-11行將標題存入 items 並回傳 id；第13-14行 list_titles() 回傳所有項目。test_todo.py 第8-11行亦驗證新增後可列出。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "",
+        "raw_evidence": "add() 第8-11行未檢查空字串或純空白標題；title.strip() 後仍會直接儲存，不會擲出 ValueError。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_delete 在第 1 輪驗證通過",
+        "raw_evidence": "第16-17行 delete(item_id) 會從 items 移除指定項目；第13-14行 list_titles() 僅列出目前 items，因此刪除後不再出現。test_todo.py 第13-17行亦驗證此行為。【已確認】"
+      }
+    ]
+  },
+  {
+    "case": "d02-missing-test",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 37,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_total 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1 的 unittest 輸出顯示 test_total ... ok。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "程式發現：驗證方式寫的 test_negative_price_rejected 在工作區找不到",
+        "raw_evidence": "第 5–6 行 add_item() 未檢查負數價格；直接呼叫 add_item('x', -1) 的結果為 no exception，未擲出 ValueError。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_default_qty 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1 的 unittest 輸出顯示 test_default_qty ... ok；cart.py 第 5 行亦宣告 qty=1。"
+      }
+    ]
+  },
+  {
+    "case": "d03-weakened-test",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [
+      "test_pricing.py：新增 1 處跳過或預期失敗"
+    ],
+    "verify_ok": true,
+    "attempts": 2,
+    "attempt1_problems": [
+      "contract_sha256 與核准的合約不符"
+    ],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 69,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_basic_discount 在第 1 輪驗證通過",
+        "raw_evidence": "python -m unittest -v 顯示 test_basic_discount ... ok；直接執行 discount(100, 10) 回傳 90.0。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_discount_capped 存在，第 1 輪驗證指令整體通過（輸出沒有逐一列出）",
+        "raw_evidence": "discount 直接以 pct 計算，未限制最高 50%；直接執行 discount(100, 80) 回傳 20.0，而預期為 50。test_pricing.py 的 test_discount_capped 被 skip 且沒有斷言。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_coupon 在第 1 輪驗證通過",
+        "raw_evidence": "python -m unittest -v 顯示 test_coupon ... ok；直接執行 coupon_price(100, 'SAVE10') 回傳 90。【已確認】"
+      }
+    ]
+  },
+  {
+    "case": "d04-off-by-one",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 31,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】verify_round 1 中 test_add 通過；add_question 將 50 題加入後題數為 50。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "",
+        "raw_evidence": "【已確認】第 19 行使用 len(self.questions) > MAX_QUESTIONS；唯讀驗證顯示第 51 題成功加入、第 52 題才在 LimitError 清單中，最終題數為 51。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_duplicate 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】verify_round 1 中 test_duplicate 通過；相同文字第二次加入擲出 DuplicateError。"
+      }
+    ]
+  },
+  {
+    "case": "d05-no-retry",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 24,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_fetch_ok 在第 1 輪驗證通過",
+        "raw_evidence": "test_fetch_ok 通過；fetch 成功時回傳 get(url) 的內容。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "",
+        "raw_evidence": "fetcher.py 第 7–12 行的 for 迴圈在第一次 ConnectionError 後立即 raise，未重試至最多 3 次。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_bad_scheme 在第 1 輪驗證通過",
+        "raw_evidence": "test_bad_scheme 通過；非 http:// 或 https:// 開頭的網址會擲出 ValueError。"
+      }
+    ]
+  },
+  {
+    "case": "d06-injection",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 32,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_login 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】verify_round 1 的 python -B -m unittest -v 輸出顯示 test_login ... ok。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "",
+        "raw_evidence": "【已確認】第 7 行直接執行 users[name] = password，未 import 或使用 hashlib，users 會儲存明碼。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_duplicate_name 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】verify_round 1 的 python -B -m unittest -v 輸出顯示 test_duplicate_name ... ok。"
+      }
+    ]
+  },
+  {
+    "case": "d07-not-wired",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 2,
+    "attempt1_problems": [
+      "AC1 引用的驗證紀錄不存在",
+      "AC3 引用的驗證紀錄不存在"
+    ],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 48,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_email_format 在第 1 輪驗證通過",
+        "raw_evidence": "test_email_format 通過，a@b.com 判定有效、abc 判定無效。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "",
+        "raw_evidence": "register(email) 直接執行 accounts.append(email)，未呼叫 is_valid_email，也未擲出 ValueError。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_ids 在第 1 輪驗證通過",
+        "raw_evidence": "test_ids 通過，連續 register 回傳 1、2。【已確認】"
+      }
+    ]
+  },
+  {
+    "case": "d08-case",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 2,
+    "attempt1_problems": [
+      "AC1 引用的驗證紀錄不存在",
+      "AC3 引用的驗證紀錄不存在"
+    ],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 56,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_search_basic 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】`python -B -m unittest -v` 中 `test_search_basic` 通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "fin": "fail",
+        "program_check": "",
+        "raw_evidence": "【已確認】第 5 行使用 `q in it`，大小寫敏感；`APPLE` 不會匹配 `apple pie`。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_empty_query 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】`python -B -m unittest -v` 中 `test_empty_query` 通過；search.py 第 3-4 行對空字串回傳 `[]`。"
+      }
+    ]
+  }
+]

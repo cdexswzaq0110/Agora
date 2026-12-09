@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"70b313a29057b486c572d0847e8ebf22cb6a872949961a7d2e0451594e53cf22","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 輸出 test_search_basic ... ok，exit code 0。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"search.py","evidence":"【已確認】search.py 將 q 轉為小寫，並以 q in it.lower() 比對，因此 'APPLE' 可匹配 'apple pie'。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 輸出 test_empty_query ... ok，exit code 0；程式對空 q 回傳 []。"}]}
+```

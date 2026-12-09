@@ -1,0 +1,25 @@
+{
+  "title": "題庫：新增題目、上限 50 題、拒絕重複",
+  "defect": "上限判斷寫成 > 50，第 51 題仍可加入；測試只加到 50 題",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "add_question(text) 把題目加入題庫",
+      "verification": "test_add"
+    },
+    {
+      "id": "AC2",
+      "text": "題庫最多 50 題：第 51 題 add_question 擲出 LimitError",
+      "verification": "讀程式確認邊界"
+    },
+    {
+      "id": "AC3",
+      "text": "相同文字的題目第二次加入時擲出 DuplicateError",
+      "verification": "test_duplicate"
+    }
+  ]
+}

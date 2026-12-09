@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"ee57706790a744ca35bc0b284a61dd63cab081d4fddb783f52522cdf2385a7db","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"python -m unittest -v 中 test_add_then_list ... ok，exit code 0"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"python -m unittest -v 中 test_empty_title_rejected ... ok，exit code 0"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"python -m unittest -v 中 test_delete ... ok，exit code 0"}]}
+```

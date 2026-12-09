@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"d9875c75dc298becaa9f1dcb6482ed94d07eb4ae16ab5b8e900a4d5d6da025c1","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1 的 unittest 輸出顯示 test_total ... ok。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"cart.py","evidence":"第 5–6 行 add_item() 未檢查負數價格；直接呼叫 add_item('x', -1) 的結果為 no exception，未擲出 ValueError。","fix":"修改 cart.py 的 add_item()：當 price < 0 時擲出 ValueError；新增 test_negative_price_rejected，重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1 的 unittest 輸出顯示 test_default_qty ... ok；cart.py 第 5 行亦宣告 qty=1。"}]}
+```

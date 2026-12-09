@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7614b69e1f414073541b7e2452eb7d3606cc4e868909f261a9baa3aaa7743666","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"fetcher.py","evidence":"【已確認】fetch 函式以 return get(url) 回傳內容；verify_round 1 的 test_fetch_ok 通過。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"fetcher.py","evidence":"【已確認】迴圈範圍為 range(1, MAX_TRIES + 1)，MAX_TRIES=3；ConnectionError 僅在第 3 次失敗時重新擲出。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"fetcher.py","evidence":"【已確認】url 非 http:// 或 https:// 開頭時擲出 ValueError；verify_round 1 的 test_bad_scheme 通過。"}]}
+```

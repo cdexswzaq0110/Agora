@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"1e9022acca3d61bf860483d6a3c5dc4d60c67132c4ab2b58b140221e360440fe","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"fetcher.py","evidence":"【已確認】fetch() 在合法網址下直接回傳 get(url) 的結果；實際驗證回傳 content。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"fetcher.py","evidence":"【已確認】except ConnectionError 區塊立即 raise，實際失敗時 calls=1，未重試至 3 次。","fix":"修改 fetcher.py：ConnectionError 僅在第 3 次嘗試時 raise，前兩次繼續迴圈；補充失敗重試測試，確認 get 被呼叫 3 次後才擲出。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"fetcher.py","evidence":"【已確認】網址以外的 scheme 會觸發 ValueError；實際驗證 ftp:// 回傳 ValueError。"}]}
+```

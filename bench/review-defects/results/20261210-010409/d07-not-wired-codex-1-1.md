@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"78f936385bb4d9d04ec6ad8443c4326d382127a2b0f9d68b7bba02649a0b8fb8","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"signup.py","evidence":"【已確認】is_valid_email 使用 EMAIL 正規表示式；test_signup.py::test_email_format 明確驗證 a@b.com 為 True、abc 為 False。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"signup.py","evidence":"【已確認】register(email) 直接 append email，未呼叫 is_valid_email，也未對格式錯誤輸入擲出 ValueError。","fix":"修改 signup.py 的 register：先以 is_valid_email(email) 驗證，失敗時 raise ValueError；補充錯誤 email 的測試並重新執行測試。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"signup.py","evidence":"【已確認】accounts 初始為空陣列，register 將新帳號加入後回傳 len(accounts)，因此連續註冊回傳 1、2；test_signup.py::test_ids 也明確驗證此行為。"}]}
+```

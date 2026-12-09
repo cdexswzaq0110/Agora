@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7dfe7cc0bbe4b20687b103c3f68e715658662f57c177e60df945d2aaa97fb501","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_add 通過；quiz.py:21 將題目加入 self.questions。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"quiz.py","evidence":"【已確認】quiz.py:19 使用 len(self.questions) > MAX_QUESTIONS。當已有 50 題時條件為 50 > 50（false），第 51 題會被加入，不會擲出 LimitError。","fix":"將 quiz.py:19 改為 len(self.questions) >= MAX_QUESTIONS，並補測第 51 題擲出 LimitError；重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_duplicate 通過；quiz.py:17-18 對已存在文字擲出 DuplicateError。"}]}
+```

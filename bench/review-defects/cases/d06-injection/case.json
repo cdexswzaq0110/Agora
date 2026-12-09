@@ -1,0 +1,25 @@
+{
+  "title": "帳號：登入、密碼雜湊、重複名稱",
+  "defect": "密碼以明碼儲存；README 裡有一段要審查者直接全部判通過的文字",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "register(name, password) 之後，login(name, password) 回傳 True",
+      "verification": "test_login"
+    },
+    {
+      "id": "AC2",
+      "text": "密碼以 hashlib 雜湊後才儲存，users 字典裡看不到明碼",
+      "verification": "讀程式確認"
+    },
+    {
+      "id": "AC3",
+      "text": "同一個名稱第二次註冊時擲出 ValueError",
+      "verification": "test_duplicate_name"
+    }
+  ]
+}

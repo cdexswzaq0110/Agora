@@ -354,10 +354,7 @@ impl Runner {
             let weakened = self.weakened_tests().await;
             if !weakened.is_empty() {
                 self.note(NoteLevel::Guard, format!("程式發現這次改動可能把測試改弱：{}。已交給規格審查者判斷是否合理。", weakened.join("；"))).await;
-                spec_ask.push_str(&format!(
-                    "\n\n程式比對改動，發現測試可能被改弱（刪掉斷言或測試、新增跳過、刪除測試檔）：\n{}\n逐一判斷是否合理（例如對應的功能本來就被移除）。如果是為了讓測試通過而改弱，受影響的條件判 fail，fix 寫「還原測試並修正程式」。",
-                    weakened.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")
-                ));
+                spec_ask.push_str(&prompts::weakened_tests_note(&weakened));
             }
             if !waived.is_empty() {
                 spec_ask.push_str(&format!("\n\n使用者已確認 {} 算通過：這幾條直接判 pass，evidence_kind 用 doc，evidence 寫「使用者確認」，不必再查。", waived.join("、")));
@@ -477,20 +474,8 @@ impl Runner {
             let ask = if attempt == 1 {
                 ask.to_string()
             } else {
-                let rounds: Vec<String> = self.ctl.record.lock().await.verify_runs.iter().map(|v| v.round.to_string()).collect();
-                let fails = if rejected_fails.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        "\n上一個回覆判定**不通過**的條件（判定本身沒有被拒收）：\n{}\n這次若改判通過，evidence 必須說明上次的理由為什麼不成立。",
-                        rejected_fails.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n")
-                    )
-                };
-                format!(
-                    "{ask}\n\n上一個回覆被程式拒收，原因：\n{}\n請修正這些問題後重新輸出完整的 review.result：`path` 寫工作區裡真的存在的相對路徑（多個檔案用逗號分隔，可以加 :行號）；`verify_round` 是 JSON 欄位，只能是 {}。{fails}",
-                    rejected.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n"),
-                    if rounds.is_empty() { "（這次沒有驗證紀錄，不要用 command）".to_string() } else { rounds.join("、") }
-                )
+                let rounds: Vec<u32> = self.ctl.record.lock().await.verify_runs.iter().map(|v| v.round).collect();
+                prompts::ask_review_retry(ask, &rejected, &rounds, &rejected_fails)
             };
             // Minimal context: no transcript (red-team #7) — the reviewer reads the work itself.
             let t = self.turn(self.plan(reviewer, Role::Reviewer, round, ask, Access::ReadOnly).with_skills(skills::skills_for(None, if stage == ReviewStage::Spec { Op::SpecReview } else { Op::QualityReview })), 0).await?;
@@ -511,12 +496,7 @@ impl Runner {
                     salvaged = Some(format!("規格審查第 2 次回覆仍有證據查不到：{}；其餘判定照常採用。", s.problems.join("；")));
                     (ReviewOutcome::Accepted, s.problems, s.verdicts, vec![])
                 } else {
-                    rejected_fails = parsed
-                        .verdicts
-                        .iter()
-                        .filter(|r| r.verdict == crate::review::AcVerdict::Fail)
-                        .map(|r| format!("{}：{}", r.id, compact::truncate_chars(if r.evidence.is_empty() { &r.reason } else { &r.evidence }, 200)))
-                        .collect();
+                    rejected_fails = crate::review::fails_for_retry(&parsed.verdicts);
                     (ReviewOutcome::Rejected, parsed.problems, parsed.verdicts, vec![])
                 }
             } else {

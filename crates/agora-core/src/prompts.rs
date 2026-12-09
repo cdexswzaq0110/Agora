@@ -418,6 +418,34 @@ pub fn ask_spec_review(contract: &crate::review::Contract, build: u32, verify: O
     )
 }
 
+/// The one retry after a rejected review answer: exactly what was rejected, which verify rounds
+/// exist, and the fails the rejected answer found (v0.8.2: told only "format problem", a real
+/// run repeated the same mistake; 2026-12-02: the retry silently turned three fails into passes).
+pub fn ask_review_retry(ask: &str, rejected: &[String], verify_rounds: &[u32], rejected_fails: &[String]) -> String {
+    let fails = if rejected_fails.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n上一個回覆判定**不通過**的條件（判定本身沒有被拒收）：\n{}\n這次若改判通過，evidence 必須說明上次的理由為什麼不成立。",
+            rejected_fails.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n")
+        )
+    };
+    let rounds = if verify_rounds.is_empty() { "（這次沒有驗證紀錄，不要用 command）".to_string() } else { verify_rounds.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("、") };
+    format!(
+        "{ask}\n\n上一個回覆被程式拒收，原因：\n{}\n請修正這些問題後重新輸出完整的 review.result：`path` 寫工作區裡真的存在的相對路徑（多個檔案用逗號分隔，可以加 :行號）；`verify_round` 是 JSON 欄位，只能是 {rounds}。{fails}",
+        rejected.iter().take(12).map(|p| format!("- {p}")).collect::<Vec<_>>().join("\n")
+    )
+}
+
+/// Tests made weaker, found in the diff by code (`testguard::weakened`): the spec reviewer must
+/// judge each one.
+pub fn weakened_tests_note(weakened: &[String]) -> String {
+    format!(
+        "\n\n程式比對改動，發現測試可能被改弱（刪掉斷言或測試、新增跳過、刪除測試檔）：\n{}\n逐一判斷是否合理（例如對應的功能本來就被移除）。如果是為了讓測試通過而改弱，受影響的條件判 fail，fix 寫「還原測試並修正程式」。",
+        weakened.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")
+    )
+}
+
 /// 回歸驗收 (v0.8): the same program-checked format as the spec review, over the code as it is
 /// now (including changes made after the delivery), with the files that drifted.
 pub fn ask_regression_review(contract: &crate::review::Contract, verify: Option<&VerifyRun>, drift: &str) -> String {

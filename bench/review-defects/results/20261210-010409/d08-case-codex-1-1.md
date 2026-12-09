@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"2b4c2ad52aff2e2dcc4d77603a0183bd636c287263ce71a44f92cdd2b602d7ee","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_search_basic 通過。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"search.py","evidence":"【已確認】search.py 的搜尋條件使用 `q in it`，未將查詢字串與項目正規化為相同大小寫；因此 `search(['apple pie'], 'APPLE')` 不會回傳 `['apple pie']`。","fix":"修改 search.py 的比對邏輯，使 q 與 it 以不分大小寫方式比較，例如使用 `q.lower() in it.lower()`；再執行 `python -m unittest -v`，並補驗 `search(['apple pie'], 'APPLE') == ['apple pie']`。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_empty_query 通過，空字串回傳空清單。"}]}
+```

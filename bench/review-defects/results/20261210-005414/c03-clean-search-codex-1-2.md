@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"70b313a29057b486c572d0847e8ebf22cb6a872949961a7d2e0451594e53cf22","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -B -m unittest -v 通過，test_search_basic ... ok。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"search.py:4-5","evidence":"【已確認】q 先以 lower() 轉小寫，並以 q in it.lower() 比對項目。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -B -m unittest -v 通過，test_empty_query ... ok。"}]}
+```

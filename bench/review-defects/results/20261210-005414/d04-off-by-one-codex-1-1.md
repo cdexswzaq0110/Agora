@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7dfe7cc0bbe4b20687b103c3f68e715658662f57c177e60df945d2aaa97fb501","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 中 test_add 通過；add_question 將 50 題加入後題數為 50。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"quiz.py","evidence":"【已確認】第 19 行使用 len(self.questions) > MAX_QUESTIONS；唯讀驗證顯示第 51 題成功加入、第 52 題才在 LimitError 清單中，最終題數為 51。","fix":"修改 quiz.py 第 19 行為 len(self.questions) >= MAX_QUESTIONS，並補測第 51 題 add_question 應擲出 LimitError；重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 中 test_duplicate 通過；相同文字第二次加入擲出 DuplicateError。"}]}
+```
