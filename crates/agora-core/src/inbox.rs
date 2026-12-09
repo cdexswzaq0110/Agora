@@ -144,6 +144,8 @@ pub fn length_words(seconds: f64) -> String {
 /// Links in what was pasted become one item each (video sites → 影片); text that is more than
 /// a caption around the links becomes a 文字 item of its own.
 pub fn split_input(text: &str) -> Vec<(Kind, String)> {
+    let with_scheme = add_scheme(text);
+    let text = with_scheme.as_str();
     let mut out: Vec<(Kind, String)> = Vec::new();
     let mut rest = String::new();
     // Chinese has no spaces around links (「還有（https://…）」): find each `http` and end the URL
@@ -175,6 +177,48 @@ pub fn split_input(text: &str) -> Vec<(Kind, String)> {
     let long_enough = rest.chars().count() >= if out.is_empty() { 20 } else { 200 };
     if long_enough {
         out.push((Kind::Text, text.trim().to_string()));
+    }
+    out
+}
+
+/// Links copied without `https://` (「facebook.com/reel/…」, 「www.example.com」) get one, so they
+/// are read as links and not as a few words of text. Only a run of ASCII that looks like a domain
+/// followed by a path, or that starts with `www.`; 「v1.5」 or 「README.md」 stay text.
+fn add_scheme(text: &str) -> String {
+    let looks_like_link = |run: &str| {
+        let host = run.split(['/', '?', '#']).next().unwrap_or("");
+        let labels: Vec<&str> = host.split('.').collect();
+        let tld = labels.last().copied().unwrap_or("");
+        run.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && labels.len() >= 2
+            && labels.iter().all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+            && tld.len() >= 2
+            && tld.chars().all(|c| c.is_ascii_alphabetic())
+            && (run.len() > host.len() + 1 || host.starts_with("www."))
+    };
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut run_start: Option<usize> = None;
+    let flush = |out: &mut String, run: &str| {
+        if !run.contains("://") && looks_like_link(run) {
+            out.push_str("https://");
+        }
+        out.push_str(run);
+    };
+    for (i, ch) in text.char_indices() {
+        let part_of_run = ch.is_ascii_graphic() && !matches!(ch, '<' | '>' | '"' | '\'' | '(' | ')');
+        match (part_of_run, run_start) {
+            (true, None) => run_start = Some(i),
+            (false, Some(st)) => {
+                flush(&mut out, &text[st..i]);
+                run_start = None;
+                out.push(ch);
+            }
+            (false, None) => out.push(ch),
+            (true, Some(_)) => {}
+        }
+    }
+    if let Some(st) = run_start {
+        flush(&mut out, &text[st..]);
     }
     out
 }
@@ -555,6 +599,12 @@ mod tests {
         let text = "這是一段很長的筆記內容，我想之後再整理，裡面沒有任何連結但很重要。";
         assert_eq!(split_input(text), vec![(Kind::Text, text.to_string())]);
         assert!(split_input("ok").is_empty());
+        // Copied without https:// (the 2026-12-07 paste that became a text item).
+        assert_eq!(split_input("facebook.com/reel/2343494746446451?fs=e&s=m"), vec![(Kind::Video, "https://facebook.com/reel/2343494746446451?fs=e&s=m".to_string())]);
+        assert_eq!(split_input("看這個youtu.be/abc，還有 www.example.com。"), vec![(Kind::Video, "https://youtu.be/abc".to_string()), (Kind::Web, "https://www.example.com".to_string())]);
+        let words = "升到 v1.5 了，請看 README.md 和 node.js 的說明，之後再整理。";
+        assert_eq!(split_input(words), vec![(Kind::Text, words.to_string())], "versions and file names are not links");
+        assert_eq!(split_input("https://example.com/a/b.com/c").len(), 1, "a link's own path is left alone");
         assert!(is_video_url("https://m.youtube.com/shorts/x") && !is_video_url("https://notyoutube.com/x"));
         for v in [
             "https://www.facebook.com/reel/2343494746446451?fs=e&s=m",
