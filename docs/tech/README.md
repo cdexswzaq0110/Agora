@@ -26,6 +26,7 @@
 | 17 | [交付之後的維護](17-maintenance.md) | 交付紀錄怎麼建立與寫進程式庫、功能線、待辦從哪來、回歸驗收、漂移與影響分析 |
 | 18 | [定位與客觀評分](18-positioning-and-assessment.md) | Agora 是 agent 還是 harness、九個面向的評分與證據、怎麼把分數拉上來 |
 | 20 | [稍後看：網址、圖片、影片 → Obsidian 筆記](20-inbox-obsidian.md) | 程式先讀（網頁、yt-dlp 字幕、ffmpeg 畫面），模型整理成重點，依分類寫進 Obsidian 筆記庫；手機分享 |
+| 21 | [大 agent 調度小 agent](21-agent-hierarchy.md) | 程式當管理者、每次 CLI 呼叫是一個小 agent；派工單、平行與迴圈；權限與上下文；怎麼減少幻覺與真實紀錄的數據 |
 | 19 | [Docker 封裝與網路安全](19-docker-and-security.md) | 來源 IP 白名單、裝置閒置失效、QR 網址自動更新；Docker 草稿（管理權杖、只發布到本機） |
 | — | [講解指南](presentation-guide.md) | 30 秒、3 分鐘、10 分鐘的講法，示範腳本，常見問答 |
 

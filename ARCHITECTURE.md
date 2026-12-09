@@ -58,6 +58,8 @@ flowchart TB
 10. **審查結論由程式判定**（v0.6，參考 review-bridge）：驗收條件在核准時由程式切出並封存；審查者逐條回覆、附證據，程式拒收不完整或沒證據的回覆；版本指紋確認審查的就是驗證的那一版；方法論（skill）由 Agora 依階段確定性注入並留下收據（[15](docs/tech/15-review-and-skills.md)）。
 11. **離線可測**：`MockProvider` 是確定性的。五種模式、核准關卡、worktree、情報整理、信任模型、MCP，都能在不呼叫 CLI、不花額度的情況下測試。
 
+12. **程式當管理者，模型只當工作者**：下一步做什麼、叫哪個模型、給什麼權限都寫在程式裡；每個小 agent 是一次 CLI 呼叫，彼此只透過文件交接，重要的說法都要能被程式查證（[21](docs/tech/21-agent-hierarchy.md)）。
+
 ## 模組對照
 
 | 關注點 | 模組 | 文件 |
@@ -79,6 +81,7 @@ flowchart TB
 | 交付流程（需求分析、設計與分派、分工實作、驗收）、系統設計 SOP | `pipeline.rs`、`engine/modes.rs::deliver`、`harness/sd/` | [16](docs/tech/16-quick-presets-and-vscode.md) |
 | 審查救回、建議修法、接續（結果頁的回答）、非 git 資料夾的初始快照 | `review.rs::SpecParse::salvage`、`AcResult::fix_or_reason`、`engine/ops.rs::continue_deliver`、`engine/modes.rs::deliver_continued`、`git.rs::ensure_baseline` | [lessons/0021](docs/lessons/0021-review-parser-rejected-two-real-answers.md) |
 | VS Code 擴充 | `vscode/`、`scripts/package_vscode.py` | [16](docs/tech/16-quick-presets-and-vscode.md) |
+| 大 agent 調度小 agent（派工單、平行、迴圈、指派） | `engine/runner.rs::{TurnPlan, turn, parallel}`、`engine/modes.rs::{deliver, worker_for, acceptance_reviewer}` | [21](docs/tech/21-agent-hierarchy.md) |
 | 介面 | `web/js/*.js`、`web/app.css` | [11](docs/tech/11-frontend.md) |
 | 桌面外殼、MCP server | `src-tauri/src/main.rs`、`agora-server/src/bin/agora-mcp.rs` | [12](docs/tech/12-desktop-mobile-mcp.md) |
 
