@@ -489,7 +489,7 @@ impl Runner {
             let verify_rounds: Vec<u32> = self.ctl.record.lock().await.verify_runs.iter().map(|v| v.round).collect();
             let exists = |p: &str| wt.join(p).exists();
             let mut salvaged: Option<String> = None;
-            let (outcome, problems, verdicts, findings) = if !t.ok {
+            let (outcome, problems, mut verdicts, findings) = if !t.ok {
                 (ReviewOutcome::Failed, vec![t.error.clone().unwrap_or_default()], vec![], vec![])
             } else if fp_before != fp_after {
                 (ReviewOutcome::VersionChanged, vec!["審查期間工作區有變動，這次審查不採計".into()], vec![], vec![])
@@ -518,6 +518,16 @@ impl Runner {
                 let o = if parsed.problems.is_empty() { ReviewOutcome::Accepted } else { ReviewOutcome::Rejected };
                 (o, parsed.problems, vec![], parsed.findings)
             };
+            // A condition that names a test: the program looks for that test itself.
+            if stage == ReviewStage::Spec && outcome == ReviewOutcome::Accepted {
+                let latest = self.ctl.record.lock().await.verify_runs.last().cloned();
+                let root = wt.clone();
+                let in_code = move |name: &str| tree_contains(&root, name);
+                let changed = crate::review::apply_test_checks(&mut verdicts, contract, latest.as_ref().map(|v| (v.round, v.ok, v.output_tail.as_str())), &in_code);
+                if !changed.is_empty() {
+                    self.note(NoteLevel::Guard, format!("程式核對驗收條件寫的測試：{}", changed.join("；"))).await;
+                }
+            }
             let rec = ReviewRecord {
                 round,
                 stage,
@@ -1248,3 +1258,37 @@ AC2：匯出
         );
     }
 }
+
+/// Does any text file of the work tree contain `needle` (a test name)? Skips dependency and
+/// build folders; stops after 20 000 files or 2 MB per file.
+fn tree_contains(root: &std::path::Path, needle: &str) -> bool {
+    const SKIP: &[&str] = &[".git", "node_modules", "target", ".venv", "venv", "__pycache__", "dist", "build", ".next"];
+    let mut stack = vec![root.to_path_buf()];
+    let mut seen = 0usize;
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().into_owned();
+            match e.file_type() {
+                Ok(t) if t.is_dir() => {
+                    if !SKIP.contains(&name.as_str()) {
+                        stack.push(p);
+                    }
+                }
+                Ok(t) if t.is_file() => {
+                    seen += 1;
+                    if seen > 20_000 {
+                        return false;
+                    }
+                    if e.metadata().is_ok_and(|m| m.len() <= 2_000_000) && std::fs::read(&p).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle.as_bytes())) {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    false
+}
+

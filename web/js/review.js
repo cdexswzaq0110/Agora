@@ -51,7 +51,7 @@ function acceptanceRows(contract, verdicts, refused, none) {
       const [label, shape] = VERDICT[v.verdict] || VERDICT.cannot_verify;
       const tag = refused ? '（未採用）' : '';
       const fix = v.verdict === 'fail' || v.verdict === 'cannot_verify' ? `<p class="fix-suggest"><b>建議修法</b>${esc(v.fix || '審查者沒有另外寫修法：照上面的理由修正，並補上對應的測試。')}</p>` : '';
-      return { pass: v.verdict === 'pass', html: `<article class="acceptance-row result-${esc(v.verdict)}${refused ? ' unadopted' : ''}"><span class="result-shape" aria-hidden="true">${shape}</span><div><h3><code>${esc(c.id)}</code> ${esc(c.text)}</h3><p><b>${label}${tag}</b> · ${evidenceHtml(v)}</p>${fix}</div></article>` };
+      return { pass: v.verdict === 'pass', html: `<article class="acceptance-row result-${esc(v.verdict)}${refused ? ' unadopted' : ''}"><span class="result-shape" aria-hidden="true">${shape}</span><div><h3><code>${esc(c.id)}</code> ${esc(c.text)}</h3><p><b>${label}${tag}</b> · ${evidenceHtml(v)}</p>${v.program_check ? `<p class="hint program-check">${esc(v.program_check)}</p>` : ''}${fix}</div></article>` };
   });
   const open = rows.filter((r) => !r.pass);
   const passed = rows.filter((r) => r.pass);

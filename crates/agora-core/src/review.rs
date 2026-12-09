@@ -247,6 +247,10 @@ pub struct AcResult {
     /// the answer (`fix_or_reason` falls back to the reviewer's reason).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub fix: String,
+    /// What the program itself found for the condition's named test (`驗證：test_x`), when it
+    /// names one: run and passed, failed, present but not listed, or missing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub program_check: String,
 }
 
 impl AcResult {
@@ -516,6 +520,104 @@ pub fn parse_quality_review(answer: &str) -> QualityParse {
     out
 }
 
+// ------------------------------------------------------------------ named tests, checked by code
+
+/// The test names a condition's verification mentions: `test_empty`, `tests/a.py::test_x`,
+/// `TestCart.test_total`, `ac3_limit_test`. Prose such as 「手動確認」 names none.
+pub fn test_names(verification: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in verification.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '.' | '/' | '-'))) {
+        let t = raw.trim_matches(|c: char| matches!(c, '.' | ':' | '-' | '/'));
+        // The test itself, not the file it lives in (`tests/a.py::test_x` → `test_x`).
+        let name = t.rsplit("::").next().unwrap_or(t);
+        let name = if name.contains('/') || [".py", ".rs", ".js", ".ts", ".go", ".java"].iter().any(|x| name.ends_with(x)) { "" } else { name };
+        let name = name.rsplit('.').next().unwrap_or(name);
+        let low = name.to_ascii_lowercase();
+        let looks_like_test = low.starts_with("test") || low.ends_with("_test") || (name.ends_with("Test") && name.len() > 4) || low.contains("_test_");
+        if name.len() >= 5 && looks_like_test && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestSeen {
+    Passed,
+    Failed,
+    /// In the code, but the verify output does not list it (quiet runners such as `pytest -q`).
+    InCode,
+    Missing,
+}
+
+/// How one named test shows up: a line of the verify output that names it with a pass or fail
+/// mark, else whether the work tree contains it at all.
+pub fn test_seen(name: &str, output: &str, in_code: &dyn Fn(&str) -> bool) -> TestSeen {
+    let names_it = |line: &str| {
+        line.match_indices(name).any(|(i, _)| {
+            let before = line[..i].chars().next_back();
+            let after = line[i + name.len()..].chars().next();
+            !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') && !after.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+        })
+    };
+    let mut seen = None;
+    for line in output.lines().filter(|l| names_it(l)) {
+        let words: Vec<String> = line.split(|c: char| !c.is_alphanumeric()).map(|w| w.to_ascii_lowercase()).collect();
+        let has = |w: &str| words.iter().any(|x| x == w);
+        if has("failed") || has("fail") || has("error") || line.contains('✗') || line.contains('✕') {
+            return TestSeen::Failed;
+        }
+        if has("ok") || has("passed") || has("pass") || line.contains('✓') || line.contains('√') {
+            seen = Some(TestSeen::Passed);
+        }
+    }
+    seen.unwrap_or(if in_code(name) { TestSeen::InCode } else { TestSeen::Missing })
+}
+
+/// After an accepted spec review: check every condition that names a test against the latest
+/// verify run and the work tree. A pass resting on a test that failed becomes a fail; on a test
+/// that does not exist, 無法確認 — the reviewer's word is not enough (same rule as evidence).
+/// Returns one line per verdict that changed.
+pub fn apply_test_checks(verdicts: &mut [AcResult], contract: &Contract, latest: Option<(u32, bool, &str)>, in_code: &dyn Fn(&str) -> bool) -> Vec<String> {
+    let mut changed = Vec::new();
+    for r in verdicts.iter_mut() {
+        let Some(c) = contract.criteria.iter().find(|c| c.id == r.id) else { continue };
+        let names = test_names(&c.verification);
+        if names.is_empty() {
+            continue;
+        }
+        let (round, ok, output) = latest.unwrap_or((0, false, ""));
+        let seen: Vec<(String, TestSeen)> = names.iter().map(|n| (n.clone(), test_seen(n, output, in_code))).collect();
+        let list = |s: TestSeen| seen.iter().filter(|(_, x)| *x == s).map(|(n, _)| n.as_str()).collect::<Vec<_>>().join("、");
+        let failed = list(TestSeen::Failed);
+        let missing = list(TestSeen::Missing);
+        if !failed.is_empty() {
+            r.program_check = format!("程式發現：第 {round} 輪驗證輸出裡 {failed} 失敗");
+            if r.verdict != AcVerdict::Fail {
+                r.verdict = AcVerdict::Fail;
+                r.reason = r.program_check.clone();
+                r.fix = format!("修正程式，讓 {failed} 通過；不要改弱測試");
+                changed.push(format!("{}：{failed} 在驗證輸出裡失敗，改判不通過", r.id));
+            }
+        } else if !missing.is_empty() {
+            r.program_check = format!("程式發現：驗證方式寫的 {missing} 在工作區找不到");
+            if r.verdict == AcVerdict::Pass {
+                r.verdict = AcVerdict::CannotVerify;
+                r.reason = r.program_check.clone();
+                r.fix = format!("補上 {missing} 這個測試，並讓驗證指令執行它");
+                changed.push(format!("{}：找不到 {missing}，改列為無法確認", r.id));
+            }
+        } else if seen.iter().all(|(_, s)| *s == TestSeen::Passed) {
+            r.program_check = format!("程式確認：{} 在第 {round} 輪驗證通過", list(TestSeen::Passed));
+        } else if latest.is_some() && ok {
+            r.program_check = format!("程式確認：{} 存在，第 {round} 輪驗證指令整體通過（輸出沒有逐一列出）", names.join("、"));
+        } else {
+            r.program_check = format!("{} 存在，但最近一次驗證沒有通過", names.join("、"));
+        }
+    }
+    changed
+}
+
 /// What the spec verdicts mean for the build loop.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpecOutcome {
@@ -728,7 +830,7 @@ mod tests {
         assert!(q.problems.is_empty());
         assert_eq!(q.findings[0].severity, Severity::High);
         assert!(!parse_quality_review("```review.result\n{\"findings\":[{\"id\":\"Q1\",\"severity\":\"low\",\"text\":\"a\"},{\"id\":\"Q1\",\"severity\":\"low\",\"text\":\"b\"}]}\n```").problems.is_empty());
-        let only_unverified = vec![AcResult { id: "AC1".into(), verdict: AcVerdict::CannotVerify, evidence_kind: String::new(), evidence: String::new(), path: None, verify_round: None, reason: "需要實機".into(), fix: String::new() }];
+        let only_unverified = vec![AcResult { id: "AC1".into(), verdict: AcVerdict::CannotVerify, evidence_kind: String::new(), evidence: String::new(), path: None, verify_round: None, reason: "需要實機".into(), fix: String::new(), program_check: String::new() }];
         assert_eq!(spec_outcome(&only_unverified), SpecOutcome::Unverified(vec!["AC1".into()]));
     }
 
@@ -740,4 +842,47 @@ mod tests {
         assert_eq!(without.fix_or_reason(), "依審查理由修正：沒處理空輸入");
     }
 
+
+    fn verdict(id: &str, v: AcVerdict) -> AcResult {
+        AcResult { id: id.into(), verdict: v, evidence_kind: "command".into(), evidence: "看起來通過".into(), path: None, verify_round: Some(2), reason: String::new(), fix: String::new(), program_check: String::new() }
+    }
+
+    #[test]
+    fn named_tests_are_found_in_prose_and_paths() {
+        assert_eq!(test_names("驗證：test_empty"), vec!["test_empty"]);
+        assert_eq!(test_names("tests/test_cart.py::test_total、TestCart.test_limit"), vec!["test_total", "test_limit"]);
+        assert!(test_names("手動確認畫面；看 tests/test_cart.py").is_empty(), "a file is not a test name");
+        assert!(test_names("test").is_empty() && test_names("latest Latest version").is_empty());
+        assert_eq!(test_names("CartTest 與 ac3_limit_test"), vec!["CartTest", "ac3_limit_test"]);
+    }
+
+    #[test]
+    fn a_pass_is_checked_against_the_test_it_names() {
+        let contract = Contract {
+            sha256: "x".into(),
+            source: "markdown".into(),
+            notes: vec![],
+            criteria: ["test_ok", "test_quiet", "test_broken", "test_gone", ""]
+                .iter()
+                .enumerate()
+                .map(|(i, t)| Criterion { id: format!("AC{}", i + 1), text: "條件".into(), verification: if t.is_empty() { "手動確認".into() } else { format!("驗證：{t}") } })
+                .collect(),
+        };
+        let mut v: Vec<AcResult> = (1..=5).map(|i| verdict(&format!("AC{i}"), AcVerdict::Pass)).collect();
+        let output = "test tests::test_ok ... ok\ntests/a.py::test_broken FAILED\ntest_okay passed\n";
+        let in_code = |n: &str| n != "test_gone";
+        let changed = apply_test_checks(&mut v, &contract, Some((2, false, output)), &in_code);
+        assert_eq!(v[0].verdict, AcVerdict::Pass);
+        assert!(v[0].program_check.starts_with("程式確認：test_ok"), "{}", v[0].program_check);
+        assert!(v[1].program_check.contains("存在，但最近一次驗證沒有通過"), "{}", v[1].program_check);
+        assert_eq!(v[2].verdict, AcVerdict::Fail, "a failed test cannot back a pass");
+        assert!(v[2].fix.contains("不要改弱測試"));
+        assert_eq!(v[3].verdict, AcVerdict::CannotVerify, "a test that does not exist proves nothing");
+        assert_eq!(v[4].program_check, "", "prose is left to the reviewer");
+        assert_eq!(changed.len(), 2);
+        // A quiet runner that passed as a whole: present tests count, with the reason shown.
+        let mut v = vec![verdict("AC2", AcVerdict::Pass)];
+        apply_test_checks(&mut v, &contract, Some((3, true, "....  [100%]")), &in_code);
+        assert!(v[0].program_check.contains("整體通過"), "{}", v[0].program_check);
+    }
 }

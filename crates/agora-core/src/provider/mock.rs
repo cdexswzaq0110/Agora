@@ -226,9 +226,18 @@ impl MockProvider {
             "評論者" => format!(
                 "（{who}）\n\n| 提案 | 正確性 | 簡潔度 | 風險 | 成本 | 可測試性 |\n|---|---|---|---|---|---|\n| Claude | 4 | 5 | 4 | 4 | 4 |\n| GPT | 4 | 4 | 4 | 3 | 5 |\n\n建議組合：Claude 的結構加上 GPT 的測試策略。"
             ),
-            "總結者" if prompt.contains("可以直接交給工程師實作") || prompt.contains("修訂最終方案") => format!(
-                "（{who}）\n\n## 提案評分\n| 提案 | 總分 |\n|---|---|\n| Claude | 21 |\n| GPT | 20 |\n## 最終方案\n### 目標\n完成「{topic}」。\n### 採用的做法與理由\n採用 Claude 的結構與 GPT 的測試策略。\n### 實作步驟\n1. 新增模組\n2. 補上測試\n### 會動到的檔案\n- src/feature.rs\n### 風險與對策\n- 保留舊介面\n### 驗收標準\n1. 新功能有測試且通過\n2. 舊測試全部通過\n### 建議的驗證指令\n`cargo test`\n### 不做的事\n- 不改公開 API\n記憶：{topic} 採用 Claude 的結構加上 GPT 的測試策略。\n整體證據等級：推論"
-            ),
+            "總結者" if prompt.contains("可以直接交給工程師實作") || prompt.contains("修訂最終方案") => {
+                // `[mock:named-tests]`: conditions that name test functions (the program checks them).
+                let named = if prompt.contains("[mock:named-tests]") {
+                    "1. 新功能有測試且通過（驗證：test_feature_works）\n2. 空輸入回傳錯誤（驗證：test_empty_input_rejected）\n3. 舊測試全部通過\n"
+                } else {
+                    "1. 新功能有測試且通過\n2. 舊測試全部通過\n"
+                };
+                format!(
+                "（{who}）\n\n## 提案評分\n| 提案 | 總分 |\n|---|---|\n| Claude | 21 |\n| GPT | 20 |\n## 最終方案\n### 目標\n完成「{topic}」。\n### 採用的做法與理由\n採用 Claude 的結構與 GPT 的測試策略。\n### 實作步驟\n1. 新增模組\n2. 補上測試\n### 會動到的檔案\n- src/feature.rs\n### 風險與對策\n- 保留舊介面\n### 驗收標準
+{named}### 建議的驗證指令\n`cargo test`\n### 不做的事\n- 不改公開 API\n記憶：{topic} 採用 Claude 的結構加上 GPT 的測試策略。\n整體證據等級：推論"
+            )
+            }
             "執行者" if prompt.contains("要求修訂") => format!(
                 "（{who}）已依審查意見修正。\n\n## 修訂摘要\n- 【高】補上空輸入處理\n- 【低】命名已統一"
             ),

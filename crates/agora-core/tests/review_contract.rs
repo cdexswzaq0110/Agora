@@ -283,3 +283,21 @@ async fn a_hard_coded_key_stops_apply_until_you_confirm() {
     assert!(repo.join("config.py").exists());
     assert!(applied.notes.iter().any(|n| n.text.contains("你確認後套用了含疑似金鑰的變更")), "{:?}", applied.notes);
 }
+
+/// A condition that names a test is checked by the program, not on the reviewer's word: one
+/// named test ran and passed, the other does not exist anywhere in the work tree.
+#[tokio::test]
+async fn named_tests_are_checked_by_the_program() {
+    let e = engine("named");
+    let pid = repo_project(&e, "named-repo");
+    let r = run(&e, &pid, "[mock:write] [mock:named-tests] [mock:review-pass] 加功能", Some("echo test tests::test_feature_works ... ok")).await;
+    let spec = r.reviews.iter().find(|x| x.stage == ReviewStage::Spec).unwrap();
+    let ac = |id: &str| spec.verdicts.iter().find(|x| x.id == id).unwrap().clone();
+    assert_eq!(ac("AC1").verdict, agora_core::review::AcVerdict::Pass);
+    assert!(ac("AC1").program_check.starts_with("程式確認：test_feature_works"), "{}", ac("AC1").program_check);
+    assert_eq!(ac("AC2").verdict, agora_core::review::AcVerdict::CannotVerify, "the reviewer said pass, but the test is not there");
+    assert!(ac("AC2").program_check.contains("test_empty_input_rejected"));
+    assert_eq!(ac("AC3").program_check, "", "prose is left to the reviewer");
+    assert_eq!(r.verdict.unwrap().outcome, "acceptance_unverified");
+}
+
