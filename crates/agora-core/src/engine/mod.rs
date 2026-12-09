@@ -46,7 +46,7 @@ use crate::history::{self, QuotaSample};
 use crate::model::*;
 use crate::prompts;
 use crate::provider::{
-    claude::ClaudeCli, codex::CodexCli, mock::MockProvider, Health, ModelOption, Provider, ProviderEvent, TurnRequest,
+    claude::ClaudeCli, codex::CodexCli, mock::MockProvider, Health, ModelOption, Provider, ProviderEvent, TurnOutput, TurnRequest,
 };
 use crate::quota::QuotaSnapshot;
 use crate::store::{Settings, Store};
@@ -376,6 +376,69 @@ impl Engine {
     /// Why `provider` must not take a new turn right now, if anything.
     pub(crate) fn quota_block(&self, provider: &str) -> Option<String> {
         self.quota(provider).and_then(|q| q.blocks(self.settings().quota_stop_percent, now_secs()))
+    }
+
+    /// A call failed because this provider cannot serve now (login expired, usage limit). Remember
+    /// it, so the next pick skips it until a health check finds it back.
+    pub(crate) fn mark_unavailable(&self, id: &str, why: &str) {
+        let mut all = self.health.write().unwrap();
+        let summary = crate::compact::truncate_chars(why, 200);
+        match all.get_mut(id) {
+            Some(h) => {
+                h.ok = false;
+                h.summary = summary;
+                h.checked_at = now_ms();
+            }
+            None => {
+                all.insert(id.to_string(), Health { ok: false, summary, fix: None, version: None, account: None, executable: None, checked_at: now_ms() });
+            }
+        }
+    }
+
+    /// Before picking a provider for a one-off call: check again when nothing was checked yet, or
+    /// when one was down at its last check over a minute ago (you may have logged in since).
+    pub(crate) async fn health_for_pick(&self) {
+        let stale = {
+            let all = self.health.read().unwrap();
+            all.is_empty() || all.values().any(|h| !h.ok && now_ms().saturating_sub(h.checked_at) > 60_000)
+        };
+        if stale {
+            self.refresh_health().await;
+        }
+    }
+
+    /// One read-only call (稍後看, 情報). If the provider turns out unable to serve (login expired,
+    /// usage limit), it is marked down and the call goes once to another ready one that `fits`.
+    /// Returns who answered and, after a switch, a note saying why.
+    pub(crate) async fn single_call(
+        &self,
+        first: Arc<dyn Provider>,
+        fits: impl Fn(&Arc<dyn Provider>) -> bool,
+        request: impl Fn(&Arc<dyn Provider>) -> TurnRequest,
+    ) -> (Arc<dyn Provider>, TurnOutput, Option<String>) {
+        let mut provider = first;
+        let mut switched = None;
+        loop {
+            let (tx, mut rx) = mpsc::unbounded_channel();
+            let (p, req) = (provider.clone(), request(&provider));
+            let handle = tokio::spawn(async move { p.run(req, tx).await });
+            while let Some(ev) = rx.recv().await {
+                if let ProviderEvent::Quota(q) = ev {
+                    self.record_quota(q);
+                }
+            }
+            let out = handle.await.unwrap_or_else(|e| TurnOutput::fail(format!("內部錯誤：{e}")));
+            if out.ok || !out.unavailable || switched.is_some() {
+                return (provider, out, switched);
+            }
+            let why = out.error.clone().unwrap_or_default();
+            self.mark_unavailable(provider.id(), &why);
+            let Some(alt) = self.reroute_candidate(&provider).filter(|a| fits(a)) else {
+                return (provider, out, None);
+            };
+            switched = Some(format!("{} 無法使用，已改派：{}", provider.display_name(), crate::compact::truncate_chars(&why, 80)));
+            provider = alt;
+        }
     }
 
     /// Another ready provider to take a quota-blocked turn: same mock-ness, healthy (or not yet

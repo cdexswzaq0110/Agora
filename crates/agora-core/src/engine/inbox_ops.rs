@@ -9,13 +9,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
+
 use tokio_util::sync::CancellationToken;
 
 use super::Engine;
 use crate::inbox::{self, InboxItem, ItemStatus, Kind};
 use crate::model::*;
-use crate::provider::{Provider, ProviderEvent, TurnRequest};
+use crate::provider::{Provider, TurnRequest};
 
 /// An uploaded image or video.
 pub const MAX_UPLOAD_BYTES: usize = 300 * 1024 * 1024;
@@ -493,10 +493,9 @@ impl Engine {
         let dir = self.store.inbox_dir(&item.id);
         std::fs::create_dir_all(&dir)?;
         let (basis, material, files) = self.inbox_gather(item, &dir).await?;
-        if self.health.read().unwrap().is_empty() {
-            self.refresh_health().await;
-        }
-        let provider = self.inbox_provider(item.kind.needs_vision()).ok_or_else(|| {
+        self.health_for_pick().await;
+        let vision = item.kind.needs_vision();
+        let provider = self.inbox_provider(vision).ok_or_else(|| {
             if item.kind.needs_vision() {
                 anyhow!("圖片和影片畫面要由 Claude 讀，但 Claude 現在沒有就緒或額度不足")
             } else {
@@ -504,10 +503,10 @@ impl Engine {
             }
         })?;
         let settings = self.settings();
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        let req = TurnRequest {
-            prompt: inbox::ask_note(item.kind, &item.source, &basis, &material, &files, &self.inbox_categories()),
-            model: settings.default_models.get(provider.id()).cloned().filter(|m| !m.is_empty()),
+        let prompt = inbox::ask_note(item.kind, &item.source, &basis, &material, &files, &self.inbox_categories());
+        let request = |p: &Arc<dyn Provider>| TurnRequest {
+            prompt: prompt.clone(),
+            model: settings.default_models.get(p.id()).cloned().filter(|m| !m.is_empty()),
             cwd: dir.clone(),
             access: Access::ReadOnly,
             timeout: Duration::from_secs(10 * 60),
@@ -516,14 +515,8 @@ impl Engine {
             clean_config: settings.isolate_cli_config,
             container: None,
         };
-        let p = provider.clone();
-        let handle = tokio::spawn(async move { p.run(req, tx).await });
-        while let Some(ev) = rx.recv().await {
-            if let ProviderEvent::Quota(q) = ev {
-                self.record_quota(q);
-            }
-        }
-        let out = handle.await.map_err(|e| anyhow!("{e}"))?;
+        // Pictures need Claude: no other family can stand in.
+        let (provider, out, switched) = self.single_call(provider, |p| !vision || p.family() == Family::Claude, request).await;
         if !out.ok || out.text.trim().is_empty() {
             bail!(out.error.unwrap_or_else(|| "模型沒有回傳內容".into()));
         }
@@ -534,7 +527,10 @@ impl Engine {
         done.tags = parts.tags;
         done.basis = basis;
         done.summary = parts.body;
-        done.provider = Some(provider.display_name());
+        done.provider = Some(match switched {
+            Some(why) => format!("{}（{why}）", provider.display_name()),
+            None => provider.display_name(),
+        });
         done.status = ItemStatus::Done;
         done.error = None;
         done.done_at = Some(now_ms());

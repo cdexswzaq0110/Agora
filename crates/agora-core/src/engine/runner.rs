@@ -438,6 +438,11 @@ impl Runner {
         if out.guard_tripped {
             self.note(NoteLevel::Guard, out.error.clone().unwrap_or_default()).await;
         }
+        // Not switched mid-project (the other family may not fit the role), but remembered, so
+        // one-off calls and the next pick skip it until a health check finds it back.
+        if out.unavailable {
+            self.engine.mark_unavailable(provider.id(), out.error.as_deref().unwrap_or(""));
+        }
         let finished = {
             let mut r = self.ctl.record.lock().await;
             let tr = &mut r.turns[idx];

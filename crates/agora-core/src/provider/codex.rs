@@ -330,6 +330,8 @@ pub struct CodexJsonParser {
     pub completed: bool,
     pub unsupported_model: bool,
     pub rejected_model: Option<String>,
+    /// Login expired or usage limit (`friendly_error` said so).
+    pub unavailable: bool,
 }
 
 impl CodexJsonParser {
@@ -403,6 +405,7 @@ impl CodexJsonParser {
                     .and_then(Value::as_str)
                     .unwrap_or("Codex 回報錯誤");
                 let (msg, unsupported) = friendly_error(raw, self.model.as_deref());
+                self.unavailable = msg.starts_with("Codex 未登入") || msg.starts_with("Codex 已達使用上限");
                 if unsupported {
                     self.unsupported_model = true;
                     let inner = serde_json::from_str::<Value>(raw)
@@ -424,6 +427,7 @@ impl CodexJsonParser {
             usage: self.usage.clone(),
             unsupported_model: self.unsupported_model,
             rejected_model: self.rejected_model.clone(),
+            unavailable: self.unavailable,
             ..Default::default()
         };
         if let Some(e) = &run.spawn_error {
@@ -675,6 +679,10 @@ mod tests {
         let mut p = CodexJsonParser::new(None);
         p.feed(r#"{"type":"turn.failed","error":{"message":"{\"error\":{\"message\":\"The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account.\",\"code\":\"model_not_found\"}}"}}"#);
         assert_eq!(p.rejected_model.as_deref(), Some("gpt-6.1-sol"));
+        assert!(!p.unavailable, "a wrong model is not a login problem");
+        let mut p = CodexJsonParser::new(None);
+        p.feed(r#"{"type":"turn.failed","error":{"message":"401 Unauthorized: not logged in"}}"#);
+        assert!(p.finish(&RunResult::default()).unavailable);
     }
 
     #[test]

@@ -239,7 +239,7 @@ impl ClaudeStreamParser {
     }
 
     pub fn finish(self, run: &RunResult) -> TurnOutput {
-        let mut out = TurnOutput { usage: self.usage.clone(), unsupported_model: self.unsupported_model, ..Default::default() };
+        let mut out = TurnOutput { usage: self.usage.clone(), unsupported_model: self.unsupported_model, unavailable: self.auth_error, ..Default::default() };
         if let Some(a) = &run.aborted {
             out.error = Some(a.clone());
             out.guard_tripped = true;
@@ -461,7 +461,7 @@ mod tests {
         ]);
         assert!(p.auth_error);
         let out = p.finish(&RunResult::default());
-        assert!(!out.ok);
+        assert!(!out.ok && out.unavailable, "another provider may take it");
         assert!(out.error.unwrap().contains("claude auth login"));
     }
 

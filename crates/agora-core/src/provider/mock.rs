@@ -330,6 +330,10 @@ impl Provider for MockProvider {
         if req.prompt.contains("[mock:fail]") {
             return TurnOutput::fail("模擬失敗");
         }
+        // `[mock:down-claude]` / `[mock:down-gpt]`: that family's login has expired.
+        if req.prompt.contains(&format!("[mock:down-{}]", if self.family == Family::Claude { "claude" } else { "gpt" })) {
+            return TurnOutput { unavailable: true, ..TurnOutput::fail(format!("{} 未登入或登入已過期（模擬）", self.id)) };
+        }
         let delay = if req.prompt.contains("[mock:slow]") { self.delay * 50 } else { self.delay };
         let text = self.answer(&req.prompt);
         // Lets tests exercise workspace isolation end to end: a "builder" that really edits.

@@ -132,3 +132,22 @@ async fn speech_to_text_refuses_a_path_that_cannot_work() {
     assert_eq!(e.inbox_view().tools.whisper_python, None, "a refused path is not stored");
     assert_eq!(e.set_whisper_python("  ").await.unwrap(), None, "empty turns it off");
 }
+
+#[tokio::test]
+async fn an_expired_login_hands_the_note_to_the_other_model() {
+    let (e, _vault) = engine("down");
+    e.inbox_add_text("[mock:down-claude] 這是一段要整理的筆記內容，Claude 的登入剛好過期了，應該改由另一家整理。").unwrap();
+    let items = wait_done(&e, 1).await;
+    assert_eq!(items[0].status, ItemStatus::Done, "{:?}", items[0].error);
+    let who = items[0].provider.clone().unwrap_or_default();
+    assert!(who.starts_with("模擬 GPT") && who.contains("已改派"), "{who}");
+    let claude = e.providers_info().into_iter().find(|p| p.id == "mock-claude").unwrap();
+    assert!(!claude.health.unwrap().ok, "remembered as down until the next check");
+
+    // Both down: the error says why, nothing is silently written.
+    e.inbox_add_text("[mock:down-claude][mock:down-gpt] 另一段要整理的筆記內容，這次兩家的登入都過期了，應該失敗並說明原因。").unwrap();
+    let items = wait_done(&e, 2).await;
+    let failed = items.iter().find(|i| i.source.contains("兩家")).unwrap();
+    assert_eq!(failed.status, ItemStatus::Failed);
+    assert!(failed.error.as_deref().unwrap_or("").contains("登入"), "{:?}", failed.error);
+}

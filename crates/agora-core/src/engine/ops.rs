@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::runner::{RunCtl, Runner};
@@ -66,7 +65,7 @@ use crate::export;
 use crate::git;
 use crate::history::{self, QuotaSample, UsageStats};
 use crate::model::*;
-use crate::provider::{Provider, ProviderEvent, TurnRequest};
+use crate::provider::{Provider, TurnRequest};
 use crate::scheduler::{self, Schedule};
 use crate::templates::{self, Template};
 
@@ -537,46 +536,40 @@ impl Engine {
     }
 
     async fn summarize_digest(&self, d: &Digest, ds: &digest::DigestSettings) -> std::result::Result<(String, String, Option<TokenUsage>), String> {
-        if self.health.read().unwrap().is_empty() {
-            self.refresh_health().await;
-        }
+        self.health_for_pick().await;
         let provider = self.digest_provider(ds.provider.as_deref()).ok_or("沒有就緒、且額度足夠的 CLI 模型")?;
         if let Some(reason) = self.quota_block(provider.id()) {
             return Err(format!("額度保護：{reason}"));
         }
         let settings = self.settings();
         let model = ds.model.clone().filter(|m| !m.is_empty()).or_else(|| settings.default_models.get(provider.id()).cloned().filter(|m| !m.is_empty()));
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        // Effort only when the summarizing model lists it (settings may outlive a model change).
-        let effort = ds.effort.filter(|e| crate::provider::supported_efforts(&provider.models(), model.as_deref()).contains(e));
-        let req = TurnRequest {
-            prompt: digest::llm_prompt(&d.items, &ds.keywords, &d.date, d.compared_with.as_deref().map(|p| (p, d.topic_trends.as_slice()))),
-            model: model.clone(),
+        let prompt = digest::llm_prompt(&d.items, &ds.keywords, &d.date, d.compared_with.as_deref().map(|p| (p, d.topic_trends.as_slice())));
+        // The chosen model and effort belong to the chosen provider; a stand-in uses its defaults.
+        let model_for = |p: &Arc<dyn Provider>| if p.id() == provider.id() { model.clone() } else { settings.default_models.get(p.id()).cloned().filter(|m| !m.is_empty()) };
+        let request = |p: &Arc<dyn Provider>| TurnRequest {
+            prompt: prompt.clone(),
+            model: model_for(p),
+            // Effort only when the summarizing model lists it (settings may outlive a model change).
+            effort: ds.effort.filter(|e| crate::provider::supported_efforts(&p.models(), model_for(p).as_deref()).contains(e)),
             cwd: self.store.sandbox_dir(),
             access: Access::ReadOnly,
             timeout: Duration::from_secs(15 * 60),
             cancel: CancellationToken::new(),
-            effort,
             clean_config: settings.isolate_cli_config,
             container: None,
         };
-        let p = provider.clone();
-        let handle = tokio::spawn(async move { p.run(req, tx).await });
-        while let Some(ev) = rx.recv().await {
-            if let ProviderEvent::Quota(q) = ev {
-                self.record_quota(q);
-            }
-        }
-        let out = handle.await.map_err(|e| e.to_string())?;
+        let (who, out, switched) = self.single_call(provider.clone(), |_| true, request).await;
+        let model = model_for(&who);
         if out.unsupported_model {
             if let Some(m) = out.rejected_model.clone().or(model.clone()) {
-                self.mark_unsupported(provider.id(), &m);
+                self.mark_unsupported(who.id(), &m);
             }
         }
         if !out.ok || out.text.trim().is_empty() {
             return Err(out.error.unwrap_or_else(|| "模型沒有回傳內容".into()));
         }
-        Ok((out.text, format!("{} · {}", provider.display_name(), model.unwrap_or_else(|| "預設模型".into())), out.usage))
+        let label = format!("{} · {}", who.display_name(), model.unwrap_or_else(|| "預設模型".into()));
+        Ok((out.text, switched.map_or(label.clone(), |w| format!("{label}（{w}）")), out.usage))
     }
 
     pub fn digest(&self, date: &str) -> Option<Digest> {

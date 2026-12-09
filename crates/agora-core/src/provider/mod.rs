@@ -64,6 +64,8 @@ pub struct TurnOutput {
     pub rejected_model: Option<String>,
     /// A billing guard aborted the run (never retried automatically).
     pub guard_tripped: bool,
+    /// This provider cannot serve right now (login expired, usage limit reached): another one may.
+    pub unavailable: bool,
 }
 
 impl TurnOutput {
