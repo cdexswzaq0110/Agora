@@ -520,7 +520,7 @@ function memoryHtml(r) {
   if (!v || live(r)) return '';
   const line = S.memLine ?? memoryDefault(r);
   return `<div class="memory-suggest">
-      <label class="field"><span>存入程式庫記憶${v.memory_hint ? '（模型建議，可修改）' : ''}</span><input type="text" id="memLine" maxlength="300" value="${esc(line)}"></label>
+      <label class="field"><span>存入程式庫記憶${v.memory_hint ? (v.memory_hint.startsWith('教訓：') ? '（程式依審查退回又修好的條件擬的，可修改；存了之後相似的任務會帶入）' : '（模型建議，可修改）') : ''}</span><input type="text" id="memLine" maxlength="300" value="${esc(line)}"></label>
       <button class="btn small" type="button" id="rememberBtn">存入程式庫記憶</button>
       <p class="muted mem-preview" id="memPreview">會寫入：- [${esc(stamp(r.created_at).slice(0, 10))}] ${esc(line)}【${esc(GRADE[v.grade].zh)}】</p>
     </div>`;

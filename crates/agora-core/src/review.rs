@@ -618,6 +618,34 @@ pub fn apply_test_checks(verdicts: &mut [AcResult], contract: &Contract, latest:
     changed
 }
 
+/// A lesson for the repo's memory, written by code when the work failed a condition and a later
+/// build fixed it: what went wrong and what fixed it, in one line. `accepted` = the verdicts of
+/// the accepted spec reviews, one per build, in order. `None` when nothing failed, or nothing
+/// that failed was fixed.
+pub fn lesson(accepted: &[&[AcResult]], contract: &Contract) -> Option<String> {
+    let clip = |s: &str, n: usize| {
+        let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+        if s.chars().count() > n { format!("{}…", s.chars().take(n).collect::<String>()) } else { s }
+    };
+    let mut parts = Vec::new();
+    for (i, verdicts) in accepted.iter().enumerate() {
+        let build = i + 1;
+        for r in verdicts.iter().filter(|r| r.verdict == AcVerdict::Fail) {
+            let fixed = accepted[i + 1..].iter().position(|later| later.iter().any(|x| x.id == r.id && x.verdict == AcVerdict::Pass)).map(|j| build + j + 1);
+            let (Some(then), false) = (fixed, parts.iter().any(|(id, _): &(String, String)| id == &r.id)) else { continue };
+            let text = contract.criteria.iter().find(|c| c.id == r.id).map(|c| c.text.as_str()).unwrap_or("");
+            let why = if r.reason.trim().is_empty() { &r.evidence } else { &r.reason };
+            let fix = if r.fix.trim().is_empty() { String::new() } else { format!("；修法：{}", clip(&r.fix, 60)) };
+            parts.push((r.id.clone(), format!("「{}」第 {build} 次實作沒過（{}），第 {then} 次修好{fix}", clip(text, 40), clip(why, 60))));
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let line = format!("教訓：{}", parts.iter().take(2).map(|(_, p)| p.as_str()).collect::<Vec<_>>().join("；"));
+    Some(clip(&line, 280))
+}
+
 /// What the spec verdicts mean for the build loop.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpecOutcome {
@@ -884,5 +912,19 @@ mod tests {
         let mut v = vec![verdict("AC2", AcVerdict::Pass)];
         apply_test_checks(&mut v, &contract, Some((3, true, "....  [100%]")), &in_code);
         assert!(v[0].program_check.contains("整體通過"), "{}", v[0].program_check);
+    }
+
+    #[test]
+    fn a_fail_fixed_later_becomes_a_lesson() {
+        let contract = Contract { sha256: "x".into(), source: "markdown".into(), notes: vec![], criteria: vec![Criterion { id: "AC2".into(), text: "空輸入回傳錯誤訊息".into(), verification: String::new() }] };
+        let mut fail = verdict("AC2", AcVerdict::Fail);
+        fail.reason = "空字串直接丟出例外".into();
+        fail.fix = "入口先檢查空輸入".into();
+        let first = vec![verdict("AC1", AcVerdict::Pass), fail];
+        let second = vec![verdict("AC1", AcVerdict::Pass), verdict("AC2", AcVerdict::Pass)];
+        let got = lesson(&[&first, &second], &contract).unwrap();
+        assert_eq!(got, "教訓：「空輸入回傳錯誤訊息」第 1 次實作沒過（空字串直接丟出例外），第 2 次修好；修法：入口先檢查空輸入");
+        assert_eq!(lesson(&[&second], &contract), None, "nothing failed");
+        assert_eq!(lesson(&[&first], &contract), None, "failed but never fixed: not a lesson yet");
     }
 }

@@ -534,6 +534,20 @@ impl Runner {
     }
 
     pub async fn set_verdict(&self, mut v: Verdict) {
+        // A condition that failed and was fixed: the program's lesson comes first (you still
+        // decide whether to save it).
+        if v.memory_hint.is_none() {
+            let r = self.ctl.record.lock().await;
+            if let Some(contract) = r.plan.as_ref().and_then(|p| p.contract.as_ref()) {
+                let accepted: Vec<&[crate::review::AcResult]> = r
+                    .reviews
+                    .iter()
+                    .filter(|x| x.stage == ReviewStage::Spec && x.outcome == ReviewOutcome::Accepted && x.contract_sha256 == contract.sha256)
+                    .map(|x| x.verdicts.as_slice())
+                    .collect();
+                v.memory_hint = crate::review::lesson(&accepted, contract);
+            }
+        }
         if v.memory_hint.is_none() {
             // Newest successful turn of this session that offered a `記憶：` line.
             let r = self.ctl.record.lock().await;

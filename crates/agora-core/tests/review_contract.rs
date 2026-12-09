@@ -93,6 +93,9 @@ async fn contract_is_sealed_and_quality_runs_only_after_every_condition_passed()
     let v = r.verdict.clone().unwrap();
     assert_eq!(v.outcome, "approved");
     assert_eq!(v.grade, EvidenceGrade::Confirmed, "verify passed, same version, mock reviewer proven read-only");
+    // AC1 failed on build 1 and was fixed on build 2: the memory suggestion is that lesson.
+    let hint = v.memory_hint.clone().unwrap_or_default();
+    assert!(hint.starts_with("教訓：") && hint.contains("第 1 次實作沒過") && hint.contains("第 2 次修好"), "{hint}");
     assert!(v.open_issues.iter().any(|i| i.starts_with("Q1【低】")), "{:?}", v.open_issues);
     // Reviewers saw no transcript: the spec prompt is self-contained.
     let reviewer_turns: Vec<&Turn> = r.turns.iter().filter(|t| t.role == Role::Reviewer).collect();
