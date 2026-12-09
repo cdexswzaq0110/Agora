@@ -69,6 +69,16 @@ codex exec --json --skip-git-repo-check --ephemeral -C <cwd> -s read-only|worksp
 | 2. Claude | `apiKeySource != "none"` → 在模型回答前終止程序 | `api_key_billing_source_aborts_before_any_answer` |
 | 3. Codex | 每輪之前確認 `account.type == "chatgpt"`；無法確認也不執行（fail closed） | `account_parsing_distinguishes_api_key_from_chatgpt` |
 
+## 登入過期或額度用完時改派（2026-12-09）
+
+起因：稍後看選了 Claude，但 Claude 的登入已經過期，這一則就失敗了，沒有改用當時可用的 Codex。原因是模型可不可用是快取的檢查結果（30 分鐘查一次）。
+
+- 兩個 CLI 回報「未登入、登入過期、達到使用上限」時，回傳的 `TurnOutput.unavailable` 為真。
+- 程式把那一家記成不可用（`Engine::mark_unavailable`），之後選模型會跳過它。
+- 稍後看、情報這種只呼叫一次的工作（`Engine::single_call`）：馬上改派另一家重試一次，筆記與情報上寫明「X 無法使用，已改派：原因」。圖片只能由 Claude 讀，沒有其他家可以代替。
+- 交付流程不在中途換家（另一家不一定適合那個角色），只記下來。
+- 選模型前，如果有某家上次檢查不可用、而且已經超過 1 分鐘，就先重新檢查（`Engine::health_for_pick`），所以重新登入後不用等 30 分鐘。
+
 ## 個人設定隔離（lessons/0007）
 
 `isolate_cli_config`（預設開啟）讓 CLI 不載入你的使用者層 MCP 工具、外掛和 hooks：

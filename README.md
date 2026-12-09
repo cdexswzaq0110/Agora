@@ -365,6 +365,10 @@ sequenceDiagram
 | 隔離 | `git.rs::ensure_baseline`、`create_worktree`、`diff`、`apply`；`engine/runner.rs::ensure_workspace` |
 | 驗收合約補齊、品質發現位置查證 | `review.rs::contract_gaps`、`split_verification`、`check_quality_locations`；`engine/modes.rs::approval_loop` |
 | 套用前金鑰掃描 | `secrets.rs::scan_patch`；`engine/ops.rs::apply_workspace_checked` |
+| 驗收條件寫的測試由程式核對 | `review.rs::apply_test_checks`；`engine/modes.rs::review_attempts` |
+| 偵測測試被改弱 | `testguard.rs::weakened`；`engine/modes.rs::weakened_tests` |
+| 失敗變教訓（記憶建議） | `review.rs::lesson`；`engine/runner.rs::set_verdict` |
+| 登入過期時改派 | `engine/mod.rs::single_call`、`mark_unavailable` |
 | 稍後看（網址、圖片、影片 → Obsidian 筆記） | `inbox.rs`、`engine/inbox_ops.rs`、`agora-server/src/inbox_api.rs`、`web/js/inbox.js` |
 | 備忘錄 | `engine/memo_ops.rs`、`store.rs::memos`、`agora-server/src/memo_api.rs`、`web/js/memos.js` |
 
@@ -376,6 +380,7 @@ sequenceDiagram
    - 回覆是 `review.result` JSON；每條恰好一次。
    - 通過一定要有證據：`command`（引用真的跑過的驗證輪次）、`code`（工作區裡存在的檔案）、`doc`。
    - 查不到證據的「通過」只會降為「無法確認」，其他判定照常採用；不通過一定送回修訂。
+   - 條件寫了測試名稱時，程式自己到驗證輸出和工作區核對；測試被刪弱時，程式從改動裡找出來交給審查者。
 4. **版本指紋**：驗證前、審查前、審查後各取一次 git 指紋；審查期間工作區有變動，那次審查就作廢。
 5. **成本一定有上限**：每個專案都有發言上限（硬上限 24）、修訂上限、方案修訂上限（2 次）；到上限就交付目前的結果，並記錄原因。
 6. **不默默丟資料**：記憶壓縮、拒收、防護、改派、來源失敗，都會寫成看得見的紀錄。
