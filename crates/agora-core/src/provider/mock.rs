@@ -357,6 +357,11 @@ impl Provider for MockProvider {
                 let key = format!("{}{}", "sk-ant-api03-", "Q".repeat(40));
                 let _ = std::fs::write(req.cwd.join("config.py"), format!("API_KEY = \"{key}\"\n"));
             }
+            // `[mock:weaken]`: the builder drops an assertion and skips a test (testguard's case).
+            if req.prompt.contains("[mock:weaken]") {
+                let _ = std::fs::create_dir_all(req.cwd.join("tests"));
+                let _ = std::fs::write(req.cwd.join("tests").join("test_cart.py"), "@pytest.mark.skip(reason=\"flaky\")\ndef test_total():\n    pass\n");
+            }
         }
         let _ = sink.send(ProviderEvent::Tool(ToolNote { name: "Read".into(), detail: "README.md".into() }));
         let chars: Vec<char> = text.chars().collect();

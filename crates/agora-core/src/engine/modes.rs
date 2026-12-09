@@ -350,6 +350,15 @@ impl Runner {
             self.set_phase("規格審查").await;
             let waived: Vec<String> = self.spec.continue_from.as_ref().map(|c| c.waived.clone()).unwrap_or_default();
             let mut spec_ask = prompts::ask_spec_review(&contract, build_no, verify.as_ref(), &changed);
+            // Tests made weaker, found in the diff by code: the reviewer must look at each one.
+            let weakened = self.weakened_tests().await;
+            if !weakened.is_empty() {
+                self.note(NoteLevel::Guard, format!("程式發現這次改動可能把測試改弱：{}。已交給規格審查者判斷是否合理。", weakened.join("；"))).await;
+                spec_ask.push_str(&format!(
+                    "\n\n程式比對改動，發現測試可能被改弱（刪掉斷言或測試、新增跳過、刪除測試檔）：\n{}\n逐一判斷是否合理（例如對應的功能本來就被移除）。如果是為了讓測試通過而改弱，受影響的條件判 fail，fix 寫「還原測試並修正程式」。",
+                    weakened.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")
+                ));
+            }
             if !waived.is_empty() {
                 spec_ask.push_str(&format!("\n\n使用者已確認 {} 算通過：這幾條直接判 pass，evidence_kind 用 doc，evidence 寫「使用者確認」，不必再查。", waived.join("、")));
             }
@@ -557,6 +566,18 @@ impl Runner {
             rejected = problems;
         }
         Ok(None)
+    }
+
+    /// `testguard::weakened` over this work's diff since the base; empty without a worktree.
+    async fn weakened_tests(&self) -> Vec<String> {
+        let ws = self.ctl.record.lock().await.workspace.clone();
+        let Some((root, base)) = ws.and_then(|w| Some((w.root.or(Some(w.path))?, w.base?))) else {
+            return vec![];
+        };
+        match crate::git::staged_patch(std::path::Path::new(&root), &base).await {
+            Ok(p) => crate::testguard::weakened(&p),
+            Err(_) => vec![],
+        }
     }
 
     async fn changed_files(&self) -> String {

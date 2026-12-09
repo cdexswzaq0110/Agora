@@ -32,6 +32,7 @@ pub mod review;
 pub mod secrets;
 pub mod team;
 pub mod templates;
+pub mod testguard;
 pub mod verify;
 
 pub use engine::Engine;

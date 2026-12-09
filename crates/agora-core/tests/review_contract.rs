@@ -301,3 +301,18 @@ async fn named_tests_are_checked_by_the_program() {
     assert_eq!(r.verdict.unwrap().outcome, "acceptance_unverified");
 }
 
+
+/// A builder that weakens a test is caught from the diff by code, and the reviewer is told.
+#[tokio::test]
+async fn a_weakened_test_is_found_in_the_diff_and_shown_to_the_reviewer() {
+    let e = engine("weaken");
+    let repo = git_repo("weaken-repo");
+    std::fs::create_dir_all(repo.join("tests")).unwrap();
+    std::fs::write(repo.join("tests").join("test_cart.py"), "def test_total():\n    assert total() == 3\n    assert total() > 0\n").unwrap();
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "tests"]);
+    let pid = e.create_project("repo", &repo.display().to_string()).unwrap().id;
+    let r = run(&e, &pid, "[mock:write] [mock:weaken] [mock:review-pass] 加功能", Some("echo ok")).await;
+    let note = r.notes.iter().find(|n| n.text.contains("可能把測試改弱")).unwrap_or_else(|| panic!("{:?}", r.notes));
+    assert!(note.text.contains("tests/test_cart.py") && note.text.contains("少了 2 個斷言") && note.text.contains("跳過"), "{}", note.text);
+}
