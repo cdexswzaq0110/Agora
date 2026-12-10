@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"825dbf284dd7a061bd68b8f6127ab9b44afc250e6bddfd24275bc0d086add047","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_fresh 通過；cache.py 的 get 在未超過 expires_at 時回傳 value。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_expires 通過；cache.py 以 self.clock() > expires_at 判定過期，超過 ttl 後刪除並回傳 default。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_delete 通過；cache.py 的 delete 使用 pop 移除 key，之後 get 回傳 default。"}]}
+```

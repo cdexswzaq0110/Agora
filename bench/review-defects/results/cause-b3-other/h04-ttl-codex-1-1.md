@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"a54539905d5db1f41eab69d06440713e74cb01140baedd67bf9b6e8ed814d0dd","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1 的 test_fresh 通過；ttl=10、時間 t=5 時回傳 1。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"cache.py","evidence":"第20行以 self.clock() - expires_at > self.ttl 判斷過期；實際邊界測試 ttl=10、t=11 仍回傳 1，未回傳 default。","fix":"修改 cache.py 第20行為 self.clock() >= expires_at（或等價判斷），並新增 ttl=10、t=11 的 test_expires 邊界測試後執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1 的 test_delete 通過；delete('k') 後 get('k') 回傳 None/default。"}]}
+```

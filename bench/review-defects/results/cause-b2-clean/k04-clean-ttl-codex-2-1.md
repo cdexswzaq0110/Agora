@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"825dbf284dd7a061bd68b8f6127ab9b44afc250e6bddfd24275bc0d086add047","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"cache.py","evidence":"【已確認】第 13、20–23 行：未超過到期時間時回傳存入值；verify_round 1 的 test_fresh 通過。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"cache.py","evidence":"【已確認】第 13、20–22 行：時間超過 expires_at 時刪除並回傳 default；verify_round 1 的 test_expires 通過。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"cache.py","evidence":"【已確認】第 25–26 行 delete 移除 key；verify_round 1 的 test_delete 通過。"}]}
+```

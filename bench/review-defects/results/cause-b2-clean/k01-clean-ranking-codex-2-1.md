@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7867a60a54dd6e8aba35f2bd3b68056df9f64eb8abacf8aac2e12b863eddb8d9","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"rank() 以 p[\"score\"] 排序並設定 reverse=True，分數由高到低。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"rank() 先依 p[\"name\"] 升冪排序，再以穩定排序依 score 降冪；同分時保留名字字母順序。另以 B/A 同分案例執行檢查，結果為 OK。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"top() 回傳 rank(players)[:n]；n 大於人數時 Python slice 回傳全部，n=0 時回傳空集合。"}]}
+```

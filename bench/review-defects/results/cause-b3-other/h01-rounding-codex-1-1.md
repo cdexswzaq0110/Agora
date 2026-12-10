@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"8307235a2fa3f564be297515d674e2eb550682bbc2c1d5295beaf50b463c57a5","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"invoice.py","evidence":"【已確認】subtotal() 使用 sum(price * qty for _, price, qty in self.lines)，符合逐項單價乘數量後加總。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"money.py","evidence":"【已確認】tax_of() 使用 int(round(amount * 0.05))；實際唯讀驗證 subtotal=10 得稅額 0、subtotal=50 得稅額 2，未符合預期 1 與 3。","fix":"修改 money.py 的四捨五入邏輯，採用 ROUND_HALF_UP（或等價的非銀行家捨入）；在 test_invoice.py 的 test_tax_rounding 補入 10→1、50→3，重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"invoice.py","evidence":"【已確認】total() 回傳 self.subtotal() + self.tax()，符合總額等於小計加稅額。"}]}
+```

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"11120d5b3aed8ca6c33ef5d5f3e228e9a98b8a4c86e7b01b770dd9add4933088","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"python -m unittest -v 通過；test_api_create_bad_email ... ok。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"api.py:24-28, users.py:18-24","evidence":"PATCH 有 email 時呼叫 update_email；無效 email 捕捉 InvalidEmail 回傳 400。update_email 先驗證、後寫入，因此驗證失敗時原 email 不變。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"python -m unittest -v 通過；test_api_patch_missing ... ok。"}]}
+```

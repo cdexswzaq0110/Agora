@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7867a60a54dd6e8aba35f2bd3b68056df9f64eb8abacf8aac2e12b863eddb8d9","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】`python -m unittest -v` 通過；`rank.py` 以 score reverse=True 排序。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】直接驗證同分輸入 B/A/10，輸出為 A、B、C；`rank.py` 先按 name 升序再按 score 降序，穩定排序保留同分名字順序。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】`test_top` 通過，且直接驗證 `top(players, 10)` 回傳全部 3 人；`rank.py` 使用 `rank(players)[:n]`。"}]}
+```

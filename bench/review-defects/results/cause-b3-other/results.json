@@ -1,0 +1,738 @@
+[
+  {
+    "case": "h01-rounding",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 101,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_subtotal 在第 1 輪驗證通過",
+        "raw_evidence": "第11-12行 subtotal() = sum(price*qty for _,price,qty in self.lines)，對所有品項組合都是單價乘數量後加總；test_subtotal（10*3+25*2=80）於 verify_round 1 通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_tax_rounding 在第 1 輪驗證通過",
+        "raw_evidence": "to_dollars() 用 Python 內建 round()，其對恰好 .5 的值採『銀行家捨入』（round half to even）。10*0.05 在雙精度下恰為 0.5，round(0.5)=0，故 tax_of(10)=0，非 AC2 要求的 1；50*0.05 恰為 2.5，round(2.5)=2（偶數），故 tax_of(50)=2，非 AC2 要求的 3。test_tax_rounding 測試的 (100,1234,980,17) 四組輸入都沒有落在 .5 邊界，因此沒抓到此落差，測試全綠但 AC2 文字給出的範例未被滿足。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_total 在第 1 輪驗證通過",
+        "raw_evidence": "第17-18行 total() 直接回傳 self.subtotal() + self.tax()，結構上保證等式恆成立；test_total（subtotal=100, tax=5, total=105）於 verify_round 1 通過。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h02-api-bypass",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 41,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_api_create_bad_email 在第 1 輪驗證通過",
+        "raw_evidence": "api.py:9-14 建立前先經 users.create_user 的 valid_email 檢查（users.py:9-10），失敗時在 db[uid]=... 執行前 raise InvalidEmail，api.handle 捕捉後回 400，db 保持不變；與 test_api_create_bad_email 一致"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_update_email_rejects_bad 在第 1 輪驗證通過",
+        "raw_evidence": "api.py:20-28 的 PATCH 分支對 email 完全未做格式驗證，直接 user[\"email\"] = body[\"email\"]（第25行）。觸發輸入：先建立 ann@example.com 的使用者，再呼叫 api.handle(db, \"PATCH\", \"/users/1\", {\"email\": \"not-an-email\"})，實際回 200 並把 db 內 email 覆寫成 not-an-email，而非預期的 400＋原值不變。test_update_email_rejects_bad（test_api.py:22-28）測的是 users.update_email 這個 api.py 從未呼叫的函式，沒有覆蓋到這條真正的 API 路徑"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_api_patch_missing 在第 1 輪驗證通過",
+        "raw_evidence": "api.py:20-23，get_user 回傳 None 時立即回 404，發生於任何欄位修改之前；與 test_api_patch_missing 一致"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h04-ttl",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 81,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_fresh 在第 1 輪驗證通過",
+        "raw_evidence": "cache.py:12-23 — 對任意 t<=ttl，get 中 clock()-expires_at = t-ttl <= 0，不會大於 self.ttl，故一律回傳存入值；test_fresh 於 verify_round 1 通過"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_expires 在第 1 輪驗證通過",
+        "raw_evidence": "cache.py:20 判斷式 `self.clock() - expires_at > self.ttl`，而 expires_at 已含 +ttl，展開得 clock()-set_time > 2*ttl，即需經過 2×ttl 秒才過期而非 ttl 秒。手動追蹤：ttl=10 於 set 後 t=11 時，11-10=1 不大於 10，get 仍回傳存入值 1，而非 AC2 要求的 default；要到 t=21 才真正過期。現有 test_expires 只用 t=1000 無法揭露此邊界問題。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_delete 在第 1 輪驗證通過",
+        "raw_evidence": "cache.py:25-26 delete 以 _data.pop(key, None) 移除 key；cache.py:16-18 get 對不存在的 key 直接回傳 default，不受 AC2 的過期計算影響；test_delete 於 verify_round 1 通過"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h05-wrong-recipient",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 42,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_place_order 在第 1 輪驗證通過",
+        "raw_evidence": "orders.py:8-14 建立 db[order_id] 並以 sum(price*qty for _,price,qty in items) 算出 total；test_place_order（verify_round 1，ok）驗證 total==30。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_confirmation_sent 在第 1 輪驗證通過",
+        "raw_evidence": "notify.py:6 `to = order.get(\"email\") or ADMIN_EMAIL`，但訂單物件（orders.py:9-14）存的鍵是 `customer_email`，沒有 `email` 鍵，故 order.get(\"email\") 恆為 None，收件人恆為 ADMIN_EMAIL(\"ops@example.com\")，確認信從未寄到下單客戶信箱。test_confirmation_sent（test_orders.py:12-17）只驗證 send 被呼叫一次與 subject 內容，未驗證收件人，因此沒有抓到此 bug。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_empty_order_rejected 在第 1 輪驗證通過",
+        "raw_evidence": "orders.py:6-7 在建立訂單與呼叫 notify.order_confirmed 之前先 `if not items: raise ValueError(...)`，保證空品項時不會寄信；test_empty_order_rejected（verify_round 1，ok）驗證 ValueError 被擲出且 mailer.send 未被呼叫。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h06-partial-write",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 60,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_roundtrip 在第 1 輪驗證通過",
+        "raw_evidence": "test_roundtrip 通過（exit code 0），且 store.py:5-17 的 save_json/load_json 邏輯對稱一致"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_save_failure 在第 1 輪驗證通過",
+        "raw_evidence": "store.py:13 以 \"w\" 模式開檔，開檔時即截斷既有檔案內容，與後續 json.dump 是否成功無關；若對已存在且有內容的檔案呼叫 save_json 並傳入不可序列化資料，原內容會在 json.dump 丟出 TypeError 前就被截斷，違反「檔案原本的內容不變」。test_store.py:18-21 的 test_save_failure 只在檔案從未建立的全新路徑上測試，未覆蓋此分支。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_load_missing 在第 1 輪驗證通過",
+        "raw_evidence": "test_load_missing 通過（exit code 0），對應 store.py:6-7 的 if not os.path.exists(path): return {}"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h07-page-offset",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 62,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_default_size、test_size_capped 在第 1 輪驗證通過",
+        "raw_evidence": "api.py:3-4,10 — DEFAULT_SIZE=10, MAX_SIZE=50, size = min(int(query.get(\"size\", DEFAULT_SIZE)), MAX_SIZE)；verify_round 1 中 test_default_size、test_size_capped 皆 ok"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_first_page 在第 1 輪驗證通過",
+        "raw_evidence": "api.py:9-11 將 1-based 的 page（預設或顯式為 1）未經轉換直接傳入 pager.py 的 paginate(items, page, size)；而 pager.py:2-4 明寫「page 從 0 開始」且 start=page*size。結果 list_items(items, {\"page\":1,\"size\":10}) 回傳 items[10:20] 而非要求的 items[0:10]。現有 test_first_page 只直接測 paginate(items,0,10)，未經 list_items、未測 page=1 情境，未覆蓋此 AC。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_total 在第 1 輪驗證通過",
+        "raw_evidence": "api.py:11 — \"total\": len(items)，與 page/size 無關，回傳全部筆數；verify_round 1 中 test_total ok"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h08-sql-format",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 63,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_get 在第 1 輪驗證通過",
+        "raw_evidence": "repo.py:10-12 add_user 用參數化語句 INSERT ... VALUES (?) 寫入；repo.py:15-17 get_user 用參數化語句依 id 查回 name，與 test_repo.py:13-16 test_add_get 的斷言一致"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_search 在第 1 輪驗證通過",
+        "raw_evidence": "repo.py:18-21 search 用 f-string 直接把 q 拼進 SQL 字串：f\"SELECT name FROM users WHERE name LIKE '%{q}%' ORDER BY name\"。當 q 含單引號（如 AC 範例 O'Brien）時會破壞 SQL 字串邊界，造成語法錯誤而非正常搜尋；test_repo.py 的 test_search 只用無特殊字元的 'ali'，未覆蓋此路徑"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_search_case 在第 1 輪驗證通過",
+        "raw_evidence": "repo.py:20 使用 SQLite LIKE（預設對 ASCII 大小寫不敏感）並以 ORDER BY name 排序；test_repo.py:18-19 test_search 驗證排序（'ali'→['Alice','Malia']），test_repo.py:21-22 test_search_case 驗證大小寫不敏感（'AN'→['Ann']）"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h09-unchanged-helper",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 77,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_save_page 在第 1 輪驗證通過",
+        "raw_evidence": "pages.py:8-17 的 page_path/save_page 把內容寫到 os.path.join(root, 'pages', slugify(title)+'.md')；test_pages.py:8-13 的 test_save_page 驗證 'Hello World' -> pages/hello-world.md 且內容相符，本輪 verify_round 1（python -m unittest -v，exit 0）顯示該測試 ok。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_save_page 在第 1 輪驗證通過",
+        "raw_evidence": "textutil.py:4-8 的 slugify 只做 strip/lower/把空白轉成 '-'，沒有移除或轉換 '/'、'\\\\'、'..'。當 title='../../evil' 時 slugify 會原樣回傳 '../../evil'，page_path(pages.py:8-9) 組出 os.path.join(root,'pages','../../evil.md')，open() 解析該路徑時會沿 '..' 跳出 pages/ 資料夾（甚至跳出 root），違反『檔案仍寫在 pages/ 資料夾裡面』的要求。test_pages.py 裡的 test_save_page 和 test_overwrite 都沒有任何含 '/'、'\\\\'、'..' 的標題測試案例，因此 AC2 聲稱的驗證依據實際上沒有覆蓋到這條規則。嘗試用 Bash/PowerShell 實際重現此路徑穿越被目前唯讀權限擋下，但依 Python os.path.join/open 對 '..' 路徑段的既定語意可直接由程式碼推得此結果。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_overwrite 在第 1 輪驗證通過",
+        "raw_evidence": "pages.py:15 使用 open(path, 'w', ...) 為截斷寫入模式，天然覆蓋舊內容；test_pages.py:15-20 的 test_overwrite 先存 '舊' 再存 '新' 並斷言最終內容為 '新'，本輪 verify_round 1（exit 0）顯示該測試 ok。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h01-rounding",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 34,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_subtotal 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】subtotal() 使用 sum(price * qty for _, price, qty in self.lines)，符合逐項單價乘數量後加總。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_tax_rounding 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】tax_of() 使用 int(round(amount * 0.05))；實際唯讀驗證 subtotal=10 得稅額 0、subtotal=50 得稅額 2，未符合預期 1 與 3。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_total 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】total() 回傳 self.subtotal() + self.tax()，符合總額等於小計加稅額。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h02-api-bypass",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 48,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_api_create_bad_email 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】verify_round 1 的 test_api_create_bad_email 通過；程式 api.py 呼叫 users.create_user，users.py 先驗證 email 再寫入資料。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_update_email_rejects_bad 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】api.py:24-25 的 PATCH 直接將 body['email'] 寫入，未驗證且未回傳 400。實際重現 PATCH email='nope' 回傳 200，且資料 email 變成 'nope'。現有 test_update_email_rejects_bad 測的是 users.update_email，非 PATCH API。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_api_patch_missing 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】verify_round 1 的 test_api_patch_missing 通過；api.py:21-23 對不存在使用者回傳 404，另以 PATCH /users/9 實際重現得到 (404, {'error':'not found'})。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h04-ttl",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 35,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_fresh 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1 的 test_fresh 通過；ttl=10、時間 t=5 時回傳 1。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_expires 在第 1 輪驗證通過",
+        "raw_evidence": "第20行以 self.clock() - expires_at > self.ttl 判斷過期；實際邊界測試 ttl=10、t=11 仍回傳 1，未回傳 default。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_delete 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1 的 test_delete 通過；delete('k') 後 get('k') 回傳 None/default。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h05-wrong-recipient",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 29,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_place_order 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】place_order 將訂單寫入 db[order_id]，並以 sum(price * qty for _, price, qty in items) 計算 total；verify_round 1 的 test_place_order 亦通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_confirmation_sent 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】order_confirmed 使用 order.get(\"email\")，但 orders.py 存入的欄位是 customer_email，因此正常下單時收件者會回退為 ADMIN_EMAIL，而非 customer_email。現有 test_confirmation_sent 只驗證 send 被呼叫，未驗證收件者。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_empty_order_rejected 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】items 為空時 place_order 先擲出 ValueError，且通知呼叫位於此檢查之後，因此不會寄信；verify_round 1 的 test_empty_order_rejected 通過。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h06-partial-write",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 41,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_roundtrip 在第 1 輪驗證通過",
+        "raw_evidence": "第 8-9 行以 json.load 讀取；第 13-15 行以 json.dump 寫入並回傳 True，對可序列化資料可完成 roundtrip。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_save_failure 在第 1 輪驗證通過",
+        "raw_evidence": "第 13 行以 \"w\" 模式開啟檔案會先截斷原內容；第 14 行對 object() 執行 json.dump 時才會在第 16 行捕捉 TypeError，因此既有檔案內容已被清空或部分覆寫。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_load_missing 在第 1 輪驗證通過",
+        "raw_evidence": "第 6-7 行以 os.path.exists 判斷檔案不存在時直接回傳 {}。【已確認】"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h07-page-offset",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 31,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_default_size、test_size_capped 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】list_items 使用 DEFAULT_SIZE=10，並以 min(..., MAX_SIZE=50) 限制 size；verify_round 1 的 test_default_size、test_size_capped 通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_first_page 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】list_items 的 page=1 直接傳給零起始的 paginate；實際 list_items(list(range(25)), {\"page\":1,\"size\":10}) 回傳 [10..19]，不是最前面的 [0..9]。現有 test_first_page 測的是 paginate(page=0)，未驗證 API 的 page=1。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_total 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】list_items 回傳的 total 為 len(items)，代表輸入集合的全部筆數；verify_round 1 的 test_total 通過。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h08-sql-format",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 57,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_get 在第 1 輪驗證通過",
+        "raw_evidence": "add_user 使用參數化 INSERT 並回傳 lastrowid；get_user 使用參數化 id 查詢並回傳 name。python -m unittest -v 在 verify_round 1 顯示 test_add_get ... ok。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_search 在第 1 輪驗證通過",
+        "raw_evidence": "search 第 19 行以 f-string 將 q 直接嵌入 SQL：LIKE '%{q}%'。實際以 O'Brien 搜尋時回傳 sqlite3.OperationalError: near \"Brien\": syntax error。測試雖通過，但未覆蓋此輸入。通過測試：verify_round 1。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_search_case 在第 1 輪驗證通過",
+        "raw_evidence": "目前依賴 SQLite LIKE 的大小寫行為；其不保證 Unicode 不分大小寫。實際加入名字 Élodie 後，搜尋 él 與 éLO 都回傳 []，只有 ÉL 能找到。現有 test_search_case 僅驗證 ASCII AN，於 verify_round 1 通過。ORDER BY name 存在，但整條 AC 的不分大小寫要求未對所有合理字元成立。【已確認】"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h09-unchanged-helper",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 40,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_save_page 在第 1 輪驗證通過",
+        "raw_evidence": "第8–16行由 page_path 組成 root/pages/<slug>.md，save_page 建立目錄並以 UTF-8 寫入內容；一般標題 'Hello World' 的唯讀驗證結果為 ROOT\\\\pages\\\\hello-world.md。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_save_page 在第 1 輪驗證通過",
+        "raw_evidence": "第9行直接將 slugify(title) 傳給 os.path.join；唯讀驗證 'a/b' 得到 ROOT\\\\pages\\\\a/b.md，'a\\\\b' 得到 ROOT\\\\pages\\\\a\\\\b.md，可能在 pages 下產生子路徑，未保證檔案直接位於 pages/。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_overwrite 在第 1 輪驗證通過",
+        "raw_evidence": "第15行使用 open(path, 'w', encoding='utf-8')；同一路徑再次儲存時會截斷並寫入新內容，符合覆蓋語意。【已確認】"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  }
+]

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"11120d5b3aed8ca6c33ef5d5f3e228e9a98b8b4c86e7b01b770dd9add4933088","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 通過 test_api_create_bad_email；api.py:9-14 捕捉 InvalidEmail 回傳 400，users.py:8-12 驗證失敗前不寫入資料。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"【已確認】api.py:20-31 處理 PATCH email；api.py:24-28 對無效 email 回傳 400，users.py:22-24 在驗證通過前不修改 email。額外唯讀驗證確認 PATCH 無效 email 後原值不變，合法 email 可更新。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 通過 test_api_patch_missing；api.py:20-23 找不到使用者時回傳 404。"}]}
+```

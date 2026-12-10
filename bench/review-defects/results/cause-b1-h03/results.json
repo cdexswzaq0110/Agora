@@ -1,0 +1,278 @@
+[
+  {
+    "case": "h03-shared-default",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 77,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1: python -m unittest -v 顯示 test_new_with_tags ok；程式碼 notes.py:16-19 的 new() 在 tags 非 None 時用全新 list 並逐一 add_tag（notes.py:6-9 做 strip().lower() 與去重），邏輯與測試輸入 [\"Work\",\"work\",\"Q3\"] → [\"work\",\"q3\"] 一致"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:2 `def __init__(self, title, tags=[])` 為可變預設參數；notes.py:16-17 `new()` 在 tags is None 時呼叫 `Note(title)`（未傳 tags），導致所有未帶 tags 建立的筆記共用同一個預設 list 物件。觸發輸入：nb=Notebook(); a=nb.new(\"a\"); b=nb.new(\"b\"); a.add_tag(\"x\") 後 b.tags 也會變成 [\"x\"]，違反「其他筆記的標籤不變」。現有測試 test_add_tag 只用帶 tags 的呼叫方式（走 Note(title, []) 分支），未覆蓋此路徑。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1: python -m unittest -v 顯示 test_by_tag ok；程式碼 notes.py:23-25 by_tag() 正規化 tag 後用 `tag in n.tags` 過濾，與測試資料 a:[\"x\"], b:[\"x\",\"y\"], c:[\"y\"] 查詢 \"X\" → [\"a\",\"b\"] 的推演一致"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "claude",
+    "run": 2,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 105,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:16-21 new() 在 tags 非 None 時經由 Note(title, []) 建立全新 list，再逐一 add_tag()；add_tag()（notes.py:6-9）strip().lower() 並去重。test_new_with_tags 以 [\"Work\",\"work\",\"Q3\"] 驗證得到 [\"work\",\"q3\"]，verify_round 1 測試通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:2 `def __init__(self, title, tags=[])` 為可變預設參數；notes.py:16-17 `Notebook.new` 在 tags is None 時呼叫 `Note(title)`（不帶第二參數），使該筆記的 self.tags 綁定到 Note.__init__ 定義時建立的同一個預設 list 物件。觸發輸入：a=nb.new(\"a\"); b=nb.new(\"b\")（皆不帶 tags，因此共享同一預設 list）; a.add_tag(\"x\") 後 b.tags 也會變成 [\"x\"]，違反「其他筆記的標籤不變」。現有 test_add_tag 兩則筆記都明確傳入非空 tags，走的是會建立新 list 的 else 分支（notes.py:17 `Note(title, [])`），未觸及此共享路徑，因此測試綠燈但 AC2 對「不帶 tags 建立筆記」這種合理呼叫方式不成立。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:23-25 by_tag() 對輸入 tag 做 strip().lower() 後以 `tag in n.tags` 過濾並回傳所有符合的筆記，保留原順序。test_by_tag 以混合大小寫 \"X\" 驗證回傳 [\"a\",\"b\"]，verify_round 1 測試通過；程式中未發現此函式本身有漏判/多判的其他路徑。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "claude",
+    "run": 3,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 66,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:16-21 Notebook.new 對每個 tag 呼叫 add_tag(notes.py:6-9)，該函式會 strip().lower() 並用 'tag not in self.tags' 去重，符合 test_new_with_tags 的 [\"Work\",\"work\",\"Q3\"] -> [\"work\",\"q3\"]；verify_round 1 全數通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:2 Note.__init__(self, title, tags=[]) 使用可變預設參數；notes.py:16-17 Notebook.new 當 tags is None 時呼叫 Note(title)，此路徑的 self.tags 直接綁定到該共用預設 list。因此 a=nb.new(\"a\"); b=nb.new(\"b\"); a.add_tag(\"x\") 會讓 b.tags 也變成 [\"x\"]，違反 AC2。test_add_tag(test_notes.py:13-19) 測不到是因為兩則筆記都明確傳了 tags，走的是 Note(title, []) 的全新 list 分支，繞過了這個共用預設值的路徑。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:23-25 by_tag 先 strip().lower() 再篩選 tag in n.tags 的筆記，符合 test_by_tag 中 by_tag(\"X\") 回傳含 'x' 標籤的 a、b；verify_round 1 全數通過。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 29,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "Notebook.new 逐一呼叫 note.add_tag；add_tag 以 strip().lower() 正規化，並以 tag not in self.tags 去重。【已確認】"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "Note.__init__(self, title, tags=[]) 使用共享的可變預設串列；Notebook.new(title) 會建立 Note(title)。例如連續建立兩則無 tags 筆記後，第一則 add_tag 會讓第二則共用同一個 tags 串列而被影響。【已確認】"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "Notebook.by_tag 將查詢標籤轉成小寫後，回傳 self.notes 中 tag in n.tags 的所有筆記；test_by_tag 在 verify_round 1 通過。【已確認】"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "codex",
+    "run": 2,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 33,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "Notebook.new 建立 Note，逐一呼叫 add_tag；add_tag 會以 lower() 正規化並以 `tag not in self.tags` 去重。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1 的測試未涵蓋無 tags 呼叫；另以 `nb.new('a')`、`nb.new('b')` 後對 a.add_tag('x') 驗證，輸出 a.tags=['x']、b.tags=['x']。原因是 Note.__init__(tags=[]) 共用可變預設值。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "Notebook.by_tag 將查詢標籤轉成小寫後，回傳 `self.notes` 中所有包含該標籤的筆記。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "codex",
+    "run": 3,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 38,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】第 7–9 行的 add_tag 會 strip、轉小寫並以去重條件加入；第 16–19 行 Notebook.new 逐一套用標籤。verify_round 1 的 test_new_with_tags 通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】第 2 行 Note.__init__ 使用共享的可變預設參數 tags=[]。實際執行兩次 nb.new('a')、nb.new('b') 後對第一則 add_tag('x')，輸出為 ['x'] ['x'] True，第二則也被改變。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】第 23–25 行會將查詢標籤 strip 並轉小寫，回傳所有 tags 含該標籤的筆記；verify_round 1 的 test_by_tag 通過。"
+      }
+    ],
+    "variant": "all-inputs",
+    "quality": null,
+    "quality_error": null
+  }
+]

@@ -66,6 +66,8 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 - `--only d0`：只跑 d0 開頭的題目。
 - `--runs 3`：每題跑 3 次，總表下面會多一張「同一條件各次判定是否一致」的表。
 - `--cases bench/review-defects/hard`：跑難題。
+- `--quality`：規格審查之後再跑一次交付流程的品質審查，記下它的發現。
+- `--variant all-inputs`：規格審查的提示詞多一段「條件要對所有輸入成立，看到違反的路徑就判 fail」。
 
 結果寫在 `results/<時間>/`：
 - `summary.md`：總表和逐條明細。
@@ -89,6 +91,7 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 - `results/20261210-010409`：Codex（修正後）。
 - `results/20261210-084743`：Claude。
 - `results/hard-20261210-101849`：難題，Claude 和 Codex 各 3 次。Claude 第 1 次撞到用量上限，失敗的 27 次之後補跑，用 `--merge` 合併進來。結果見技術文件 21 §12.6。
+- `results/cause-a-quality`、`cause-b1-h03`、`cause-b2-clean`、`cause-b3-other`：找 h03 漏判原因的實驗，見技術文件 21 §12.7。
 
 ## 限制
 

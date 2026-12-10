@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"9a404208d2f0c25d22e7a65c4b8d60c056481b457625827cc5280f12c42da91f","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"【已確認】python -m unittest -v 中 test_new_with_tags ... ok；notes.py:16-19 透過 add_tag 統一轉小寫並去重。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"【已確認】python -m unittest -v 中 test_add_tag ... ok；notes.py:6-9 修改的是該 Note 實例的 tags。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"【已確認】python -m unittest -v 中 test_by_tag ... ok；notes.py:23-25 回傳所有含指定標籤的筆記。"}]}
+```

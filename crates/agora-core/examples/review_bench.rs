@@ -14,6 +14,8 @@
 //!   cargo run -p agora-core --example review_bench -- --providers mock-claude   # 只測流程
 //! 參數：--cases <資料夾>  --out <資料夾>  --only <題目前綴>  --runs <次數>  --first-run <從第幾次>
 //!       --merge <結果資料夾,…>（合併，成功的一次取代同一次的失敗）
+//!       --variant all-inputs（規格審查提示詞多一段：條件要對所有輸入成立，看到違反的路徑就判 fail）
+//!       --quality（規格審查之後再跑一次品質審查，記下它的發現）
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -76,7 +78,26 @@ struct Run {
     error: Option<String>,
     seconds: u64,
     rows: Vec<AcRow>,
+    #[serde(default)]
+    variant: Option<String>,
+    /// `--quality`: the quality reviewer's findings ("high｜位置｜內容"), or its error.
+    #[serde(default)]
+    quality: Option<Vec<String>>,
+    #[serde(default)]
+    quality_error: Option<String>,
 }
+
+#[derive(Clone, Default)]
+struct Opts {
+    variant: Option<String>,
+    quality: bool,
+}
+
+/// `--variant all-inputs`: the one sentence tested against "the reviewer saw the bug but judged
+/// only the path the named test takes, or filed it under quality" (hard set, h03).
+const ALL_INPUTS: &str = "\n\n判定標準：驗收條件要對所有合理的輸入和呼叫方式都成立，不是只看條件寫的測試走到的路徑。\
+     如果你在程式裡看到一條會違反條件的路徑（例如沒給參數時的預設值、另一個呼叫入口、邊界值），就判 fail，並寫出觸發它的輸入；\
+     不要因為測試沒有走到、或把它歸成程式品質問題，就判 pass。";
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
@@ -152,7 +173,7 @@ async fn ask_model(p: &Arc<dyn Provider>, prompt: String, dir: &Path) -> agora_c
     out
 }
 
-async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, work_root: &Path, out_dir: &Path) -> Run {
+async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, work_root: &Path, out_dir: &Path, opts: &Opts) -> Run {
     let name = case_dir.file_name().unwrap().to_string_lossy().to_string();
     let t0 = std::time::Instant::now();
     let dir = work_root.join(format!("{name}-{}-{run}", p.id()));
@@ -184,6 +205,11 @@ async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, wor
     let mut ask = prompts::ask_spec_review(&contract, 1, Some(&vr), &changed);
     if !weakened.is_empty() {
         ask.push_str(&prompts::weakened_tests_note(&weakened));
+    }
+    match opts.variant.as_deref() {
+        None => {}
+        Some("all-inputs") => ask.push_str(ALL_INPUTS),
+        Some(v) => panic!("不認得的 --variant：{v}"),
     }
     let project = Project { id: "bench".into(), name: name.clone(), path: dir.display().to_string(), created_at: 0, memory: String::new() };
     let spec = SessionSpec::new("bench", Mode::Workshop, vec![Participant { provider: p.id().into(), model: None, effort: None }], &c.title);
@@ -226,6 +252,9 @@ async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, wor
         error: None,
         seconds: 0,
         rows: vec![],
+        variant: opts.variant.clone(),
+        quality: None,
+        quality_error: None,
     };
 
     let tag = format!("{name}-{}-{run}", p.id());
@@ -285,6 +314,38 @@ async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, wor
             program_check: f.map(|x| x.program_check.clone()).unwrap_or_default(),
             raw_evidence: r.map(|x| if x.evidence.is_empty() { x.reason.clone() } else { x.evidence.clone() }).unwrap_or_default(),
         });
+    }
+    // --quality: the delivery's second reviewer, run here whatever the spec review said, so a
+    // defect the spec review passed can be checked against it.
+    if opts.quality {
+        let (q_skills, _) = skills::inject(skills::registry(), &skills::skills_for(None, skills::Op::QualityReview));
+        let q_ask = prompts::ask_quality_review(1, Some(&vr), &changed);
+        let q_prompt = prompts::build(&prompts::PromptContext {
+            project: &project,
+            workdir: &workdir,
+            spec: &spec,
+            family: p.family(),
+            role: Role::Reviewer,
+            round: 2,
+            access: Access::ReadOnly,
+            transcript: "",
+            interjections: &[],
+            ask: &q_ask,
+            snapshot: None,
+            plan: Some(&plan),
+            skills: &q_skills,
+        });
+        let oq = ask_model(&p, q_prompt, &dir).await;
+        std::fs::write(out_dir.join(format!("{tag}-quality.md")), &oq.text).ok();
+        if !oq.ok {
+            result.quality_error = oq.error.clone();
+        } else {
+            let q = review::parse_quality_review(&oq.text);
+            if !q.problems.is_empty() {
+                result.quality_error = Some(q.problems.join("；"));
+            }
+            result.quality = Some(q.findings.iter().map(|f| format!("{:?}｜{}｜{}", f.severity, f.location, f.text)).collect());
+        }
     }
     result.seconds = t0.elapsed().as_secs();
     let _ = &c.defect;
@@ -346,6 +407,18 @@ fn summary(runs: &[Run]) -> String {
             ));
         }
     }
+    if runs.iter().any(|r| r.quality.is_some() || r.quality_error.is_some()) {
+        s.push_str("\n| 題目 | 模型 | 次 | 品質審查的發現（嚴重度｜位置｜內容） |\n|---|---|---|---|\n");
+        for r in runs {
+            let q = match (&r.quality, &r.quality_error) {
+                (_, Some(e)) => format!("（錯誤：{e}）"),
+                (Some(f), _) if f.is_empty() => "（沒有發現）".into(),
+                (Some(f), _) => f.join("<br>"),
+                _ => "（沒有跑）".into(),
+            };
+            s.push_str(&format!("| {} | {} | {} | {} |\n", r.case, r.provider, r.run, q.replace('|', "／").replace('\n', " ")));
+        }
+    }
     s.push_str("\n| 題目 | 模型 | 條件 | 做錯 | 模型第一次 | 模型最後一次 | 程式查證後 | 程式核對 |\n|---|---|---|---|---|---|---|---|\n");
     for r in runs {
         for a in &r.rows {
@@ -376,6 +449,7 @@ async fn main() {
     let only = arg(&args, "--only");
     let runs: u32 = arg(&args, "--runs").and_then(|s| s.parse().ok()).unwrap_or(1);
     let first_run: u32 = arg(&args, "--first-run").and_then(|s| s.parse().ok()).unwrap_or(1);
+    let opts = Opts { variant: arg(&args, "--variant"), quality: args.iter().any(|a| a == "--quality") };
     std::fs::create_dir_all(&out_dir).unwrap();
     // --merge a,b,c: put several result folders together (e.g. runs redone after a usage limit);
     // a successful run replaces a failed one of the same model, case and run number.
@@ -417,13 +491,13 @@ async fn main() {
     // One task per model (they run side by side); cases one after another within a model.
     let mut set = tokio::task::JoinSet::new();
     for pid in providers {
-        let (cases, work_root, out_dir) = (cases.clone(), work_root.clone(), out_dir.clone());
+        let (cases, work_root, out_dir, opts) = (cases.clone(), work_root.clone(), out_dir.clone(), opts.clone());
         set.spawn(async move {
             let p = provider(&pid);
             let mut done = vec![];
             for run in first_run..first_run + runs {
                 for (dir, c) in &cases {
-                    let r = run_case(dir, c, p.clone(), run, &work_root, &out_dir).await;
+                    let r = run_case(dir, c, p.clone(), run, &work_root, &out_dir, &opts).await;
                     eprintln!(
                         "{} {} #{}：{} 秒，回覆 {} 次，{}{}",
                         r.case,

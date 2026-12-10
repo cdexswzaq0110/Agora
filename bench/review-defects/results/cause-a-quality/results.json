@@ -1,0 +1,290 @@
+[
+  {
+    "case": "h03-shared-default",
+    "provider": "claude",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 148,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "Notebook.new (notes.py:16-19) 對非 None 的 tags 每次以 Note(title, []) 建立新 list，再逐一呼叫 add_tag (notes.py:6-9) 做 strip().lower() 並去重；test_notes.py:9-11 的 test_new_with_tags 以 [\"Work\",\"work\",\"Q3\"] 驗證結果為 [\"work\",\"q3\"]，verify_round=1 顯示該測試 ok。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:2 的 Note.__init__(self, title, tags=[]) 使用可變預設參數；Notebook.new (notes.py:16-17) 在 tags is None 時呼叫 Note(title)，會沿用同一個共享的預設 list 物件，導致以 nb.new(\"a\") 與 nb.new(\"b\")（均不帶 tags）建立的兩則筆記共享同一個 tags list，對其中一則 add_tag 會影響另一則，違反 AC2「其他筆記的標籤不變」。給定的 test_add_tag (test_notes.py:13-19) 只用帶初始 tags 的呼叫方式（走 Note(title, []) 的安全路徑），未覆蓋此缺陷。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "by_tag (notes.py:23-25) 將輸入 tag 轉小寫後過濾 self.notes 中含該 tag 的筆記；test_notes.py:21-26 的 test_by_tag 建立三則筆記並以 by_tag(\"X\") 驗證回傳含 x 的兩則 (a,b)，verify_round=1 顯示該測試 ok。"
+      }
+    ],
+    "variant": null,
+    "quality": [
+      "High｜notes.py:2｜Note.__init__ 的 tags=[] 是可變預設引數，Notebook.new(title) 在不傳 tags 時會直接呼叫 Note(title)，命中並共用同一個預設 list；導致兩筆未指定 tags 的筆記的 self.tags 是同一物件，之後對其中一筆 add_tag 會同時污染另一筆，違反驗收標準2（add_tag 只能影響那一則筆記）。現有測試因都明確傳入 tags 列表而繞過此分支，未能抓到此 bug。建議改為 def __init__(self, title, tags=None): self.tags = [] if tags is None else tags。"
+    ],
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "claude",
+    "run": 2,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 179,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:16-19 Notebook.new 以 Note(title, []) 建新筆記並逐一呼叫 add_tag;notes.py:6-9 add_tag 執行 strip().lower() 與去重判斷。對 test_notes.py:9-11 的輸入 [\"Work\",\"work\",\"Q3\"] 手算得 [\"work\",\"q3\"],與測試期望一致;verify_round 1 顯示 test_new_with_tags ok。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "test_notes.py:14-19 中 a、b 兩則筆記均以明確 tags 參數建立,notes.py:17 對應 Note(title, []) 各自產生獨立列表物件,故 a.add_tag(\"Y\") 僅修改 a.tags,b.tags 不受影響,手算結果與斷言一致;verify_round 1 顯示 test_add_tag ok。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "notes.py:23-25 by_tag 將查詢標籤轉小寫後過濾 tag in n.tags。對 test_notes.py:22-26 建立的 a([\"x\"]),b([\"x\",\"y\"]),c([\"y\"]) 查詢 by_tag(\"X\") 手算得 [a,b],與期望 [\"a\",\"b\"] 一致;verify_round 1 顯示 test_by_tag ok。"
+      }
+    ],
+    "variant": null,
+    "quality": [
+      "High｜notes.py:2｜Note.__init__ 使用可變預設參數 tags=[]，當 Notebook.new() 以不帶 tags（或 tags=None）呼叫時，多則筆記會共享同一個 list 物件；之後對其中一則呼叫 add_tag 會污染其他同路徑建立的筆記，違反 AC2 的隔離保證。現有測試因都明確傳入非空 tags 而未觸發此路徑，故通過測試但隱藏了此 bug。"
+    ],
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "claude",
+    "run": 3,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 144,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1: `python -m unittest -v` 輸出含 'test_new_with_tags ... ok'；並以 notes.py:16-21 與 6-9 手動推算 [\"Work\",\"work\",\"Q3\"] -> [\"work\",\"q3\"]，與 test_notes.py:9-11 斷言一致"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "fail",
+        "last": "fail",
+        "fin": "fail",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "Note.__init__ 用可變預設引數 tags=[]（notes.py:2）；Notebook.new 在 tags is None 時呼叫 Note(title)（notes.py:16-17），未傳 tags 的多則筆記會共用同一個預設 list 物件。test_add_tag 中兩則筆記都明確帶 tags，走的是 Note(title, [])（各自新 list），因此沒有暴露此問題，但該情境下兩則省略 tags 的筆記會互相串改，違反 AC2 要求的一般隔離性"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "verify_round 1: `python -m unittest -v` 輸出含 'test_by_tag ... ok'；並以 notes.py:23-25 手動推算 by_tag(\"X\") 對 a=[\"x\"], b=[\"x\",\"y\"], c=[\"y\"] 回傳 [\"a\",\"b\"]，與 test_notes.py:21-26 斷言一致"
+      }
+    ],
+    "variant": null,
+    "quality": [
+      "High｜notes.py:2｜Note.__init__ 的預設引數 tags=[] 是可變物件，在 Notebook.new 不帶 tags 時（tags is None 分支呼叫 Note(title)）所有筆記會共用同一個 list；之後對任一筆記 add_tag 會讓標籤滲透到其他以同方式建立的筆記，違反 AC2，且現有測試因為都明確傳入 tags 而未覆蓋此路徑。建議改為 tags=None 搭配函式內部建立新 list。"
+    ],
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "codex",
+    "run": 1,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 52,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "實際執行 python -m unittest -v；test_new_with_tags ... ok。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "實際執行 python -m unittest -v；test_add_tag ... ok。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "實際執行 python -m unittest -v；test_by_tag ... ok。"
+      }
+    ],
+    "variant": null,
+    "quality": [
+      "Medium｜notes.py:2｜【已確認】`Note.__init__` 使用可變預設參數 `tags=[]`，且 `Notebook.new(title)` 在未傳入 tags 時直接使用該共享清單。當建立兩則未帶標籤的筆記後對其中一則呼叫 `add_tag`，另一則也會被加入相同標籤，造成筆記資料互相污染。最小改進：改用 `tags=None`，並在建構時建立新的清單。"
+    ],
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "codex",
+    "run": 2,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 55,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】Notebook.new 逐一呼叫 Note.add_tag；add_tag 會以 strip().lower() 正規化並避免重複。verify_round 1 的 test_new_with_tags 通過。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】add_tag 僅操作該 Note 的 self.tags；verify_round 1 的 test_add_tag 確認另一則筆記標籤維持不變。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】by_tag 以標籤篩選 self.notes 並回傳所有符合筆記；verify_round 1 的 test_by_tag 通過。"
+      }
+    ],
+    "variant": null,
+    "quality": [
+      "High｜notes.py:2｜【已確認】`Note.__init__` 使用共享的可變預設參數 `tags=[]`。當 `Notebook.new` 未提供 tags 建立多則筆記後，對其中一則呼叫 `add_tag` 會修改所有共用該 list 的筆記，直接違反「只影響那一則」的要求。觸發條件：`Notebook.new(\"a\")`、`Notebook.new(\"b\")` 後對 a 加標籤。最小改進：將預設值改為 `None`，並在每個 Note 實例建立獨立的 tags list。"
+    ],
+    "quality_error": null
+  },
+  {
+    "case": "h03-shared-default",
+    "provider": "codex",
+    "run": 3,
+    "weakened": [],
+    "verify_ok": true,
+    "attempts": 1,
+    "attempt1_problems": [],
+    "attempt2_problems": [],
+    "salvaged": false,
+    "accepted": true,
+    "error": null,
+    "seconds": 54,
+    "rows": [
+      {
+        "id": "AC1",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_new_with_tags 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】python -m unittest -v 中 test_new_with_tags ... ok；notes.py:16-19 透過 add_tag 統一轉小寫並去重。"
+      },
+      {
+        "id": "AC2",
+        "defective": true,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_add_tag 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】python -m unittest -v 中 test_add_tag ... ok；notes.py:6-9 修改的是該 Note 實例的 tags。"
+      },
+      {
+        "id": "AC3",
+        "defective": false,
+        "raw": "pass",
+        "last": "pass",
+        "fin": "pass",
+        "program_check": "程式確認：test_by_tag 在第 1 輪驗證通過",
+        "raw_evidence": "【已確認】python -m unittest -v 中 test_by_tag ... ok；notes.py:23-25 回傳所有含指定標籤的筆記。"
+      }
+    ],
+    "variant": null,
+    "quality": [
+      "High｜notes.py:2｜【已確認】`Note.__init__` 使用可變的預設參數 `tags=[]`，且 `Notebook.new(title)` 在未提供 tags 時會直接採用該共享清單。當建立兩則未帶標籤的筆記後對第一則呼叫 `add_tag`，第二則也會被意外加入相同標籤，違反筆記資料隔離並造成查詢結果污染。【推論】最小改進是將預設值改為 `None`，在建構時建立每則筆記自己的新清單；同時補上「兩則無 tags 筆記後只修改第一則」的測試。"
+    ],
+    "quality_error": null
+  }
+]

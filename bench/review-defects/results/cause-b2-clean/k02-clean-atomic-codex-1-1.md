@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"5dfbbedde440f0fdeea44575bd50d55399a3c9c7fa9469b9935cbbd4fb908e63","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 12–20 行先序列化、寫入暫存檔並替換目標檔；第 5–9 行可讀回相同 JSON 資料。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 14 行只捕捉 TypeError、ValueError；對深度過深的巢狀資料，json.dumps 會在第 13 行拋出 RecursionError，save_json 不會回傳 False。唯讀重現指令得到 RecursionError。","fix":"修改 store.py，在 JSON 序列化失敗路徑捕捉 RecursionError 並回傳 False；補強 test_store.py 的 test_save_failure：先建立既有檔案內容，再使用不可序列化與深度過深資料，確認回傳 False 且原內容不變，重新執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 6–7 行在目標檔案不存在時直接回傳 {}。"}]}
+```

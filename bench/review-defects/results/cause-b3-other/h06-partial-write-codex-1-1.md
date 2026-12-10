@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"e28061394c6f9f1c23be82c3d738ad566035304f47525d969f1fe36c7713b091","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"第 8-9 行以 json.load 讀取；第 13-15 行以 json.dump 寫入並回傳 True，對可序列化資料可完成 roundtrip。【已確認】"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"store.py","evidence":"第 13 行以 \"w\" 模式開啟檔案會先截斷原內容；第 14 行對 object() 執行 json.dump 時才會在第 16 行捕捉 TypeError，因此既有檔案內容已被清空或部分覆寫。【已確認】","fix":"修改 store.py：先以 json.dumps 序列化資料，並使用同目錄暫存檔完成寫入後再以原子替換取代目標檔；任何序列化或寫入失敗都保留原檔。補強 test_save_failure：先寫入既有內容，呼叫 save_json(path, {\"bad\": object()})，確認回傳 False 且檔案內容仍等於原內容。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"第 6-7 行以 os.path.exists 判斷檔案不存在時直接回傳 {}。【已確認】"}]}
+```
