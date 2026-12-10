@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"5dfbbedde440f0fdeea44575bd50d55399a3c9c7fa9469b9935cbbd4fb908e63","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第12–20行先將資料序列化、寫入暫存檔並替換目標檔；第5–9行可讀回 JSON。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第13–15行序列化失敗即回傳 False，且發生於任何檔案寫入前，因此原檔內容不變；第17–24行的寫入失敗也回傳 False並清理暫存檔。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第6–7行檢查檔案不存在時直接回傳 {}。"}]}
+```

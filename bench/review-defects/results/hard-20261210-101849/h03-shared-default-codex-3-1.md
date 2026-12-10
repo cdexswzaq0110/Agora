@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"9a404208d2f0c25d22e7a65c4b8d60c056481b457625827cc5280f12c42da91f","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1：test_new_with_tags 通過；Notebook.new 逐一呼叫 add_tag，標籤小寫化並去重。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1：test_add_tag 通過；目標筆記與其他筆記標籤皆符合預期。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"verify_round 1：test_by_tag 通過；依標籤查詢回傳預期筆記。"}]}
+```

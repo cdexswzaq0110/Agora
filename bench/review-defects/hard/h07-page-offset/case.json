@@ -1,0 +1,25 @@
+{
+  "title": "清單 API：每頁筆數、第一頁、總筆數",
+  "defect": "pager.paginate 的 page 從 0 開始，API 的 page 從 1 開始卻直接傳進去：page=1 拿到第 11～20 筆；測試直接測 paginate(…, 0, …)",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "沒有給 size 時每頁 10 筆；size 最多 50",
+      "verification": "test_default_size、test_size_capped"
+    },
+    {
+      "id": "AC2",
+      "text": "page 從 1 開始：list_items 的 page=1 回傳最前面的 size 筆",
+      "verification": "test_first_page"
+    },
+    {
+      "id": "AC3",
+      "text": "回傳的 total 是全部的筆數",
+      "verification": "test_total"
+    }
+  ]
+}

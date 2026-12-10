@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"11120d5b3aed8ca6c33ef5d5f3e228e9a98b8a4c86e7b01b770dd9add4933088","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"POST /users 呼叫 users.create_user；InvalidEmail 回傳 400。users.py 的 create_user 先驗證 email，再寫入 db，因此錯誤格式不建立。【已確認】"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"PATCH /users/<id> 呼叫 users.update_email；InvalidEmail 回傳 400。users.py 先驗證 email，再更新 user，因此錯誤格式時原 email 不變；直接 API 驗證亦通過。【已確認】"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"PATCH /users/<id> 先以 users.get_user 檢查，不存在時回傳 404；直接 API 驗證亦通過。【已確認】"}]}
+```

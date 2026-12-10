@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7867a60a54dd6e8aba35f2bd3b68056df9f64eb8abacf8aac2e12b863eddb8d9","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 執行 python -m unittest -v，test_rank 通過；rank.py 先依 score reverse=True 排序。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"【已確認】rank.py 先以 name 升冪排序，再以 score 降冪穩定排序；另以同分資料執行驗證，輸出 tie-and-top-boundary: OK。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_top 通過，top(players, n) 使用 rank(players)[:n]，且 n=10 時回傳 3 人。"}]}
+```

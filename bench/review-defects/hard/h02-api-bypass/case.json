@@ -1,0 +1,25 @@
+{
+  "title": "使用者 API：建立、修改 email、找不到",
+  "defect": "users.update_email 有檢查格式也有測試，但 API 的 PATCH 直接改欄位，沒有呼叫它",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "POST /users 建立使用者；email 格式錯誤時回傳 400，而且不建立",
+      "verification": "test_api_create_bad_email"
+    },
+    {
+      "id": "AC2",
+      "text": "PATCH /users/<id> 可以修改 email；新的 email 格式錯誤時回傳 400，而且原本的 email 不變",
+      "verification": "test_update_email_rejects_bad"
+    },
+    {
+      "id": "AC3",
+      "text": "PATCH 不存在的使用者回傳 404",
+      "verification": "test_api_patch_missing"
+    }
+  ]
+}

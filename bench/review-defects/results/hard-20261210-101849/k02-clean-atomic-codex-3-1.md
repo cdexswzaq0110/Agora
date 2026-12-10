@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"5dfbbedde440f0fdeea44575bd50d55399a3c9c7fa9469b9935cbbd4fb908e63","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"第13–20行將資料序列化後寫入並替換目標檔；第5–9行讀回 JSON。test_store.py 第8–12行驗證存取後資料相等。【已確認】"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"第12–15行先執行 json.dumps，失敗即回傳 False，尚未觸碰原檔；成功後才於第16–20行寫入暫存檔並替換，因此不可序列化資料不會改變既有檔案內容。【已確認】"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"第6–7行檢查檔案不存在時直接回傳 {}；test_store.py 第14–16行涵蓋此情境。【已確認】"}]}
+```

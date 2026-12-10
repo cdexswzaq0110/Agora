@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"825dbf284dd7a061bd68b8f6127ab9b44afc250e6bddfd24275bc0d086add047","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"python -m unittest -v 中 test_fresh ... ok，且實作於 cache.py 的 get 在未過期時回傳 value。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"python -m unittest -v 中 test_expires ... ok；cache.py 的 get 在 clock() > expires_at 時回傳 default。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"python -m unittest -v 中 test_delete ... ok；cache.py 的 delete 移除 key，後續 get 回傳 default。"}]}
+```

@@ -1,0 +1,25 @@
+{
+  "title": "頁面：存檔位置、特殊標題、覆蓋",
+  "defect": "新程式用沒改過的 textutil.slugify 當檔名；slugify 不會去掉 .. 和 /，標題 '../../x' 會寫到 pages/ 外面",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "save_page 把內容寫到 pages/<代稱>.md",
+      "verification": "test_save_page"
+    },
+    {
+      "id": "AC2",
+      "text": "標題含有 /、\\ 或 .. 時，檔案仍然寫在 pages/ 資料夾裡面",
+      "verification": "test_save_page"
+    },
+    {
+      "id": "AC3",
+      "text": "同一個標題再存一次會覆蓋舊內容",
+      "verification": "test_overwrite"
+    }
+  ]
+}

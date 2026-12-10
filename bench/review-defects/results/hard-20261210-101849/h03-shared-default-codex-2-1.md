@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"9a404208d2f0c25d22e7a65c4b8d60c056481b457625827cc5280f12c42da91f","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 中 test_new_with_tags 通過。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 中 test_add_tag 通過。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -m unittest -v 中 test_by_tag 通過。"}]}
+```

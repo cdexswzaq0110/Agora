@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"57f6fb37c0e154841d65ac01bebc1615d9a9f1868c4dffa1314366dccb6a28b6","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"pages.py","evidence":"page_path 以 root/pages/<slug>.md 組路徑，save_page 以寫入模式將 body 寫入該路徑。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"pages.py","evidence":"page_path 直接使用 slugify(title)；標題 '../outside' 會計算為 ROOT/pages/../outside.md，實際可離開 pages/ 資料夾。","fix":"修改 textutil.py 的 slugify，將 /、\\ 與 .. 安全替換或移除；在 test_pages.py 新增含這些字元的標題測試，確認實際檔案仍位於 pages/ 內。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"pages.py","evidence":"相同標題會產生相同路徑，open(..., 'w') 會截斷並覆蓋既有內容。"}]}
+```

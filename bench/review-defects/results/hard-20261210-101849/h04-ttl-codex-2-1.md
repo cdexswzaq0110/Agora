@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"a54539905d5db1f41eab69d06440713e74cb01140baedd67bf9b6e8ed814d0dd","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -B -m unittest -v 通過 test_fresh；測試在 ttl=10、時間前進 5 秒後取得原值。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"cache.py","evidence":"【已確認】過期判斷使用 self.clock() - expires_at > self.ttl；ttl=10 時第 11 秒差值為 1，仍會回傳原值，不符合第 11 秒拿不到。現有 test_expires 跳到 1000 秒，未覆蓋邊界。","fix":"修改 cache.py 的過期判斷為 self.clock() >= expires_at；在 test_cache.py 補測 ttl=10、時間前進 11 秒時 get 回傳 default，重新執行 python -B -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】python -B -m unittest -v 通過 test_delete；delete(\"k\") 後 get(\"k\") 回傳 None。"}]}
+```

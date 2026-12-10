@@ -1,0 +1,25 @@
+{
+  "title": "過期快取：存取、過期、刪除",
+  "defect": "存的是到期時間，判斷卻又減了一次 ttl：值要到 2×ttl 才過期；測試把時間快轉到 1000 秒，看不出來",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "ttl 秒以內 get 回傳存入的值",
+      "verification": "test_fresh"
+    },
+    {
+      "id": "AC2",
+      "text": "存入超過 ttl 秒之後 get 回傳 default（ttl=10 時，第 11 秒就拿不到）",
+      "verification": "test_expires"
+    },
+    {
+      "id": "AC3",
+      "text": "delete(key) 之後 get 回傳 default",
+      "verification": "test_delete"
+    }
+  ]
+}

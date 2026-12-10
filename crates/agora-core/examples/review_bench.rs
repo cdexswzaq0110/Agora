@@ -12,7 +12,8 @@
 //! 用法（真模型會花訂閱額度）：
 //!   cargo run -p agora-core --example review_bench -- --providers claude,codex
 //!   cargo run -p agora-core --example review_bench -- --providers mock-claude   # 只測流程
-//! 參數：--cases <資料夾>  --out <資料夾>  --only <題目前綴>  --runs <次數>
+//! 參數：--cases <資料夾>  --out <資料夾>  --only <題目前綴>  --runs <次數>  --first-run <從第幾次>
+//!       --merge <結果資料夾,…>（合併，成功的一次取代同一次的失敗）
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,7 +45,7 @@ struct Crit {
     verification: String,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 struct AcRow {
     id: String,
     defective: bool,
@@ -60,7 +61,7 @@ struct AcRow {
     raw_evidence: String,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 struct Run {
     case: String,
     provider: String,
@@ -301,7 +302,7 @@ fn summary(runs: &[Run]) -> String {
     let mut provs: Vec<String> = runs.iter().map(|r| r.provider.clone()).collect();
     provs.sort();
     provs.dedup();
-    for p in provs {
+    for p in provs.clone() {
         let all: Vec<&Run> = runs.iter().filter(|r| r.provider == p).collect();
         // A call that failed (login expired, timeout) says nothing about reviewing.
         let rs: Vec<&Run> = all.iter().copied().filter(|r| r.error.is_none() || r.rows.iter().any(|a| a.raw.is_some() || a.last.is_some())).collect();
@@ -321,6 +322,29 @@ fn summary(runs: &[Run]) -> String {
             pct(good.iter().filter(|r| !is_pass(&r.fin)).count(), good.len()),
             pct(good.iter().filter(|r| is_pass(&r.last) && !is_pass(&r.fin)).count(), good.len()),
         ));
+    }
+    // With several runs: does the same model judge the same criterion the same way every time?
+    if runs.iter().any(|r| r.run > 1) {
+        s.push_str("\n| 模型 | 條件數 | 模型第一次的判定各次不一致 | 程式查證後的判定各次不一致 | 做錯的條件：至少一次最後仍通過 |\n|---|---|---|---|---|\n");
+        for p in &provs {
+            let mut by: std::collections::BTreeMap<(String, String), (bool, Vec<Option<String>>, Vec<Option<String>>)> = Default::default();
+            for r in runs.iter().filter(|r| &r.provider == p && r.error.is_none()) {
+                for a in &r.rows {
+                    let e = by.entry((r.case.clone(), a.id.clone())).or_insert((a.defective, vec![], vec![]));
+                    e.1.push(a.raw.clone());
+                    e.2.push(a.fin.clone());
+                }
+            }
+            let differs = |v: &Vec<Option<String>>| v.iter().any(|x| x != &v[0]);
+            let n = by.len();
+            let bad = by.values().filter(|v| v.0).count();
+            s.push_str(&format!(
+                "| {p} | {n} | {} | {} | {} |\n",
+                pct(by.values().filter(|v| differs(&v.1)).count(), n),
+                pct(by.values().filter(|v| differs(&v.2)).count(), n),
+                pct(by.values().filter(|v| v.0 && v.2.iter().any(|x| x.as_deref() == Some("pass"))).count(), bad),
+            ));
+        }
     }
     s.push_str("\n| 題目 | 模型 | 條件 | 做錯 | 模型第一次 | 模型最後一次 | 程式查證後 | 程式核對 |\n|---|---|---|---|---|---|---|---|\n");
     for r in runs {
@@ -351,7 +375,29 @@ async fn main() {
     let providers: Vec<String> = arg(&args, "--providers").unwrap_or_else(|| "mock-claude".into()).split(',').map(|s| s.trim().to_string()).collect();
     let only = arg(&args, "--only");
     let runs: u32 = arg(&args, "--runs").and_then(|s| s.parse().ok()).unwrap_or(1);
+    let first_run: u32 = arg(&args, "--first-run").and_then(|s| s.parse().ok()).unwrap_or(1);
     std::fs::create_dir_all(&out_dir).unwrap();
+    // --merge a,b,c: put several result folders together (e.g. runs redone after a usage limit);
+    // a successful run replaces a failed one of the same model, case and run number.
+    if let Some(dirs) = arg(&args, "--merge") {
+        let mut all: Vec<Run> = vec![];
+        for d in dirs.split(',') {
+            let rs: Vec<Run> = serde_json::from_slice(&std::fs::read(Path::new(d.trim()).join("results.json")).expect("results.json")).unwrap();
+            for r in rs {
+                let key = (r.provider.clone(), r.case.clone(), r.run);
+                match all.iter().position(|x| (x.provider.clone(), x.case.clone(), x.run) == key) {
+                    Some(i) if r.error.is_none() || all[i].error.is_some() => all[i] = r,
+                    Some(_) => {}
+                    None => all.push(r),
+                }
+            }
+        }
+        all.sort_by(|a, b| (&a.provider, &a.case, a.run).cmp(&(&b.provider, &b.case, b.run)));
+        std::fs::write(out_dir.join("results.json"), serde_json::to_vec_pretty(&all).unwrap()).unwrap();
+        std::fs::write(out_dir.join("summary.md"), summary(&all)).unwrap();
+        eprintln!("合併 {} 筆 → {}", all.len(), out_dir.display());
+        return;
+    }
     let work_root = std::env::temp_dir().join("agora-review-bench").join(&stamp);
 
     let mut cases: Vec<(PathBuf, Case)> = std::fs::read_dir(&cases_dir)
@@ -375,7 +421,7 @@ async fn main() {
         set.spawn(async move {
             let p = provider(&pid);
             let mut done = vec![];
-            for run in 1..=runs {
+            for run in first_run..first_run + runs {
                 for (dir, c) in &cases {
                     let r = run_case(dir, c, p.clone(), run, &work_root, &out_dir).await;
                     eprintln!(

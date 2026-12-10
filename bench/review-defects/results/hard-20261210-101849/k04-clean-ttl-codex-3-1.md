@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"825dbf284dd7a061bd68b8f6127ab9b44afc250e6bddfd24275bc0d086add047","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","evidence":"verify_round 1：test_fresh ... ok；【已確認】"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"cache.py","evidence":"第20–23行在目前時間大於 expires_at 時回傳 default；第13行以 set 時間加 ttl 設定過期點。test_expires 於 verify_round 1 通過；【已確認】"},{"id":"AC3","verdict":"pass","evidence_kind":"command","evidence":"verify_round 1：test_delete ... ok；【已確認】"}]}
+```

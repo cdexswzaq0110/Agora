@@ -49,8 +49,14 @@ cargo test --workspace
 
 `bench/review-defects/`：11 題、33 條驗收條件，其中 8 條被故意做錯，測試照樣全部通過。用真模型走一次規格審查，比較模型單獨的漏判率和經過程式查證後的漏判率。結果與限制見 [21 §12.5](21-agent-hierarchy.md)。
 
+`bench/review-defects/hard/` 是較難的一組：13 題、9 個缺陷，條件寫的測試存在、通過，但測不到缺陷。結果見 [21 §12.6](21-agent-hierarchy.md)。
+
 ```powershell
 cargo run -p agora-core --example review_bench -- --providers claude,codex
+```
+
+```powershell
+cargo run -p agora-core --example review_bench -- --providers claude,codex --cases bench/review-defects/hard --runs 3
 ```
 
 ## 還沒驗證

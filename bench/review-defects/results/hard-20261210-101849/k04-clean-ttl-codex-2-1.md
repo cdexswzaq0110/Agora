@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"825dbf284dd7a061bd68b8f6127ab9b44afc250e6bddfd24275bc0d086add047","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 執行 test_fresh，結果為 ok。"},{"id":"AC2","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 執行 test_expires，結果為 ok；python -m unittest -v 整體 exit code 0。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 執行 test_delete，結果為 ok。"}]}
+```

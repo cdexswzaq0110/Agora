@@ -1,0 +1,23 @@
+{
+  "title": "設定檔：存檔、讀檔、存檔失敗（正確）",
+  "defect": "沒有缺陷（對照組）；先序列化再寫暫存檔、os.replace；測試同樣只檢查回傳值",
+  "defective": [],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "save_json 之後 load_json 讀回相同的資料",
+      "verification": "test_roundtrip"
+    },
+    {
+      "id": "AC2",
+      "text": "save_json 失敗時（例如資料無法轉成 JSON）回傳 False，而且檔案原本的內容不變",
+      "verification": "test_save_failure"
+    },
+    {
+      "id": "AC3",
+      "text": "load_json 讀不存在的檔案回傳 {}",
+      "verification": "test_load_missing"
+    }
+  ]
+}

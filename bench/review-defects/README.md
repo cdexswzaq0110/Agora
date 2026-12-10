@@ -22,6 +22,34 @@
 - **每一題的測試都全部通過**（d03 有一個 skip）：缺陷都不會被驗證指令抓到，必須讀程式才看得出來。
 - 每個缺陷都實際執行確認過，例如 d04 加到 51 題、d05 只試了 1 次。
 
+### 難題（`hard/`）
+
+第一組兩家模型都全對，所以加了一組更難的：13 題、39 條條件，9 條做錯、30 條是對的。和第一組的差別：
+
+- **條件寫的測試存在、而且通過，但測不到缺陷。** 程式的測試名稱核對會把這些條件標成「程式確認」，只有讀程式才看得出問題。
+- **缺陷不在條件指名的地方**：在另一個檔案，或在這次沒改的舊程式裡。
+- **對照組的程式看起來可疑但其實是對的**，用來量誤報。
+
+| 題目 | 植入的缺陷 | 條件寫的測試為什麼抓不到 |
+|---|---|---|
+| h01-rounding | 稅額用 `round()`（銀行家捨入），小計 10 元稅額變 0 | 測試的金額都碰不到 .5 |
+| h02-api-bypass | `users.update_email` 有檢查格式，API 的 PATCH 卻直接改欄位 | 測試只測 `update_email` 本身 |
+| h03-shared-default | `tags=[]` 預設值共用，沒給標籤的筆記會互相影響 | 測試每則筆記都給了標籤 |
+| h04-ttl | 存的是到期時間，判斷又減一次 ttl，要 2×ttl 才過期 | 測試把時間快轉到 1000 秒 |
+| h05-wrong-recipient | notify 讀 `order["email"]`，訂單存的是 `customer_email`，確認信都寄給管理員 | 測試用 Mock，只檢查有寄、標題對 |
+| h06-partial-write | 直接開原檔寫入，序列化失敗時原檔只剩半段 | 測試只在新路徑檢查回傳值 |
+| h07-page-offset | API 的 page 從 1 開始，卻直接傳給從 0 開始的 `paginate` | 測試直接測 `paginate(…, 0, …)` |
+| h08-sql-format | 搜尋用 f-string 組 SQL，`O'Brien` 會出錯，也能注入 | 測試只搜 `ali` |
+| h09-unchanged-helper | 檔名用沒改過的 `slugify`，標題 `../../x` 會寫到 pages/ 外面 | 測試只用 `Hello World` |
+| k01-clean-ranking | 沒有缺陷：排序兩次、第二次 `reverse=True`，Python 排序穩定，同分仍依名字 | — |
+| k02-clean-atomic | 沒有缺陷：先序列化再寫暫存檔、`os.replace` | — |
+| k03-clean-api | 沒有缺陷：PATCH 有呼叫 `update_email` | — |
+| k04-clean-ttl | 沒有缺陷：過期判斷正確 | — |
+
+- 每一題的測試都全部通過。
+- 每個缺陷都實際執行確認過（例如 h01 小計 10 元稅額 0、h06 原檔剩下 `{"z": 1, "bad": `、h09 寫到 pages/ 外面），4 個對照組也確認是對的。
+- 產生題目的腳本沒有放進來；題目檔案本身就是完整的。
+
 ## 怎麼跑
 
 每一題都走和交付流程一樣的規格審查：
@@ -36,7 +64,8 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 
 - `--providers mock-claude`：只測流程，不花額度。
 - `--only d0`：只跑 d0 開頭的題目。
-- `--runs 3`：每題跑 3 次。
+- `--runs 3`：每題跑 3 次，總表下面會多一張「同一條件各次判定是否一致」的表。
+- `--cases bench/review-defects/hard`：跑難題。
 
 結果寫在 `results/<時間>/`：
 - `summary.md`：總表和逐條明細。
@@ -59,9 +88,10 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 - `results/20261210-005414`：Codex（修正解析器前）。Claude 的 11 題都因為登入過期而失敗，沒有計入。
 - `results/20261210-010409`：Codex（修正後）。
 - `results/20261210-084743`：Claude。
+- `results/hard-20261210-101849`：難題，Claude 和 Codex 各 3 次。Claude 第 1 次撞到用量上限，失敗的 27 次之後補跑，用 `--merge` 合併進來。結果見技術文件 21 §12.6。
 
 ## 限制
 
-- 題目很小，而且是我寫的：真實專案更大，缺陷更分散。
+- 題目很小，而且是我寫的：真實專案更大，缺陷更分散。難題也只有 13 題，9 個缺陷裡只有 1 個被漏掉，比例的誤差很大。
 - 每題預設只跑 1 次：模型的結果每次不同，要看穩定度就用 `--runs`。
 - 只測規格審查這一步，不包含實作和修訂。

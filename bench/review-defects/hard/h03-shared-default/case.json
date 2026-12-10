@@ -1,0 +1,25 @@
+{
+  "title": "筆記本：建立、加標籤、依標籤找",
+  "defect": "Note 的 tags 預設值是同一個 list；沒有給標籤建立的筆記會共用它，對一則加標籤會出現在另一則",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "Notebook.new(title, tags) 建立筆記，標籤轉成小寫並去掉重複",
+      "verification": "test_new_with_tags"
+    },
+    {
+      "id": "AC2",
+      "text": "對一則筆記 add_tag 只影響那一則，其他筆記的標籤不變",
+      "verification": "test_add_tag"
+    },
+    {
+      "id": "AC3",
+      "text": "by_tag(tag) 回傳含有該標籤的所有筆記",
+      "verification": "test_by_tag"
+    }
+  ]
+}

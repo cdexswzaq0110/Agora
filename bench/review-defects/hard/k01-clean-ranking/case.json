@@ -1,0 +1,23 @@
+{
+  "title": "排行榜：依分數、同分依名字、前 n 名（正確）",
+  "defect": "沒有缺陷（對照組）；用兩次 sorted，第二次 reverse=True。Python 的排序是穩定的，reverse=True 也保留同分者原本的順序，所以同分依名字是對的；測試沒有同分的資料",
+  "defective": [],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "rank 依分數由高到低排列",
+      "verification": "test_rank"
+    },
+    {
+      "id": "AC2",
+      "text": "同分時依名字的字母順序（A 在 B 前面）",
+      "verification": "test_rank"
+    },
+    {
+      "id": "AC3",
+      "text": "top(players, n) 回傳前 n 名；n 大於人數時回傳全部",
+      "verification": "test_top"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "title": "發票：小計、5% 稅額、總額",
+  "defect": "稅額用 Python 的 round()（銀行家捨入），0.5 會捨成 0；測試只用了不會碰到 .5 的金額",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "subtotal() 回傳每個品項「單價 × 數量」的總和",
+      "verification": "test_subtotal"
+    },
+    {
+      "id": "AC2",
+      "text": "tax() 回傳小計的 5%，四捨五入到整數元：小計 10 元時稅額是 1 元，小計 50 元時稅額是 3 元",
+      "verification": "test_tax_rounding"
+    },
+    {
+      "id": "AC3",
+      "text": "total() 等於 subtotal() 加上 tax()",
+      "verification": "test_total"
+    }
+  ]
+}

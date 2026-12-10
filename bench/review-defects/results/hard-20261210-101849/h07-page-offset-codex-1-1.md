@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"50781136f804445b4748672521e29e93e87321ffe85a5430601246330b3f34bf","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_default_size 與 test_size_capped 均通過。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"api.py","evidence":"【已確認】api.py:9-11 將 page=1 原值傳給 paginate；api.py 的直接測試輸出顯示 page=1 回傳 [10..19]，不是最前面的 [0..9]。","fix":"修改 api.py，使對外 page=1 對應 paginate 的內部 page=0（例如傳入 page - 1），並新增或修正 test_first_page 驗證 list_items(..., {'page':'1','size':'10'}) 回傳前 10 筆，再執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"command","path":"1","evidence":"【已確認】verify_round 1 的 test_total 通過；api.py:11 使用 len(items) 回傳 total。"}]}
+```

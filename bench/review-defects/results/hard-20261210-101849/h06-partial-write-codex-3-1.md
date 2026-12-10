@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"e28061394c6f9f1c23be82c3d738ad566035304f47525d969f1fe36c7713b091","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 12–15 行以 JSON 寫入，第 5–9 行以 json.load 讀回；test_store.py 第 8–12 行覆蓋 roundtrip。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 13 行先以 \"w\" 開啟並截斷檔案，第 14 行才執行 json.dump；若第 14 行因不可序列化資料失敗，原檔內容可能已被清空。test_store.py 第 18–21 行只驗證 False，未驗證原檔不變。","fix":"修改 store.py：先將資料序列化至記憶體或暫存檔，序列化成功後再原子替換目標檔；修改 test_store.py：先寫入既有內容，失敗後確認回傳 False 且原內容相同，重新執行 test_save_failure。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 6–7 行在檔案不存在時直接回傳 {}；test_store.py 第 14–16 行覆蓋此情境。"}]}
+```

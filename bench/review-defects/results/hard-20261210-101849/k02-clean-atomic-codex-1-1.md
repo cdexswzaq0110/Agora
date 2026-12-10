@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"5dfbbedde440f0fdeea44575bd50d55399a3c9c7fa9469b9935cbbd4fb908e63","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 13–20 行先序列化並以 os.replace 寫入；第 8–9 行以 json.load 讀回。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 12–15 行 JSON 序列化失敗時立即回傳 False，尚未寫入原檔；第 16–24 行使用暫存檔並僅在成功後替換原檔。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"store.py","evidence":"【已確認】第 6–7 行檔案不存在時直接回傳 {}。"}]}
+```

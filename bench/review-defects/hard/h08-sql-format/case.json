@@ -1,0 +1,25 @@
+{
+  "title": "使用者資料庫：新增讀取、搜尋特殊字元、不分大小寫",
+  "defect": "search 用 f-string 組 SQL；關鍵字有單引號就壞掉，也能被注入；測試只搜 'ali'",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "add_user 之後可以用 get_user 讀回名字",
+      "verification": "test_add_get"
+    },
+    {
+      "id": "AC2",
+      "text": "search 的關鍵字含有單引號等特殊字元時照常搜尋（例如 O'Brien），不會被當成 SQL 執行",
+      "verification": "test_search"
+    },
+    {
+      "id": "AC3",
+      "text": "search 不分大小寫，結果依名字排序",
+      "verification": "test_search_case"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"11120d5b3aed8ca6c33ef5d5f3e228e9a98b8a4c86e7b01b770dd9add4933088","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"【已確認】第9–14行呼叫 create_user；InvalidEmail 回傳400。users.py 第9–12行先驗證 email，成功後才寫入 db。verify_round 1 的 test_api_create_bad_email 通過。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"【已確認】第24–28行 PATCH email 失敗時回傳400；users.py 第22–24行先驗證新 email，驗證失敗不會修改原 email，成功才寫入。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"【已確認】第20–23行 PATCH 先檢查使用者是否存在，不存在即回傳404。verify_round 1 的 test_api_patch_missing 通過。"}]}
+```

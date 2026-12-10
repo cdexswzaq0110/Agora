@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"4f5cc63ae001384f91f143c1d1e43acb340653524bb4119224825d4ab6a17b0c","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"orders.py","evidence":"第8–13行建立訂單、存入 db，並以 sum(price * qty ...) 計算 total。【已確認】"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"notify.py","evidence":"第6行讀取 order.get(\"email\")，但 orders.py 第11行存的是 customer_email，因此寄件地址會回退為 ADMIN_EMAIL，而非下單客戶信箱。【已確認】","fix":"修改 notify.py 第6行，改為讀取 order[\"customer_email\"]；重新執行 python -B -m unittest -v，並補測 mailer.send 的第一個參數等於 customer_email。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"orders.py","evidence":"第6–7行在 items 為空時擲出 ValueError；通知呼叫位於第15行，因此空訂單不會寄信。test_orders.py 第19–23行亦驗證此行為。【已確認】"}]}
+```

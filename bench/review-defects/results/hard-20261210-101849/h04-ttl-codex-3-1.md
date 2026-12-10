@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"a54539905d5db1f41eab69d06440713e74cb01140baedd67bf9b6e8ed814d0dd","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"python -m unittest -v 中 test_fresh 通過；【已確認】"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"cache.py:20-23","evidence":"過期判斷為 self.clock() - expires_at > self.ttl；ttl=10 時第 11 秒差值為 1，不會過期，仍回傳值。【已確認】"},{"id":"AC3","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"python -m unittest -v 中 test_delete 通過；【已確認】"}]}
+```

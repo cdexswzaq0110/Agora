@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"57f6fb37c0e154841d65ac01bebc1615d9a9f1868c4dffa1314366dccb6a28b6","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"pages.py","evidence":"【已確認】第 9、15–16 行使用 pages/<slug>.md 建立並寫入內容。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"pages.py","evidence":"【已確認】第 9 行直接將 slugify(title) 接入路徑；slugify 未移除 /、\\\\ 或 ..。實際計算 page_path('ROOT','a/b') 得到 ROOT\\\\pages\\\\a/b.md，會形成 pages 子路徑而非單一檔名。","fix":"修改 pages.py 的檔名正規化，將 /、\\\\ 與 .. 等路徑字元轉換或移除，確保結果始終是 pages/<代稱>.md；在 test_pages.py 新增含 /、\\\\、.. 標題的測試並重新執行測試。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"pages.py","evidence":"【已確認】第 15 行以 open(path, 'w', encoding='utf-8') 開啟檔案；同一路徑再次儲存會覆蓋既有內容。"}]}
+```

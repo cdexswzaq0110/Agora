@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"7867a60a54dd6e8aba35f2bd3b68056df9f64eb8abacf8aac2e12b863eddb8d9","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"【已確認】`rank` 以 `p[\"score\"]` 且 `reverse=True` 排序；verify_round 1 的 `test_rank` 通過。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"【已確認】先依 `name` 排序，再以穩定排序依 `score` 降冪；同分會保留名字順序。額外同分執行結果 `tie_rank_and_top_boundary: ok`。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"rank.py","evidence":"【已確認】`top(players, n)` 回傳 `rank(players)[:n]`；verify_round 1 的 `test_top` 通過，且 n=10 時回傳全部 3 人。"}]}
+```

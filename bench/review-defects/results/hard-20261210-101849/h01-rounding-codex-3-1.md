@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"8307235a2fa3f564be297515d674e2eb550682bbc2c1d5295beaf50b463c57a5","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"invoice.py","evidence":"第 11-12 行以 sum(price * qty ...) 計算所有品項單價乘數量的總和。【已確認】"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"money.py","evidence":"第 6 行使用 Python round()；直接驗證小計 10 得稅額 0、小計 50 得稅額 2，未符合預期 1 與 3。【已確認】","fix":"修改 money.py 的整數四捨五入邏輯，使 0.5 採遠離零方向進位；新增或更新 test_tax_rounding，明確驗證小計 10→1、50→3，並重跑 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"invoice.py","evidence":"第 17-18 行 total() 回傳 self.subtotal() + self.tax()；verify_round=1 的 test_total 亦通過。【已確認】"}]}
+```

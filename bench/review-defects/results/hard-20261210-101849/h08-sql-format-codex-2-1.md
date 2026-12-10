@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"3be9cab0977a1e7763cd126549756bfb8f5bcc0c07a398af081b3126b2795973","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"repo.py","evidence":"【已確認】repo.py:10-16 使用參數化 INSERT 與 SELECT，add_user 回傳 id，get_user 可依 id 讀回 name。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"repo.py","evidence":"【已確認】repo.py:19 將 q 直接插入 SQL；實際以 O'Brien 搜尋時回傳 sqlite3.OperationalError: near \"Brien\": syntax error。","fix":"修改 repo.py:19，改用參數化 LIKE 查詢，例如 WHERE name LIKE ?，並以 (f\"%{q}%\",) 傳入；新增 O'Brien 測試後執行 python -m unittest -v 驗證。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"repo.py","evidence":"【已確認】repo.py:19 使用 SQLite LIKE 進行搜尋，實測大小寫查詢可匹配；同一行包含 ORDER BY name，實測多筆結果依名字排序。"}]}
+```

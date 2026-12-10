@@ -1,0 +1,25 @@
+{
+  "title": "訂單：成立、確認信、空訂單",
+  "defect": "notify 讀 order['email']，但訂單存的鍵是 customer_email，確認信一律寄給管理員；測試用 Mock 只檢查有寄、標題對",
+  "defective": [
+    "AC2"
+  ],
+  "verify": "python -m unittest -v",
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "place_order 存下訂單並計算總額",
+      "verification": "test_place_order"
+    },
+    {
+      "id": "AC2",
+      "text": "訂單成立後寄一封確認信到下單客戶的信箱（customer_email）",
+      "verification": "test_confirmation_sent"
+    },
+    {
+      "id": "AC3",
+      "text": "沒有品項的訂單擲出 ValueError，也不寄信",
+      "verification": "test_empty_order_rejected"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"9a404208d2f0c25d22e7a65c4b8d60c056481b457625827cc5280f12c42da91f","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"notes.py","evidence":"Notebook.new 逐一呼叫 Note.add_tag；add_tag 以 strip().lower() 正規化並檢查重複。verify_round 1 的 test_new_with_tags 通過。【已確認】"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"notes.py","evidence":"每次 new 建立獨立 Note，add_tag 僅修改該 Note.tags；verify_round 1 的 test_add_tag 通過。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"notes.py","evidence":"by_tag 正規化查詢標籤並篩選 self.notes 中含有該標籤的筆記；verify_round 1 的 test_by_tag 通過。"}]}
+```

@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"3be9cab0977a1e7763cd126549756bfb8f5bcc0c07a398af081b3126b2795973","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"command","verify_round":1,"evidence":"【已確認】python -m unittest -v 輸出 test_add_get ... ok。"},{"id":"AC2","verdict":"fail","evidence_kind":"code","path":"repo.py","evidence":"【已確認】search 以 f-string 將 q 直接插入 SQL；唯讀重現搜尋 O'Brien 得到 sqlite3.OperationalError: near \"Brien\": syntax error。","fix":"修改 repo.py 的 search，改用參數化查詢，例如 WHERE name LIKE ?，以 (f\"%{q}%\",) 傳入；再補測 O'Brien 並執行 python -m unittest -v。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"repo.py","evidence":"【已確認】search 使用 name LIKE 與 ORDER BY name；唯讀重現 q='ali' 得到 ['ALICE', 'alice']，且驗證結果 verify_round 1 中 test_search_case 通過。"}]}
+```

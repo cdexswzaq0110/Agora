@@ -1,0 +1,3 @@
+```review.result
+{"contract_sha256":"11120d5b3aed8ca6c33ef5d5f3e228e9a98b8a4c86e7b01b770dd9add4933088","verdicts":[{"id":"AC1","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"第10–14行捕捉 InvalidEmail 回傳 400；users.py 第8–13行在驗證通過前不寫入資料。實際驗證 bad email 結果為 400 且 db 維持空集合。"},{"id":"AC2","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"第20–31行處理 PATCH email，InvalidEmail 回傳 400；users.py 第18–24行先驗證再更新，因此錯誤 email 不會改變原值。實際驗證結果為 400 且原 email 不變。"},{"id":"AC3","verdict":"pass","evidence_kind":"code","path":"api.py","evidence":"第20–23行先查詢使用者，不存在時回傳 404。實際驗證 PATCH /users/9 結果為 404。"}]}
+```
