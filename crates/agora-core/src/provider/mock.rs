@@ -409,6 +409,7 @@ impl MockProvider {
             ],
             source: "模擬資料".into(),
             observed_at: now,
+            complete: true,
         }
     }
 }

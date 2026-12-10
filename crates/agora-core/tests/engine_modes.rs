@@ -179,6 +179,7 @@ fn block(e: &Engine, provider: &str) {
         }],
         source: "test".into(),
         observed_at: now_ms(),
+        complete: false,
     });
 }
 

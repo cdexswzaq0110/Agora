@@ -44,6 +44,11 @@ pub struct QuotaSnapshot {
     pub source: String,
     /// Unix milliseconds when the numbers were observed.
     pub observed_at: u64,
+    /// The source lists every window it has (Codex `account/rateLimits/read`): a window missing
+    /// from it is gone, not merely unmentioned. Partial updates (Claude's per-event
+    /// `rate_limit_event`) leave this false and are merged into what was known.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub complete: bool,
 }
 
 impl QuotaSnapshot {
@@ -86,10 +91,17 @@ impl QuotaSnapshot {
         None
     }
 
-    /// Fold a partial update into the previous snapshot: windows present in `newer` replace
-    /// those with the same key; windows only in `self` are kept.
+    /// Fold an update into the previous snapshot. A complete one replaces everything; a partial
+    /// one replaces the windows it names and keeps the others — unless a kept window's reset time
+    /// has passed, which means its number is no longer current. (2026-12-10: Codex reported a
+    /// 30-day window instead of 5-hour + weekly for a week; the old 5-hour 7% / weekly 29% stayed
+    /// on screen and in the quota guard the whole time, then the 30-day 45% stuck the same way.)
     pub fn merged_with(&self, newer: &QuotaSnapshot) -> QuotaSnapshot {
-        let mut windows = self.windows.clone();
+        if newer.complete {
+            return newer.clone();
+        }
+        let now_secs = newer.observed_at / 1000;
+        let mut windows: Vec<QuotaWindow> = self.windows.iter().filter(|w| w.resets_at.is_none_or(|r| r > now_secs)).cloned().collect();
         for w in &newer.windows {
             match windows.iter_mut().find(|x| x.key == w.key) {
                 Some(slot) => *slot = w.clone(),
@@ -105,6 +117,7 @@ impl QuotaSnapshot {
             windows,
             source: newer.source.clone(),
             observed_at: newer.observed_at,
+            complete: false,
         }
     }
 }
@@ -114,6 +127,7 @@ pub fn window_label(minutes: Option<u64>) -> String {
         Some(300) => "5 小時".into(),
         Some(10080) => "每週".into(),
         Some(1440) => "每日".into(),
+        Some(m) if m >= 2880 && m % 1440 == 0 => format!("{} 天", m / 1440),
         Some(m) if m % 60 == 0 => format!("{} 小時", m / 60),
         Some(m) => format!("{m} 分鐘"),
         None => "時段".into(),
@@ -171,6 +185,7 @@ pub fn from_codex_rate_limits(result: &Value, provider: &str, now_ms: u64) -> Op
         windows,
         source: "codex app-server · account/rateLimits/read".into(),
         observed_at: now_ms,
+        complete: true,
     })
 }
 
@@ -228,6 +243,7 @@ pub fn from_claude_rate_limit_info(info: &Value, provider: &str, now_ms: u64) ->
         windows,
         source: "claude stream-json · rate_limit_event".into(),
         observed_at: now_ms,
+        complete: false,
     })
 }
 
@@ -295,5 +311,32 @@ mod tests {
         assert!((m.windows[0].used_percent - 50.0).abs() < 1e-9);
         assert!((m.windows[1].used_percent - 20.0).abs() < 1e-9);
         assert_eq!(m.observed_at, 2);
+    }
+
+    #[test]
+    fn a_complete_read_drops_windows_the_source_stopped_reporting() {
+        let w = |key: &str, mins: u64, used: f64, reset: u64| QuotaWindow { key: key.into(), label: window_label(Some(mins)), used_percent: used, resets_at: Some(reset), window_minutes: Some(mins) };
+        let snap = |windows: Vec<QuotaWindow>, at_secs: u64, complete: bool| QuotaSnapshot {
+            provider: "codex".into(),
+            family: Family::Gpt,
+            plan: Some("plus".into()),
+            status: QuotaStatus::Ok,
+            windows,
+            source: "test".into(),
+            observed_at: at_secs * 1000,
+            complete,
+        };
+        // 12-03: 5-hour 7%, weekly 29%. Then Codex reports only a 30-day window, fully.
+        let old = snap(vec![w("five_hour", 300, 7.0, 2_000), w("weekly", 10080, 29.0, 9_000)], 1_000, true);
+        let month = snap(vec![w("window_43200", 43200, 45.0, 99_000)], 1_500, true);
+        let now = old.merged_with(&month);
+        assert_eq!(now.windows.iter().map(|x| x.key.as_str()).collect::<Vec<_>>(), vec!["window_43200"], "the stale 7% / 29% are gone");
+        assert_eq!(now.windows[0].label, "30 天");
+        // A partial update keeps the others, but never one whose reset time has passed.
+        let partial = snap(vec![w("five_hour", 300, 3.0, 20_000)], 10_000, false);
+        let merged = snap(vec![w("five_hour", 300, 7.0, 2_000), w("weekly", 10080, 29.0, 9_000), w("window_43200", 43200, 45.0, 99_000)], 1_000, false).merged_with(&partial);
+        let keys: Vec<&str> = merged.windows.iter().map(|x| x.key.as_str()).collect();
+        assert_eq!(keys, vec!["five_hour", "window_43200"], "weekly reset at 9000 < now 10000: dropped");
+        assert_eq!(merged.windows[0].used_percent, 3.0);
     }
 }
