@@ -14,7 +14,7 @@
 //!   cargo run -p agora-core --example review_bench -- --providers mock-claude   # 只測流程
 //! 參數：--cases <資料夾>  --out <資料夾>  --only <題目前綴>  --runs <次數>  --first-run <從第幾次>
 //!       --merge <結果資料夾,…>（合併，成功的一次取代同一次的失敗）
-//!       --variant all-inputs（規格審查提示詞多一段：條件要對所有輸入成立，看到違反的路徑就判 fail）
+//!       --variant before-1210（拿掉 2026-12-10 加進提示詞的「條件要對所有輸入成立」，重現舊版）
 //!       --quality（規格審查之後再跑一次品質審查，記下它的發現）
 
 use std::path::{Path, PathBuf};
@@ -93,11 +93,6 @@ struct Opts {
     quality: bool,
 }
 
-/// `--variant all-inputs`: the one sentence tested against "the reviewer saw the bug but judged
-/// only the path the named test takes, or filed it under quality" (hard set, h03).
-const ALL_INPUTS: &str = "\n\n判定標準：驗收條件要對所有合理的輸入和呼叫方式都成立，不是只看條件寫的測試走到的路徑。\
-     如果你在程式裡看到一條會違反條件的路徑（例如沒給參數時的預設值、另一個呼叫入口、邊界值），就判 fail，並寫出觸發它的輸入；\
-     不要因為測試沒有走到、或把它歸成程式品質問題，就判 pass。";
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
@@ -208,7 +203,8 @@ async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, wor
     }
     match opts.variant.as_deref() {
         None => {}
-        Some("all-inputs") => ask.push_str(ALL_INPUTS),
+        // The wording before prompts::ALL_INPUTS was added (hard set, docs/tech/21 §12.7).
+        Some("before-1210") => ask = ask.replace(prompts::ALL_INPUTS, ""),
         Some(v) => panic!("不認得的 --variant：{v}"),
     }
     let project = Project { id: "bench".into(), name: name.clone(), path: dir.display().to_string(), created_at: 0, memory: String::new() };
@@ -352,6 +348,9 @@ async fn run_case(case_dir: &Path, c: &Case, p: Arc<dyn Provider>, run: u32, wor
     result
 }
 
+/// One criterion across runs: defective?, the model's first verdicts, the verdicts after the program.
+type Verdicts = (bool, Vec<Option<String>>, Vec<Option<String>>);
+
 fn pct(n: usize, d: usize) -> String {
     if d == 0 { "—".into() } else { format!("{n}/{d}（{:.0}%）", 100.0 * n as f64 / d as f64) }
 }
@@ -388,7 +387,7 @@ fn summary(runs: &[Run]) -> String {
     if runs.iter().any(|r| r.run > 1) {
         s.push_str("\n| 模型 | 條件數 | 模型第一次的判定各次不一致 | 程式查證後的判定各次不一致 | 做錯的條件：至少一次最後仍通過 |\n|---|---|---|---|---|\n");
         for p in &provs {
-            let mut by: std::collections::BTreeMap<(String, String), (bool, Vec<Option<String>>, Vec<Option<String>>)> = Default::default();
+            let mut by: std::collections::BTreeMap<(String, String), Verdicts> = Default::default();
             for r in runs.iter().filter(|r| &r.provider == p && r.error.is_none()) {
                 for a in &r.rows {
                     let e = by.entry((r.case.clone(), a.id.clone())).or_insert((a.defective, vec![], vec![]));

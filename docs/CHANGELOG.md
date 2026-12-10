@@ -41,6 +41,7 @@
 - 新增難題 `bench/review-defects/hard`：13 題、9 個缺陷，條件寫的測試存在、通過，但測不到缺陷。各跑 3 次：Codex 漏 3/27、Claude 漏 2/27，都是同一題（共用的預設 list）；程式查證沒有多擋下，也沒有誤擋（[§12.6](tech/21-agent-hierarchy.md)）。
 - 基準程式加上 `--first-run`、`--merge`，以及多次執行時的一致性統計。
 - 找出漏判的原因（[§12.7](tech/21-agent-hierarchy.md)）：規格審查的提示詞說「不評論品質」，Claude 看到 bug 也歸成品質問題；Codex 只看測試有沒有過。在提示詞加一句「條件要對所有輸入成立」後，兩家 6/6 抓到。基準程式加上 `--quality`、`--variant`。
+- **規格審查和回歸驗收的提示詞加上這句話**（`prompts::ALL_INPUTS`）：條件要對所有合理的輸入成立，看到會違反的路徑就判不通過，不能推給品質審查。審查會比較嚴，可能會挑出邊界情況。
 - 規格審查的解析器接受 Codex 的寫法：輪次寫在 `path`（`1`、`verify_round: 1`）、`review.result` 沒有圍欄。那一輪仍必須存在。修正後 Codex 被拒收的回覆從 6 次降為 1 次，誤擋從 2 條降為 0 條。
 - 重試的提示詞、改弱提醒抽成共用函式（`prompts::ask_review_retry`、`weakened_tests_note`），基準和交付流程用同一份文字。
 - 新增技術文件 21：大 agent 調度小 agent、怎麼減少幻覺、真實紀錄的數據。

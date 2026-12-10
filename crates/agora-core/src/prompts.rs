@@ -395,6 +395,15 @@ fn verify_data(v: Option<&VerifyRun>) -> String {
     }
 }
 
+/// Said to every reviewer that judges acceptance criteria (spec review, 回歸驗收). Without it the
+/// reviewers judged only the path the named test takes: on the hard benchmark Claude saw a shared
+/// mutable default that broke a criterion and filed it under "quality, not this review" (3 of 6),
+/// Codex never looked past the passing test (0 of 6). With it both caught it 6 of 6 and the other
+/// eight defects were still caught (docs/tech/21 §12.7).
+pub const ALL_INPUTS: &str = "\n\n判定標準：驗收條件要對所有合理的輸入和呼叫方式都成立，不是只看條件寫的測試走到的路徑。\
+     如果你在程式裡看到一條會違反條件的路徑（例如沒給參數時的預設值、另一個呼叫入口、邊界值），就判 fail，並寫出觸發它的輸入；\
+     不要因為測試沒有走到、或把它歸成程式品質問題，就判 pass。";
+
 /// The spec reviewer: every sealed condition once, by id, with checkable evidence.
 pub fn ask_spec_review(contract: &crate::review::Contract, build: u32, verify: Option<&VerifyRun>, changed: &str) -> String {
     let criteria = serde_json::to_string_pretty(&contract.criteria).unwrap_or_default();
@@ -409,7 +418,7 @@ pub fn ask_spec_review(contract: &crate::review::Contract, build: u32, verify: O
          evidence_kind 為 `code` 時給工作區內的相對路徑 `path`，為 `command` 時給 `verify_round`（上面驗證結果的數字），為 `doc` 時說明依據；\
          cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。\
          **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）；cannot_verify 的 `fix` 寫怎麼讓它可以被驗證（通常是補哪個測試）。\
-         只打叉不給修法，使用者和執行者都不知道下一步。",
+         只打叉不給修法，使用者和執行者都不知道下一步。{ALL_INPUTS}",
         data("驗收合約", &criteria),
         verify_data(verify),
         data("本次變更的檔案", changed),
@@ -460,7 +469,7 @@ pub fn ask_regression_review(contract: &crate::review::Contract, verify: Option<
          規則：每一條恰好一次；verdict 只能是 pass、fail、cannot_verify；pass 一定要有證據——\
          evidence_kind 為 `code` 時給程式庫內的相對路徑 `path`，為 `command` 時給 `verify_round`（上面驗證結果的數字），為 `doc` 時說明依據；\
          cannot_verify 一定要寫 `reason`。不確定就用 cannot_verify，不要猜 pass。\
-         **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）。",
+         **fail 和 cannot_verify 一定要附 `fix`**：具體的修改方案（改哪個檔案、加什麼、怎麼驗證）。{ALL_INPUTS}",
         data("驗收合約", &criteria),
         verify_data(verify),
         data("交付後有變動的檔案", drift),
@@ -630,6 +639,17 @@ pub fn headline(text: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn criteria_reviewers_judge_every_input_not_only_the_tested_path() {
+        let c = crate::review::parse_contract("# t\n\n## 驗收標準\n1. 加標籤只影響那一則（驗證：test_add_tag）\n").unwrap();
+        for ask in [ask_spec_review(&c, 1, None, "notes.py"), ask_regression_review(&c, None, "notes.py")] {
+            assert!(ask.contains("對所有合理的輸入和呼叫方式都成立"), "{ask}");
+            assert!(ask.contains("不要因為測試沒有走到、或把它歸成程式品質問題，就判 pass"), "{ask}");
+        }
+        // The quality reviewer is told the criteria already passed; it gets no such rule.
+        assert!(!ask_quality_review(1, None, "notes.py").contains("對所有合理的輸入"));
+    }
 
     #[test]
     fn workdir_line_names_the_worktree_when_isolated() {

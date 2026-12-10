@@ -67,7 +67,7 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 - `--runs 3`：每題跑 3 次，總表下面會多一張「同一條件各次判定是否一致」的表。
 - `--cases bench/review-defects/hard`：跑難題。
 - `--quality`：規格審查之後再跑一次交付流程的品質審查，記下它的發現。
-- `--variant all-inputs`：規格審查的提示詞多一段「條件要對所有輸入成立，看到違反的路徑就判 fail」。
+- `--variant before-1210`：拿掉 2026-12-10 加進提示詞的「條件要對所有輸入成立」，重現舊版。那天之前的結果都是舊版提示詞；`cause-b*` 是實驗時用 `--variant all-inputs` 加上去的。
 
 結果寫在 `results/<時間>/`：
 - `summary.md`：總表和逐條明細。

@@ -97,8 +97,10 @@
 
 坑：Claude 又撞到用量上限一次（5 題），額度恢復後補跑。
 
+**已採用：** 那句話放進正式的提示詞 `prompts::ALL_INPUTS`，規格審查和回歸驗收都帶上（測試 `criteria_reviewers_judge_every_input_not_only_the_tested_path`）。基準程式的 `--variant all-inputs` 改成 `--variant before-1210`，用來重現舊版。`cargo test --workspace`：255 項通過。
+
 ## 還沒做
 
-- 把實驗 B 那句話放進正式的規格審查提示詞（`prompts::ask_spec_review`）。
+- 在真實交付中觀察：審查變嚴以後，修訂輪數有沒有明顯增加。
 - 「程式確認」這個標籤改成只說事實（「測試存在而且通過」），不要讓人以為條件已被證明。
 - 讓規格審查者能在隔離的副本裡執行幾行程式，證實自己的懷疑。
