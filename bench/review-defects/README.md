@@ -58,6 +58,7 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 
 - `results/20261210-005414`：Codex（修正解析器前）。Claude 的 11 題都因為登入過期而失敗，沒有計入。
 - `results/20261210-010409`：Codex（修正後）。
+- `results/20261210-084743`：Claude。
 
 ## 限制
 

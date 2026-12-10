@@ -37,7 +37,7 @@
 
 **同一版（不升版號）：植入缺陷的審查基準**
 
-- 新增 `bench/review-defects`：11 題、8 個植入的缺陷，用真模型量規格審查的漏判與誤擋（[技術文件 21 §12.5](tech/21-agent-hierarchy.md)）。
+- 新增 `bench/review-defects`：11 題、8 個植入的缺陷，用真模型量規格審查的漏判與誤擋（[技術文件 21 §12.5](tech/21-agent-hierarchy.md)）。Claude、Codex 都抓到 8/8 缺陷、0 誤報。
 - 規格審查的解析器接受 Codex 的寫法：輪次寫在 `path`（`1`、`verify_round: 1`）、`review.result` 沒有圍欄。那一輪仍必須存在。修正後 Codex 被拒收的回覆從 6 次降為 1 次，誤擋從 2 條降為 0 條。
 - 重試的提示詞、改弱提醒抽成共用函式（`prompts::ask_review_retry`、`weakened_tests_note`），基準和交付流程用同一份文字。
 - 新增技術文件 21：大 agent 調度小 agent、怎麼減少幻覺、真實紀錄的數據。
