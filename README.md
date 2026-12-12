@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/images/agora-cover.webp" alt="Agora — One question. Two minds. Clear answers." width="100%">
+[README 地圖](#readme-地圖) · [直接開始](#在-vs-code-對話直接開始) · [驗收數據](#自動驗收與實測數據)
+
+<img src="docs/images/agora-cover.png" alt="Agora 專案封面，兩側的卡片盒以銅色軌道連到中央閘門與收件盤" width="100%">
 
 # Agora
 
@@ -13,14 +15,37 @@
 
 ---
 
+## README 地圖
+
+**第一次使用**　[開啟對話](#在-vs-code-對話直接開始) → [看角色交接](#團隊逐站交接) → [確認如何驗收](#怎樣判斷專案完成)
+
+**想查問題**　[記憶與退回](#角色如何記住決策) · [本機檢查](#核對自己這次的紀錄) · [重跑測試](#自己重跑)
+
+| 我遇到的痛點 | 先看哪裡 | 想深入就查 |
+|---|---|---|
+| 第一次開專案，不知道怎麼開始 | [VS Code 操作](#在-vs-code-對話直接開始) | [Codex 入口](.agents/skills/start/SKILL.md) · [Claude 入口](.claude/skills/start/SKILL.md) |
+| 構想只有一句話，如何定義可驗收的需求 | [PM 訪談與驗收條件](#01--pm-產品經理) | [原生訪談規則](.agora/workflow.md) |
+| 想知道 Agent 做決定、程式擋錯的界線 | [痛點與實作對照](#agent-和-harness-如何分工) | [原生流程程式](.agora/agent.cjs) · [架構決策](docs/adr/0010-native-agent.md) |
+| 團隊責任不清、圖畫了沒人接 | [各站責任與交付物](#團隊逐站交接) | [11 站角色資料](vscode/lib/roles.json) · [角色原圖如何對應](docs/vscode-v1.md#誰負責哪個決定) |
+| API 逾時會不會導致重複退款 | [SD 的 10 項交付與預算公式](#06--sd-系統設計師) | [checkDesign 與 validate](vscode/lib/harness.js) · [反例測試](vscode/test/harness.mjs) |
+| 換主機或改需求後怕用到舊決策 | [進度、版本、退回](#角色如何記住決策) · [Obsidian](#用-obsidian-累積跨專案經驗) | [交接與核准測試](vscode/test/native.mjs) · [選配記憶](vscode/lib/local-tools.js) |
+| 誰寫程式、誰挑錯、何時改到我的檔案 | [實作與審查](#08--dev-開發與-claude-審查) · [工程師放行](#11--最終核對與工程師) | [隔離與套用](#71-隔離與套用) · [審查狀態機](#53-審查的狀態機) |
+| 擔心誤用付費 API 或 6.3 額度 | [原生對話與委派的差異](#agent-和-harness-如何分工) · [額度](#64-額度) | [訂閱限制 ADR](docs/adr/0001-cli-only-never-paid-api.md) · [模型路由](vscode/lib/harness.js) |
+| 想核實完成度，找測試及原始證據 | [實測數據](#自動驗收與實測數據) · [重跑](#自己重跑) | [原生紀錄](docs/devlog/2026-12-12-24-native-agent.md) · [SD 驗收](docs/devlog/2026-12-12-23-v1-acceptance.md) |
+| 我要維護引擎、打包、找舊功能 | [架構分層](#41-分層) · [原有功能目錄](#原有功能目錄) · [uv](#為何用-uv) | [技術文件索引](docs/tech/README.md) · [打包程式](scripts/package_vscode.py) · [工具與個站](docs/v1-tools.md) |
+
+**按角色直達**　[PM](#01--pm-產品經理) → [總規劃](#02--總規劃) → [UX/UI](#03--ux-與-ui) → [SA](#04--sa-系統分析師) → [Architect](#05--architect-架構師) → [SD](#06--sd-系統設計師) → [DBA](#07--dba-資料庫管理) → [Dev 與 Claude](#08--dev-開發與-claude-審查) → [QA](#09--qa-品質保證) → [DevOps/SRE](#10--devops-與-sre) → [最終核對](#11--最終核對與工程師)
+
+**開發紀錄**　[從圖解到 SD 驗收](docs/devlog/2026-12-12-23-v1-acceptance.md) · [原生 Agent 實作](docs/devlog/2026-12-12-24-native-agent.md) · [本輪驗證紀錄](docs/devlog/2026-12-12-25-project-cover.md)
+
 ## VS Code V1
 
 **新版入口 · [VS Code GPT 團隊操作手冊](docs/vscode-v1.md)**
 第一版由 GPT 主責、Claude 唯讀審查。下方原有桌面、網頁與舊版快速交辦的模型配置保持相容。
 
-[記憶如何交接](#角色如何記住決策) · [每位角色做什麼](#團隊逐站交接) · [SD 十項交付](#06--sd-系統設計師) · [驗收數據](#自動驗收與實測數據) · [重跑測試](#自己重跑) · [Obsidian](#用-obsidian-累積跨專案經驗) · [原有功能](#原有功能目錄)
-
 ### 在 VS Code 對話直接開始
+
+**快速導覽**　[程式如何把關](#agent-和-harness-如何分工) · [角色與交接](#團隊逐站交接) · [SD 設計](#06--sd-系統設計師) · [驗收實測](#自動驗收與實測數據) · [Obsidian](#用-obsidian-累積跨專案經驗)
 
 1. 解壓 Windows 範本，在 VS Code 開啟**含 `AGENTS.md`、`CLAUDE.md`、`.agents`、`.claude`、`.agora` 的 Agora 根目錄**。需要 Git、Node.js 20 以上。真實委派與開發需兩個 CLI 已使用個人訂閱登入。只用原始碼時，先依下方說明建置一次本機引擎。
 2. 在 Codex 或 Claude Code 的對話框輸入下列其中一行。用終端機時先啟動 `codex` 或 `claude`，再把指令貼到該主機的對話框。一般 PowerShell 會把 `$start` 當成變數。
@@ -39,6 +64,19 @@
 - **模型與費用**　原生對話由主機決定模型和登入方式，Agora 不能替原生聊天切換模型、驗證計費或計算該對話的用量。只使用已確認的訂閱登入。需要受控選模時可要求委派給 GPT。規劃及最終核對一律走原有模型路由。委派與隔離實作按需啟動短暫的本機引擎，沿用訂閱、額度和審查限制。不能確認就停止，不切到付費 API。
 - **中斷與版本**　同一流程一次執行一個寫入動作。主機工具忙碌時能否即時回話由主機決定。中斷後先重開 start 核對 session，避免重做。原生 CLI 的主機名稱是流程標記，無法用來驗證登入者身分。確認、禁止自行執行和提問的規則仍需要 Agent 遵守。
 - **排查**　若找不到 Skill，先確認開的是範本根目錄並重新開啟主機工作階段。保留舊名 `$agora-start`、`/agora-start`。看到「交接版本不符」時要求 Agent 重讀最新規格。舊的 `node agora.cjs` 和擴充選單仍可獨立使用。
+
+### Agent 和 Harness 如何分工
+
+**Agent 決定下一個值得問的問題，工程師決定採用哪個方案，Harness 核對版本、必填資料、可執行動作和驗證結果。** 同一段對話裡，追問原因不會自動變成同意改程式。
+
+| 容易出錯的地方 | Agent 的工作 | 程式怎麼檢查，失敗要查哪裡 |
+|---|---|---|
+| 聊到一半忘了範圍 | 讀文件、找衝突、記錄假設，把答案寫成 AC（驗收條件） | `start` 依流程名找到 `run.json`，`intake` 保存確認的文字。回頭核對 `idea` 與原始需求。程式不會判定訪談是否完整。 |
+| 前後兩位角色根據不同版本工作 | 讀取當站 `brief`、檢查上游依據及取捨 | `context()` 核對已核准文件的 SHA-256。原生 `submit` 再核對任務雜湊，舊版被拒就讀新 brief。`history[].stale` 保留撤回版本。 |
+| 所有文件看似齊全，內容仍可能有錯 | 畫出正常與異常路徑，列反例、成本及何時改選 | `validate()` 擋缺件，`checkDesign()` 核對 SD 標籤、圖與時間預算。語義正確性由工程師及測試判斷。 |
+| 主責自己說通過，缺少獨立審查 | GPT 提交差異，Claude 讀取實作並提異議 | `build()` 要求隔離工作樹、非空差異、Claude reviewer、末次驗證成功和核准判定。從 `build.session` 查 `turns / verify_runs / verdict`。 |
+| 核准後又改到不同版本 | 展示實際差異、未驗證項，等工程師明確同意 | 原生 `apply` 先核對差異檔名，再比對本機與伺服器差異雜湊。已套用或版本不符即停止。核准報告本身不會套用。 |
+| 擔心模型費用失控 | 先說明由誰執行。原生聊天用主機現有設定，無法由 Agora 保證計費來源。 | `route()`、`call()` 管理受控委派。6.3 只留給規劃和終審，`high` 記站名，`calls` 記預留額度。直接交稿不增加委派計數。外層聊天不計入此上限。 |
 
 ### 從原始碼建置與測試
 
@@ -188,11 +226,55 @@ node vscode/test/native.mjs
 
 **驗收矩陣** 將每條 AC 連到決策、版本、檔案、驗證輸出、Claude 異議與結論。**風險** 列出未知、回滾方法和負責人。追溯圖要能從失敗測試返回需求。工程師逐條判定通過、未通過或未知，有缺口就退回責任角色。確認當前差異後才使用 `/apply`，這一步只套用到工作目錄，不會推送或上線。
 
+### 怎樣判斷專案完成
+
+**先判斷流程有沒有正確執行，再判斷交付的軟體有沒有解決問題。** 一份 PRD、11 個核准、一個綠色測試結果各自回答不同問題。以「斷線重送不得重複退款」為例，驗收要能沿著同一條 AC 找到下面的證據。
+
+| 驗收層次 | 可接受的證據 | 不能下結論的情況 |
+|---|---|---|
+| 需求可驗收 | PM 明訂角色、觸發條件、可觀察結果，SA 記錄狀態與禁止的轉移 | 只有「體驗要更好」或「要穩定」 |
+| 設計可追溯 | SD 把 AC1 對到介面、時序、失敗復原，DBA 指出併發保護 | 只有成功路徑，沒有說明外部已成功但本機沒收到回應時怎麼辦 |
+| 實作有反例 | 同一測試先在舊版重現，再在新版通過。對照帳務及支付替身，重送後成功退款筆數為 1 | 只有畫面截圖、Git 狀態或模型說「已測試」 |
+| 審查與放行 | QA 回填 AC1 的測試位置、指令、輸出及版本，保留 Claude 異議，SRE 列告警與回滾驗證，人核對當前差異 | 測試沒跑、異議未釐清、版本已改或關鍵指標未知 |
+
+**建議每個專案另記三項數據**。需求驗收率 = 有證據通過的 AC 數 ÷ 承諾的 AC 總數。追溯完整率 = 能連到決策、檔案、測試與結論的 AC 數 ÷ 承諾的 AC 總數。另列關鍵失敗與未知的件數，不讓平均值掩蓋阻塞。總數為零時標「未定義」。這些是專案驗收方法，目前需由 QA 與工程師核對，沒有自動算出真實產品的通過率。
+
+#### 核對自己這次的紀錄
+
+在 VS Code 打開 `docs/agora/<流程名>/`。先看 `run.json` 的當前版本，再看核准文件與 `*-dev.diff`。原生對話的引擎紀錄在同一流程的 `.agora-data/sessions/`。只有直接交稿的階段可能只有 `author / revision`，沒有引擎 session。以下唯讀指令在本機列出有效版本、檔案雜湊及實作審查結果，無須提供金鑰。
+
+```powershell
+# Windows PowerShell，填入原生流程目錄，例如 docs/agora/default
+$dir = Read-Host '含 run.json 的原生流程目錄'
+$run = Get-Content -LiteralPath (Join-Path $dir 'run.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$run.approved | Select-Object id,file,author,session,@{Name='HashOK';Expression={
+    (Get-FileHash -LiteralPath (Join-Path $dir $_.file) -Algorithm SHA256).Hash -eq $_.hash
+}} | Format-Table
+if ($run.build.session) {
+    $path = Join-Path $dir ".agora-data/sessions/$($run.build.session).json"
+    $build = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $build.turns | Select-Object provider,role,ok | Format-Table
+    $build.verify_runs | Select-Object ok,output_tail | Format-List
+    $build.verdict.outcome
+} else { '尚無已通過的實作證據' }
+```
+
+只要有 `HashOK=False` 就先停下核對文件。若沒有實作紀錄，回查 Dev 的核准版本、驗證命令及失敗原因，不要把設計稿視為實作成果。
+
 ### 自動驗收與實測數據
+
+**2026-12-12，Windows，使用暫存專案。** 下表按測試案例分列。同一流程重跑不會累加成更多功能。
+
+| 驗證什麼 | 實際觀察 | 可以證明的範圍 |
+|---|---|---|
+| 主機能找到入口嗎 | Codex CLI 0.147.0 的 `skills/list` 和 Claude Code 2.1.252 的初始化命令清單皆列出 `start`、`agora-start`、`agora-pm` | 兩個 CLI 可探索專案 Skill。未操作 VS Code 圖形介面。 |
+| 新版原生流程如何交接 | 可攜版重跑 1 案。11 份有效文件、56 項輸出、11/11 雜湊一致、1 份失效。有效文件中 1 份由測試程式直接交稿、10 份由模擬委派產生。 | 兩個入口可接續同一版，退回後舊核准失效。沒有把模型評分當成測試。 |
+| 本案的模型活動 | 11 個引擎 session、14 個模擬回合，含 2 個 Claude 審查回合。 | 這是本案的引擎記錄，不含原生直接交稿與外層對話。 |
+| 實作與放行 | 本機命令 2/2 次成功，修改本機差異檔後拒絕套用，恢復正確版本後只允許套用一次。 | 測試用 `git status --short`，產物為 `agora-mock.txt`。沒有串接金流或執行退款。 |
 
 **原生入口驗收**　[原生測試](vscode/test/native.mjs) 以不同 Node 行程模擬兩個主機操作同一專案，成功時有兩行 PASS。第一組驗證訪談、交稿、換主機接續與拒絕過期核准。第二組走完 11 站，驗證隔離實作、審查及拒絕被改動的差異檔。測試資料由程式建立，暫存目錄獨立。若失敗先看斷言與標準錯誤，再檢查本機引擎是否重新建置。另已用實際 CLI 查詢 Skill 清單。未向模型提交真實需求，未驗證 VS Code 圖形介面的自動選技或對話品質。
 
-**先分清驗收對象。** 以下是 Windows 離線模擬，驗證 Agora 的交接與攔截機制。沒有呼叫真實 GPT 或 Claude，沒有使用付費 API。模擬模型回傳固定的訂單案例，實作寫入 `agora-mock.txt`。不能由這些數字推論退款功能已可用、AI 判斷正確率、Token 節省率、安全覆蓋率或生產效能。
+**另一組對照實驗**　以下的 V1 終端機與擴充測試在規劃後退回 PM，所以每次有 2 份失效文件。上表原生測試在 PM 草稿就退回，只有 1 份失效。兩組都沒送出真實模型需求或使用付費 API。這些數字無法衡量 AI 判斷正確率、Token 節省率、安全覆蓋率或生產效能。
 
 | 問題 | 程式驗收與本次觀察 |
 |---|---|
