@@ -17,14 +17,17 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
   const posted = [];
   const shown = [];
   const opened = []; // documents opened in an editor tab: { text, isClosed, getText() }
+  const commands = new Map();
   let provider = null;
   const disposable = { dispose() {} };
   const stub = {
+    ProgressLocation: { Notification: 15 },
     StatusBarAlignment: { Left: 1 },
     ConfigurationTarget: { Global: 1 },
     ViewColumn: { Beside: -2 },
     Uri: { joinPath: (...p) => ({ p }), parse: (s) => ({ s }), file: (f) => ({ fsPath: f }) },
     workspace: {
+      isTrusted: true,
       workspaceFolders: [{ uri: { fsPath: folder }, name: 'repo' }],
       getConfiguration: () => ({ get: (k) => settings[k], update: async () => {} }),
       getWorkspaceFolder: (uri) => (uri && uri.fsPath && uri.fsPath.startsWith(folder) ? { uri: { fsPath: folder }, name: 'repo' } : null),
@@ -38,10 +41,12 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
       },
     },
     window: {
+      setStatusBarMessage: (s) => shown.push(s),
+      withProgress: (_, task) => task(),
       activeTextEditor: editor,
       onDidChangeActiveTextEditor: () => disposable,
       // Scripted answers: quick picks by label, input boxes in order (undefined = cancelled).
-      showQuickPick: async (items) => { const want = answers.quickPick.shift(); return items.find((i) => i.label === want); },
+      showQuickPick: async (items) => { const want = answers.quickPick.shift(); return items.find((i) => (i.label ?? i) === want); },
       showInputBox: async () => answers.input.shift(),
       createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
       registerWebviewViewProvider: (_id, p) => { provider = p; return disposable; },
@@ -50,7 +55,7 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
       showWarningMessage: (m) => { shown.push(m); return Promise.resolve(undefined); },
       showErrorMessage: (m) => { shown.push(m); return Promise.resolve(undefined); },
     },
-    commands: { registerCommand: () => disposable, executeCommand: async () => {} },
+    commands: { registerCommand: (id, fn) => { commands.set(id,fn); return disposable; }, executeCommand: async (id) => commands.get(id)?.() },
     env: { openExternal: async () => {} },
   };
   const Module = require('module');

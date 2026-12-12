@@ -622,6 +622,7 @@ class Controller {
 
 function activate(ctx) {
   const c = new Controller(ctx);
+  require('./lib/team-view').registerTeam(ctx, c);
   ctx.subscriptions.push(
     vscode.window.registerWebviewViewProvider('agora.panel', c, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.workspace.registerTextDocumentContentProvider(EMPTY_SCHEME, { provideTextDocumentContent: () => '' }),

@@ -171,6 +171,26 @@ impl MockProvider {
     }
 
     fn answer(&self, prompt: &str) -> String {
+        if let Some(id) = prompt.split("[agora-role=").nth(1).and_then(|s| s.split(']').next()) {
+            let roles: Vec<serde_json::Value> = serde_json::from_str(crate::team::V1_ROLES).unwrap();
+            if let Some(role) = roles.iter().find(|r| r["id"] == id) {
+                let mut outputs = role["outputs"].clone();
+                for (name, value) in outputs.as_object_mut().unwrap() {
+                    *value = format!("模擬 {name}：訂單取消逾時後先查原單狀態，已取消不可重複退款。待人工驗收。").into();
+                }
+                if id == "sd" {
+                    outputs["Class Diagram"] = "訂單與退款的關係\n```mermaid\nclassDiagram\n Order \"1\" --> \"0..1\" Refund\n```".into();
+                    outputs["Sequence Diagram"] = "取消逾時後查原單\n```mermaid\nsequenceDiagram\n UI->>API: cancel\n UI->>API: check status\n API-->>UI: cancelled\n```".into();
+                }
+                return serde_json::json!({
+                    "outputs": outputs, "summary": "模擬：取消逾時後查單，避免重複退款。",
+                    "diagram": "flowchart LR\n A[取消逾時] --> B[查訂單狀態] --> C[確認只退款一次]",
+                    "question": "取消回應逾時後，如何確認結果？",
+                    "options": ["查原單｜避免重複退款｜多一次查詢", "交人工對帳｜不重送｜較慢"],
+                    "recommend": 1, "why": "原單狀態可查且不需要再次發起退款。", "blocked": false
+                }).to_string();
+            }
+        }
         if prompt.contains(crate::inbox::MARKER) {
             // 稍後看: the category follows the prompt's 「現有分類」 when one is listed (reuse), else 測試.
             let reuse = prompt.split("現有分類：").nth(1).and_then(|r| r.split(['、', '。']).next()).filter(|c| !c.contains("還沒有")).unwrap_or("測試");

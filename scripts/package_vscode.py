@@ -1,7 +1,7 @@
 """Package vscode/ as a .vsix (a zip in the Open Packaging Conventions layout) with the
 standard library only — no npm, no vsce download.
 
-    python -I scripts/package_vscode.py          -> target/agora-vscode-<version>.vsix
+    uv run scripts/package_vscode.py --portable -> VSIX + Windows V1 starter
     code --install-extension target/agora-vscode-<version>.vsix
 
 Only the runtime files are shipped (package.json, extension.js, lib/, media/, README.md);
@@ -74,6 +74,26 @@ def main() -> int:
         for f in files:
             z.write(f, "extension/" + f.relative_to(SRC).as_posix())
     print(f"{out}  ({len(files)} files)")
+    if "--portable" in sys.argv:
+        bundle = ROOT / "target" / "Agora-V1-Windows.zip"
+        # Explicit allowlist. Never include project state, model settings or user data.
+        entries = [
+            "agora.cjs", "LICENSE", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock",
+            "docs/vscode-v1.md", "docs/v1-tools.md", "docs/adr/0001-cli-only-never-paid-api.md",
+            "scripts/tools.py", "scripts/tools.lock.json", "scripts/export-digest.mjs",
+            "docs/film/index.html", "docs/film/film.js", "target/debug/agora-server.exe",
+            ".agents/skills/agora-start/SKILL.md", ".agents/skills/agora-pm/SKILL.md",
+            ".claude/commands/agora-start.md", ".claude/commands/agora-pm.md",
+            "vscode/lib/client.js", "vscode/lib/team.js", "vscode/lib/harness.js",
+            "vscode/lib/local-tools.js", "vscode/lib/roles.json", ".gitignore",
+        ]
+        with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(out, "Agora/" + out.name)
+            guide = (ROOT / "docs/vscode-v1.md").read_text(encoding="utf-8")
+            archive.writestr("Agora/README.md", guide.replace("../vscode/lib/", "vscode/lib/").replace("](v1-tools.md)", "](docs/v1-tools.md)"))
+            for entry in entries:
+                archive.write(ROOT / entry, "Agora/" + entry)
+        print(bundle)
     return 0
 
 

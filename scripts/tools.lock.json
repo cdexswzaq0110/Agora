@@ -1,0 +1,44 @@
+{
+  "ponytail": {
+    "repo": "DietrichGebert/ponytail",
+    "ref": "4b36f09c2754e7663f93afe1ee8b79b684e59356",
+    "files": {
+      "skills/ponytail/SKILL.md": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509"
+    }
+  },
+  "agent-reach": {
+    "repo": "Panniantong/agent-reach",
+    "ref": "8d9ecc1f5521fe7d223cde782aaa4005695e2671",
+    "files": {
+      "agent_reach/skill/SKILL_en.md": "b5a7a034a116b39ebb292afebfab34cb4bb8f8397c9ee789dfdb20c189e75727",
+      "agent_reach/skill/SKILL.md": "c1ca4791098e4c4f93006639ef10aa5c4180e1b143229baf598a1b8ad1b0c794",
+      "agent_reach/skill/references/capabilities.md": "36105d4686493e67eb2f6d7cb47479e06bef6fbfe7159f08d3a6b64314b1cd79",
+      "agent_reach/skill/references/maintenance.md": "316585c8837f3e12fd88cb1769cf9b00eed9c83c2fc70f46a6dcb791012121e1",
+      "agent_reach/skill/references/sessions.md": "2b15b340db21838680659b4694a419f6799036e49ddb4b8042e7b893a4dbadd3"
+    }
+  },
+  "agent-memory": {
+    "repo": "tigerless-labs/agent-memory",
+    "ref": "2648ba02d3c0364f9787f0e8fb49f69f47d2e3f7",
+    "files": {
+      "skills/agent-memory/SKILL.md": "bb7af56d2c669f0f114dace83e0eb72a5df444663f94c160439aa3044ad4a7d8"
+    }
+  },
+  "lemo-opuscar": {
+    "repo": "lemomo-ai/lemo-opuscar",
+    "ref": "439b98af08b04400f8fd8a8dd19cd773c0c96532",
+    "files": {
+      "core/render/browser.mjs": "9e4b959bb5b2f83bb93105b4272c09632de48f1d3b298430961632bb47c3259f",
+      "core/render/events.mjs": "868162427a899c439603d57c8e7227d00c55773eae2d994a13f3a5832e99bc8b",
+      "core/render/page.mjs": "34790f117f0835c17848eb39b24bf474499a9e0d65aa633e0730cca3d007976e",
+      "core/render/readcheck.mjs": "d567acf7dd1b4bdcb5a98586d823050f91c3c243af601bfd9218436c69f675bf",
+      "core/render/serve.mjs": "67960fc1f8be551d62c7d4129407f6b0ce1c7ed6238bc720d3bed396ad3f0356",
+      "core/render/slot.mjs": "eed70ee5be47d608eadfabdcb5e550ce509c32fb42a5afb9377644e7226d8ef0",
+      "core/render/still.mjs": "e28e7182f2b5769e329b68578d8cd37dea9cfda8b590318f473f5b0a354f5171",
+      "core/render/video.mjs": "128ef01b864d4e642900f9de575c03532cd2747c3b5a860ac8cd20bb607c08bd",
+      "plugin/skills/lemo-opuscar/SKILL.md": "17c2f1c2a337becf28ec1e23eec46b42a6f0ffa2691b40d8b97b35d043b79f65",
+      "plugin/skills/lemo-opuscar/scripts/setup.sh": "6b5e39efe99e42d671edb365e11b89d065ccda7188a45e81fe5757f5f46661be",
+      "styles/assembly-line-diagram/STYLE.md": "179a41acc3a10bf45d7a3d91eab316077d44fdd75b0ba067d42d87e5b2e598bf"
+    }
+  }
+}

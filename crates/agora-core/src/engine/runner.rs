@@ -212,6 +212,13 @@ impl Runner {
             return Err(Stop::Budget(self.max_turns).into());
         }
         let TurnPlan { participant, role, round, ask, access, team_roles, skills } = plan;
+        // V1 requires independent review and must never fall back to direct writes.
+        let harness = self.spec.template.as_deref() == Some("agora-gpt-v1");
+        if harness && access == Access::Write
+            && !matches!(self.ctl.record.lock().await.workspace.as_ref().map(|w| &w.kind), Some(WorkspaceKind::Worktree))
+        {
+            return Err(anyhow!("無法建立隔離工作區，已停止實作"));
+        }
         let (skills_text, skill_receipts) = crate::skills::inject(crate::skills::registry(), &skills);
         let mut provider = self.engine.provider(&participant.provider).ok_or_else(|| anyhow!("找不到模型提供者 {}", participant.provider))?;
         let mut model = participant.model.clone().or_else(|| self.settings.default_models.get(provider.id()).cloned().filter(|m| !m.is_empty()));
@@ -220,7 +227,7 @@ impl Runner {
         let mut blocked = self.engine.quota_block(provider.id());
         let mut rerouted_from = None;
         if let Some(reason) = blocked.clone() {
-            if self.settings.auto_reroute {
+            if self.settings.auto_reroute && !harness {
                 if let Some(alt) = self.engine.reroute_candidate(&provider) {
                     self.note(
                         NoteLevel::Guard,
@@ -639,6 +646,9 @@ impl Runner {
                 Err(e) => (None, (NoteLevel::Warn, format!("無法建立隔離工作區（{e:#}），改為直接修改程式庫資料夾。"))),
             }
         };
+        let note = if ws.is_none() && self.spec.template.as_deref() == Some("agora-gpt-v1") {
+            (NoteLevel::Guard, "隔離工作區不可用，GPT 團隊禁止直接寫入。".to_string())
+        } else { note };
         let ws = ws.unwrap_or(Workspace {
             kind: WorkspaceKind::Direct,
             path: self.project.path.clone(),

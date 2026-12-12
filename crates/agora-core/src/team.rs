@@ -15,6 +15,9 @@ use std::collections::HashMap;
 
 use crate::model::{Family, Participant, SessionRecord, Status};
 
+/// Shared by the portable terminal client, the extension and /api/team.
+pub const V1_ROLES: &str = include_str!("../../../vscode/lib/roles.json");
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum RoleGroup {
@@ -848,6 +851,21 @@ mod tests {
 
     fn ids(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn v1_roles_have_a_question_owner_and_artifacts() {
+        let roles: Vec<serde_json::Value> = serde_json::from_str(V1_ROLES).unwrap();
+        let mut ids = std::collections::HashSet::new();
+        for role in &roles {
+            assert!(ids.insert(role["id"].as_str().unwrap()));
+            for key in ["pain", "name", "diagram", "to", "source"] {
+                assert!(!role[key].as_str().unwrap().is_empty());
+            }
+            assert!(!role["outputs"].as_object().unwrap().is_empty());
+            assert_eq!(role["level"] == 3, matches!(role["id"].as_str(), Some("plan" | "final")));
+        }
+        assert_eq!(ids.len(), 11);
     }
 
     #[test]

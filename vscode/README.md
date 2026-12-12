@@ -1,5 +1,7 @@
 # Agora Agent（VS Code 擴充）
 
+**V1 新入口**　按 Ctrl+Shift+P 找「Agora: GPT 團隊 · 開始或接續」。GPT 主責，Claude 審查。請先啟動支援 `gpt_harness` 的新版伺服器。另有「唯讀旁問」「停止本輪」「PM 驗收摘要」。詳見[完整操作手冊](../docs/vscode-v1.md)。以下按鈕保留舊版流程。
+
 在 VS Code 裡把寫程式的工作交給 Agora：**Claude Code 實作、Codex 審查**，在隔離的 git worktree 完成並跑專案自己的測試；你在 VS Code 的 diff 編輯器看過變更，再按「套用」。只用你的 CLI 訂閱額度，Agora 不替你 commit。
 
 ## 兩個按鈕（0.9）
@@ -55,8 +57,8 @@
 ## 開發
 
 ```bash
-python -I scripts/package_vscode.py                       # → target/agora-vscode-<版本>.vsix（只用標準函式庫）
-code --install-extension target/agora-vscode-0.9.0.vsix
+uv run --locked scripts/package_vscode.py                  # → target/agora-vscode-<版本>.vsix（只用標準函式庫）
+code --install-extension target/agora-vscode-0.10.0.vsix
 # 端到端測試：示範模式（模擬模型，不花額度）
 cargo run -p agora-server -- --demo --port 4799 --data <暫存資料夾>
 node vscode/test/e2e.mjs http://127.0.0.1:4799 <一個 git 程式庫資料夾>

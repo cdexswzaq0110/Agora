@@ -1,0 +1,69 @@
+[
+  {
+    "id":"pm","name":"PM","level":1,"source":"pm1–5",
+    "pain":"誰在什麼情境遇到什麼痛點？追問現況、目標、衡量方法、限制與不做的事，區分已確認需求和假設。",
+    "outputs":{"PRD":"目標、範圍、故事、例外、KPI 與可驗收條件","Persona":"決策者與使用者的差異","User Flow":"從觸發到成功、放棄或失敗的路徑","Backlog":"按價值與成本排序 Epic、Story、Task","Roadmap":"里程碑、依賴、先後取捨，不虛構日期"},
+    "diagram":"User Flow 讓 UX 與 QA 發現漏掉的分支","to":"UX/UI、SA、QA"
+  },
+  {
+    "id":"plan","name":"總規劃","level":3,"source":"7–14",
+    "pain":"哪些角色必須參與？何處需工程師拍板？",
+    "outputs":{"分工":"依 PRD 列出每項決策的主責與參與者、驗收依據、前置條件","衝突":"跨角色衝突、選項成本與回報對象","切片":"按可獨立驗收的最小使用情境拆分"},
+    "diagram":"交接圖顯示依賴與回饋路徑","to":"全體"
+  },
+  {
+    "id":"ux","name":"UX/UI","level":1,"source":"uxui1–4",
+    "pain":"使用者想做什麼決定？在哪一步卡住？UX 負責操作，UI 負責介面一致性與可及性。",
+    "outputs":{"User Journey":"各接觸點、情緒與障礙","Wireframe":"畫面骨架、焦點與導覽","Prototype":"可操作的流程或測試步驟，標明原型是否實作","Mockup":"視覺稿、空白、載入、錯誤、成功狀態","Design System":"元件、字色、間距、鍵盤與螢幕閱讀器規範"},
+    "diagram":"Wireframe Flow 對照主流程、錯誤復原與返回路徑","to":"SA、前端、Mobile、QA"
+  },
+  {
+    "id":"sa","name":"SA","level":2,"source":"SA1–4",
+    "pain":"系統在何時、依哪條業務規則允許或拒絕操作？未知規則回問 PM。",
+    "outputs":{"Use Case":"角色、前後條件、主與替代流程","State Diagram":"每個狀態的事件、守衛條件與禁止轉移","Business Rule":"含邊界和時間單位的編號規則","Data Dictionary":"欄位語義、型別、約束","Permission Matrix":"角色 × 操作 × 資源範圍","Exception Flow":"逾時、部分成功、補償與人工介入"},
+    "diagram":"狀態圖找非法轉移，活動圖找缺失的判斷分支","to":"Architect、SD、DBA、QA"
+  },
+  {
+    "id":"arch","name":"Architect","level":2,"source":"Architect1–7",
+    "pain":"在預期流量、預算和故障下如何運作？不預設微服務或雲端。",
+    "outputs":{"Architecture Diagram":"C4 系統、部署、資料與事件流","ADR":"限制、候選技術與語言、代價、決策和後果","NFR Spec":"效能、可用性、安全、可靠、擴展、維護與觀測的量測方式","Service Boundary":"服務責任與資料所有權","Integration Pattern":"同步或非同步、延遲預算、失敗隔離"},
+    "diagram":"架構圖定位外部依賴、信任邊界與單點故障","to":"SD、DBA、DevOps/SRE"
+  },
+  {
+    "id":"sd","name":"SD","level":2,"source":"SD1–8",
+    "pain":"讓不同開發者能依同一份介面規格開工。業務缺口交還 SA，跨服務政策交給 Architect。",
+    "outputs":{"Module Design":"模組圖、檔案與責任","API Spec":"OpenAPI YAML，路徑、方法、權限、驗證、請求回應範例、狀態碼與錯誤、相容性","Sequence Diagram":"同步順序、逾時、重試上限、退避、冪等、補償、禁止重試的情況","Component Design":"元件依賴與介面表","Class Diagram":"物件、欄位、方法與關聯，函式式設計可用型別關係"},
+    "diagram":"Class Diagram 解釋物件結構，Sequence Diagram 追查逾時與重複副作用，元件圖找耦合","to":"DBA、Dev、QA"
+  },
+  {
+    "id":"dba","name":"DBA","level":2,"source":"DBA1–6",
+    "pain":"防止資料錯誤、查詢拖慢服務與備份無法還原。與 Architect 確認一致性邊界。",
+    "outputs":{"ERD":"實體、主外鍵與基數","Schema + Index":"DDL、查詢計畫、寫入成本、遷移及回滾","Transaction":"鎖、唯一約束、重複事件、單庫交易或跨服務補償","Backup Plan":"RPO、RTO、還原演練與驗證","Data Governance":"存取權、稽核、保留與清理規則"},
+    "diagram":"ERD 找重複資料和孤兒紀錄，交易圖界定失敗後復原點","to":"後端、Data、QA、SRE"
+  },
+  {
+    "id":"dev","name":"Dev","level":2,"source":"Dev1–12",
+    "pain":"規格能否轉成可維護、可測試的程式？缺少重試規則時退回 SD，不自行猜次數。",
+    "outputs":{"Code":"依核准契約實作，列檔案 diff 與原因","Unit Tests":"先寫失敗測試再實作與重構，覆蓋例外","Documentation":"README、決策來源、PR 的 Why、How、Test、Risk","Build Artifacts":"可重現的建置方法與產物位置","Tech Spike":"高風險假設的最小實驗與結果"},
+    "tracks":{"Front-end":"元件、互動、表單與狀態測試","Back-end":"API、權限、業務邏輯、儲存與契約測試","Mobile":"平台權限、生命週期、弱網與重送測試","Data":"ETL、資料品質、重跑、血緣與報表驗證"},
+    "diagram":"程式依賴圖對照設計與實際檔案，資料管線圖追蹤來源","to":"Claude、QA、DevOps/SRE"
+  },
+  {
+    "id":"qa","name":"QA","level":2,"source":"QA1–10",
+    "pain":"從 PRD 就找反例，哪些失敗會被漏測？AI 主觀輸出須設評分尺規與基準。",
+    "outputs":{"Test Case":"Given、When、Then、優先級、邊界和負向情境","Test Plan":"需求對應單元、整合、E2E、負載與防禦性安全測試","Bug Report":"重現步驟、預期、實際、嚴重度和證據","Test Automation":"回歸指令、環境、資料與結果","Coverage Report":"驗收編號對應測試及未覆蓋風險，無證據不能標通過"},
+    "diagram":"需求與測試對照圖找出沒有證據的驗收條件","to":"Dev 修正、PM 驗收、SRE 放行"
+  },
+  {
+    "id":"ops","name":"DevOps/SRE","level":2,"source":"DevOps SRE1–7",
+    "pain":"如何安全交付、提前發現故障並復原？僅做本機或授權測試，正式部署由人核准。",
+    "outputs":{"CI/CD Pipeline":"檢查、測試、建置、掃描、預備環境、人工放行、冒煙測試與回滾","Infra as Code":"環境差異、配置、最小權限與祕密管理","Monitoring Dashboard":"SLI、SLO、SLA、錯誤預算、告警條件","Runbook":"故障定位、降級、回滾、復原驗證和聯絡順序","Incident Report":"真實事故或明標演練，時間線、根因、改善與負責角色"},
+    "diagram":"部署圖找故障範圍，決策圖說明告警後何時回滾","to":"工程師、Dev、PM"
+  },
+  {
+    "id":"final","name":"最終核對","level":3,"source":"8–14",
+    "pain":"逐項核對需求和證據，保留 Claude 的異議。禁止代替工程師批准上線。",
+    "outputs":{"驗收矩陣":"需求→決策→檔案→測試→審查，區分通過、未通過、未知","風險":"尚待人工驗收、回滾與責任人"},
+    "diagram":"追溯圖定位每條需求所依賴的證據","to":"工程師"
+  }
+]

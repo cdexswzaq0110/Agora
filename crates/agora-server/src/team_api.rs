@@ -21,6 +21,7 @@ pub(crate) async fn team_info() -> Json<Value> {
         })
     };
     Json(json!({
+        "gpt_v1": serde_json::from_str::<Value>(team::V1_ROLES).expect("tested role catalog"),
         "roles": team::ROLES.iter().map(|r| json!({
             "id": r.id, "name": r.name, "title": r.title, "group": r.group, "group_label": r.group.label(), "duty": r.duty,
         })).collect::<Vec<_>>(),

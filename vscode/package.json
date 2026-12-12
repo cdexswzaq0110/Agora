@@ -1,8 +1,8 @@
 {
   "name": "agora-vscode",
   "displayName": "Agora Agent",
-  "description": "在 VS Code 裡把寫程式的工作交給 Agora：Claude Code 實作、Codex 審查，在隔離的 git worktree 完成並驗證，你看過 diff 再套用。只用 CLI 訂閱額度。",
-  "version": "0.9.0",
+  "description": "GPT 主責、Claude 審查。從 PM 訪談到驗收與維運，使用 CLI 訂閱，保留舊版交辦流程。",
+  "version": "0.10.0",
   "publisher": "cdexswzaq0110",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/cdexswzaq0110/Agora" },
@@ -23,6 +23,10 @@
       ]
     },
     "commands": [
+      { "command": "agora.team", "title": "GPT 團隊 · 開始或接續", "category": "Agora" },
+      { "command": "agora.teamAsk", "title": "GPT 團隊 · 唯讀旁問", "category": "Agora" },
+      { "command": "agora.teamStop", "title": "GPT 團隊 · 停止本輪", "category": "Agora" },
+      { "command": "agora.teamPM", "title": "GPT 團隊 · PM 驗收摘要", "category": "Agora" },
       { "command": "agora.focus", "title": "開啟面板", "category": "Agora" },
       { "command": "agora.delegateSelection", "title": "把選取的程式碼交辦給 Agent…", "category": "Agora" },
       { "command": "agora.reportSelection", "title": "回報這段程式的問題…", "category": "Agora" },

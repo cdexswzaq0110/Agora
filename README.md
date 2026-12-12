@@ -15,6 +15,21 @@
 
 ## 目錄
 
+**新版入口 · [VS Code GPT 團隊操作手冊](docs/vscode-v1.md)**
+第一版由 GPT 主責、Claude 唯讀審查。下方原有桌面、網頁與舊版快速交辦的模型配置保持相容。
+
+```powershell
+# Windows PowerShell，原始碼根目錄
+cargo build --locked -p agora-server --bin agora-server
+node agora.cjs --demo
+```
+
+複製 Windows 範本後可直接用 `node agora.cjs` 進入 PM 訪談。`uv run --locked scripts/package_vscode.py --portable` 會建立 VSIX 和不含私人紀錄的範本。詳見 [角色與交接規格](vscode/lib/roles.json)、[工具和個站](docs/v1-tools.md)。
+
+### 為何用 uv
+
+Python 工具統一由 uv 管理。`pyproject.toml` 描述 Python 版本與專案需求，`uv.lock` 固定解析結果。`uv run --locked` 在專案的 `.venv` 同步後執行，鎖檔不符即停止，避免把套件裝入系統 Python。腳本目前只用標準函式庫。SkillSpector 與 Agent Reach 各由 `uv tool install` 建立獨立環境，agent-memory 用上游工作區的 `uv sync --frozen`。這三個工具的版本另外固定，未由根目錄鎖檔代管。Rust 仍由 Cargo 管理，JavaScript 工具沿用 Node。
+
 1. [Agora 是什麼](#1-agora-是什麼)
 2. [快速開始](#2-快速開始)
 3. [使用方法（由核心到進階）](#3-使用方法由核心到進階)
@@ -235,7 +250,7 @@ flowchart TB
 - **VS Code**：側邊欄交辦目前的資料夾，在面板核准，用 VS Code 的 diff 編輯器比對再套用；選取程式碼按右鍵，可以把檔案與行號帶進任務。見 [vscode/README.md](vscode/README.md)。
 
   ```powershell
-  python -I scripts/package_vscode.py
+  uv run --locked scripts/package_vscode.py
   ```
 
 - **手機**：頁尾「手機連線」有 QR code 與 6 位數配對碼。
@@ -684,7 +699,7 @@ node scripts/check-web.mjs
 檢查前端：module 語法、具名 import，以及 service worker 的快取清單。
 
 ```powershell
-python -I scripts/release.py
+uv run --locked scripts/release.py
 ```
 
 建置簽章安裝檔與更新清單。加 `--publish` 才會上傳；需要簽章私鑰（[ADR-0007](docs/adr/0007-desktop-auto-update.md)）。

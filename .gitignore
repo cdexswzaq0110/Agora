@@ -1,4 +1,6 @@
 /target/
+.venv/
+__pycache__/
 **/*.rs.bk
 *.log
 .agora-data/

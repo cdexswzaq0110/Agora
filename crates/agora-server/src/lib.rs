@@ -404,6 +404,7 @@ async fn whoami(State(st): State<AppState>, axum::Extension(c): axum::Extension<
         "device": c.device,
         "version": agora_core::VERSION,
         "demo": st.engine.providers().iter().any(|p| p.is_mock()),
+        "gpt_harness": 1,
         "extensions": local_extensions(),
     }))
 }

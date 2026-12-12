@@ -282,8 +282,18 @@ impl Runner {
             revisions += 1;
             self.set_phase("修訂實作").await;
             round = self.next_round().await;
+            let mut revision = builder.clone();
+            if self.spec.template.as_deref() == Some("agora-gpt-v1") && revision.model.as_deref() == Some("gpt-6.2-sol") {
+                let supported = self.engine.provider(&revision.provider)
+                    .map(|p| crate::provider::supported_efforts(&p.models(), revision.model.as_deref()))
+                    .unwrap_or_default();
+                if supported.contains(&Effort::High) {
+                    revision.effort = Some(Effort::High);
+                    self.note(NoteLevel::Info, "驗證或審查未通過，改用 6.2 Sol high 修訂一次。".into()).await;
+                }
+            }
             last_build = self
-                .turn(self.plan(builder, Role::Builder, round, prompts::ask_builder_revise(verify.as_ref()), access).with_skills(if kind == BuildKind::Plan { skills::skills_for(None, Op::Fix) } else { vec![] }), self.visible_now().await)
+                .turn(self.plan(&revision, Role::Builder, round, prompts::ask_builder_revise(verify.as_ref()), access).with_skills(if kind == BuildKind::Plan { skills::skills_for(None, Op::Fix) } else { vec![] }), self.visible_now().await)
                 .await?;
             if !last_build.ok {
                 bail!("執行者修訂失敗：{}", last_build.error.unwrap_or_default());
