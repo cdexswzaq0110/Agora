@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agora Start"
+  short_description: "在目前對話開始或接續 Agora 專案，逐站協作、審查與驗收"
+  default_prompt: "使用 $start 從我的構想開始訪談，或接續上次核准的階段。"

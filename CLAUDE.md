@@ -1,6 +1,6 @@
 # CLAUDE.md — Agora
 
-使用 Agora V1 開新專案時，先依 [.agents/skills/agora-start/SKILL.md](.agents/skills/agora-start/SKILL.md) 引導 PM 訪談。V1 固定 GPT 主責、Claude 審查。維護 Agora 本身沿用以下規則。
+Claude Code 啟動或接續使用者專案請依 [/start](.claude/skills/start/SKILL.md) 在原對話協作，Codex 依 [AGENTS.md](AGENTS.md) 使用 `$start`。V1 固定 GPT 主責、Claude 審查。維護 Agora 本身沿用以下規則。
 
 這是在這個 repo 工作的入口，沿用 [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) 的 bootstrap 慣例。這裡只寫跟環境有關的事。
 

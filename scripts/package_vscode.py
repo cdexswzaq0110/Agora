@@ -84,6 +84,8 @@ def main() -> int:
             "scripts/tools.py", "scripts/tools.lock.json", "scripts/export-digest.mjs",
             "docs/film/index.html", "docs/film/film.js", "target/debug/agora-server.exe",
             ".agents/skills/agora-start/SKILL.md", ".agents/skills/agora-pm/SKILL.md",
+            ".agents/skills/start/SKILL.md", ".agents/skills/start/agents/openai.yaml",
+            ".claude/skills/start/SKILL.md", ".agora/agent.cjs", ".agora/workflow.md",
             ".claude/commands/agora-start.md", ".claude/commands/agora-pm.md",
             "vscode/lib/client.js", "vscode/lib/team.js", "vscode/lib/harness.js",
             "vscode/lib/local-tools.js", "vscode/lib/roles.json", ".gitignore",
@@ -92,7 +94,10 @@ def main() -> int:
             archive.write(out, "Agora/" + out.name)
             guide = (ROOT / "docs/vscode-v1.md").read_text(encoding="utf-8")
             readme = (ROOT / "README.md").read_text(encoding="utf-8")
+            intro = readme[readme.index("### 在 VS Code 對話直接開始"):readme.index("### 從原始碼建置與測試")]
             details = readme[readme.index("### 角色如何記住決策"):readme.index("## 原有功能目錄")]
+            details = details.replace("[原生測試](vscode/test/native.mjs)", "原始碼中的 `vscode/test/native.mjs`")
+            guide = guide.replace("## 第一次使用\n", "## 第一次使用\n\n" + intro)
             guide = guide.replace("../vscode/lib/", "vscode/lib/").replace("](v1-tools.md)", "](docs/v1-tools.md)")
             guide = guide.replace("](../README.md#", "](#")
             archive.writestr("Agora/README.md", guide + "\n## 工程手冊與驗收\n\n" + details)

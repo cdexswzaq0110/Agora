@@ -186,12 +186,35 @@ class Harness {
     return [s.idea, ...docs, ...s.feedback, s.build?.evidence].filter(Boolean).join('\n\n');
   }
 
+  brief() {
+    const role = this.role;
+    if (!role || this.state.draft || this.state.active) throw Error('目前不能產生新草稿');
+    if (role.id==='qa' && !this.state.build) throw Error('請先完成隔離實作和審查');
+    const fields = role.id==='sd' ? [...keys,'budget','noBudgetReason'] : keys;
+    return `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${shape} 欄位 ${fields.join(',')}。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n${this.context()}`;
+  }
+
+  saveDraft(result, origin) {
+    const s = this.state, role = this.role;
+    const inputs = ['需求', ...s.approved.map(a=>a.file)];
+    const file = `${++s.seq}-${role.id}.md`;
+    const doc = markdown(role,result,inputs);
+    fs.writeFileSync(path.join(this.dir,file),doc,{flag:'wx'});
+    s.draft = {id:role.id,file,inputs,result,...origin,hash:hash(doc)};
+    this.save({draft:file,inputs,...origin});
+  }
+
+  submitNative(text, revision) {
+    const prompt = this.brief();
+    if (revision !== hash(prompt)) throw Error('交接版本不符，請重新讀取 brief');
+    const result = validate(this.role,text);
+    this.saveDraft(result,{author:'native-codex',revision});
+  }
+
   async draft() {
     const s = this.state, role = this.role;
     if (s.draft || !role) return;
-    const inputs = ['需求', ...s.approved.map(a=>a.file)];
-    const fields = role.id==='sd' ? [...keys,'budget','noBudgetReason'] : keys;
-    const prompt = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${shape} 欄位 ${fields.join(',')}。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n${this.context()}`;
+    const prompt = this.brief();
     let reason = '';
     for (let i=0;i<2;i++) {
       const level = i || s.high.includes(role.id) ? 2 : role.level;
@@ -212,11 +235,7 @@ class Harness {
         if (i) throw error;
         continue;
       }
-      const file = `${++s.seq}-${role.id}.md`;
-      const doc = markdown(role,result,inputs);
-      fs.writeFileSync(path.join(this.dir,file),doc,{flag:'wx'});
-      s.draft = {id:role.id,file,inputs,result,session:rec.id,hash:hash(doc)};
-      this.save({draft:file,inputs});
+      this.saveDraft(result,{session:rec.id});
       return;
     }
   }
@@ -285,6 +304,8 @@ class Harness {
     const s = this.state;
     if (this.role || !s.build || s.applied || s.active) throw Error('尚未完成或已套用');
     this.context();
+    if (hash(fs.readFileSync(path.join(this.dir,s.build.file),'utf8'))!==s.build.hash)
+      throw Error('本機差異檔已變更，請回到 Dev 重驗');
     const diff = await this.api.diff(s.build.session);
     if (diff.truncated || hash(diff.patch)!==s.build.hash) throw Error('差異過長或已變更，請回到 Dev 重驗');
     await this.api.apply(s.build.session);

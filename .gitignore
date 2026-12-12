@@ -18,3 +18,4 @@ Thumbs.db
 # Docker (compose.yml): admin token and the mounted repos
 .env
 /workspace/
+/docs/agora/

@@ -43,6 +43,8 @@ async fn main() -> anyhow::Result<()> {
     }
     let port = port.unwrap_or(engine.settings().port);
     let listener = tokio::net::TcpListener::bind((all_interfaces, port)).await?;
+    // A short-lived native agent can request an OS-assigned loopback port.
+    let port = listener.local_addr()?.port();
     let state = AppState::new(engine.clone(), port);
     let (code, _) = state.pairing.current();
     println!("Agora {} — http://{bind}:{port}/", agora_core::VERSION);

@@ -4,6 +4,8 @@
 
 ## 第一次使用
 
+建議直接在 VS Code 的 Codex 對話輸入 `$start`，或在 Claude Code 輸入 `/start`，後面可接構想。只想試流程可說「請用 --demo 模式」，外層對話仍由原生主機計費。新案會先進入訪談，舊案接續未完成的決策。完整步驟見 [原生 Agent 操作](../README.md#在-vs-code-對話直接開始)。下方的獨立終端流程是選用入口。
+
 選用功能見[工具與個站說明](v1-tools.md)。
 
 Windows 需要 Git、Node.js 20 以上、VS Code。真實模式需要 Codex CLI、Claude Code CLI 與可用的個人訂閱。已有 Windows 範本可直接解壓縮，每個專案複製乾淨範本，勿複製舊案的 `workspace`、`.agora-data`、`.git`、`.venv` 或工具快取。用 VS Code 開啟解壓後的 Agora 資料夾。
@@ -38,7 +40,7 @@ node agora.cjs
 
 `node agora.cjs` 是直接啟動 PM 訪談的入口。它會使用本機 4717 上的相容伺服器，未啟動則用本包的伺服器與本機資料夾。預設建立獨立 `workspace` Git 專案。它會透過伺服器呼叫 Codex 和 Claude，無需手動開兩個 CLI。示範用 4799。若顯示版本或模式不相符，請確認既有伺服器後重試。
 
-也能先在範本根目錄用 Codex 或 Claude 做對話訪談。Codex 可輸入 `$agora-start` 或 `$agora-pm`，Claude 可輸入 `/agora-start` 或 `/agora-pm`。裸開第三方 CLI 是否主動提問取決於主機。要保證啟動就問請用上方入口。直接使用原生 CLI 的對話不經過 Agora 的額度與登入防護。
+原生對話也保留 `$agora-start`、`/agora-start` 相容指令及 `$agora-pm`、`/agora-pm` 摘要。原生流程記錄在 `docs/agora/<流程名>/`，與下方獨立終端流程分開。外層聊天的模型和登入方式由主機控制。
 
 ```powershell
 # Windows PowerShell，既有專案請使用專案根目錄，第二個參數為流程名稱

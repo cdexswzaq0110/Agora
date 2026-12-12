@@ -1,6 +1,6 @@
 # AGENTS.md
 
-如果使用者要透過 Agora 啟動新專案、提供構想或需求書，先使用 [.agents/skills/agora-start/SKILL.md](.agents/skills/agora-start/SKILL.md) 訪談。維護 Agora 本身時沿用下列開發規則。
+透過 Agora 啟動或接續專案時，使用 [$start](.agents/skills/start/SKILL.md) 在當前對話協作。若收到純文字「/start」也依此處理。維護 Agora 本身時沿用下列開發規則，不啟動訪談。
 
 給非 Claude Code 的 agent（Codex、Gemini CLI……）的入口指標。規則與 [CLAUDE.md](CLAUDE.md) 相同，請先讀它。
 
