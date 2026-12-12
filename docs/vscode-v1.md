@@ -84,12 +84,14 @@ node agora.cjs "D:\Projects\shop" cancel-order
 | ux | Journey、Wireframe、Prototype、Mockup、Design System 找出卡關點和介面狀態 | 6.1 Sol |
 | sa | Use Case、狀態、業務規則、資料字典、權限矩陣、例外流程定義系統判斷 | 6.2 Sol |
 | arch | C4 架構圖、ADR、NFR、服務邊界、整合方式定義可量測的可靠度、成本與技術選擇 | 6.2 Sol |
-| sd | 模組、OpenAPI、時序、元件、類別。類別圖解釋物件結構，時序圖說明逾時、重試和防重複 | 6.2 Sol |
+| sd | 定範圍、估容量、核對資料不變量。設計模組、API、時序、元件與類別圖，交付方案比較和驗收反例。自動檢查十項輸出、26 個標籤、兩張圖的格式與依賴時間預算 | 6.2 Sol |
 | dba | ERD、表與索引、交易、備份復原、治理。和 Architect 對齊一致性，再交後端與資料工程師 | 6.2 Sol |
 | dev | 前端互動、後端契約、Mobile 弱網、Data 重跑。按需交付程式、單測、文件、建置產物與技術實驗 | 6.2 Sol |
 | qa | 測試案例、計畫、缺陷、回歸自動化與覆蓋報告。用反例回查 PRD，AI 任務另訂評分準則 | 6.2 Sol |
 | ops | CI/CD、環境、監控、Runbook、事故檢討。定義 SLO、告警、回滾，驗證 SQL 參數化、XSS 編碼、命令參數隔離 | 6.2 Sol |
 | final | 逐項追查需求、決策、檔案、測試和 Claude 異議，列出未知事項 | 6.3 Astra |
+
+完整交付清單、SD 案例、記憶機制、驗收數據與 Obsidian 操作見 [README](../README.md#角色如何記住決策)。舊流程已核准的設計保留，舊版 SD 草稿請用 `/revise sd 依新版設計規格重做` 再 `/next`。
 
 各階段依序核准，允許回到任一已到達的角色。多個角色可以提供意見，改動業務條件退回 SA，介面細節退回 SD，跨服務取捨退回 Architect。只有工程師能接受取捨。Dev 的第一份文件是實作計畫，實際成果看隔離 diff、驗證紀錄與 Claude 審查。測試或審查失敗只有一次自動修訂。QA 和 SRE 文件不能證明已完成部署或安全測試。
 

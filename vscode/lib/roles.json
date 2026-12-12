@@ -31,8 +31,29 @@
   },
   {
     "id":"sd","name":"SD","level":2,"source":"SD1–8",
-    "pain":"讓不同開發者能依同一份介面規格開工。業務缺口交還 SA，跨服務政策交給 Architect。",
-    "outputs":{"Module Design":"模組圖、檔案與責任","API Spec":"OpenAPI YAML，路徑、方法、權限、驗證、請求回應範例、狀態碼與錯誤、相容性","Sequence Diagram":"同步順序、逾時、重試上限、退避、冪等、補償、禁止重試的情況","Component Design":"元件依賴與介面表","Class Diagram":"物件、欄位、方法與關聯，函式式設計可用型別關係"},
+    "pain":"將已核准的使用情境落成可實作、能被反例驗證的契約。先找最可能失效的環節。業務缺口交還 SA，跨服務政策交給 Architect。缺足以改變設計的條件時設 blocked=true 並提問。",
+    "outputs":{
+      "Design Scope":"引用 PRD、SA 規則編號和架構決策，區分事實與假設，界定這次不處理的事。每條需求追到模組、介面與測試。",
+      "Capacity":"列出來源與單位，用日操作量/86400×尖峰倍數估 QPS，另估讀寫比、資料保留量與頻寬。沒有數據就列變數、量測方式，不假造目標。",
+      "Data Integrity":"從實體、生命週期和關鍵查詢推導不可破壞的規則，逐條對應競爭保護、讀取一致性及失敗復原。交 DBA 核對索引和交易邊界。",
+      "Module Design":"畫模組圖，按需求追讀寫路徑到檔案、責任與依賴方向。",
+      "API Spec":"對外 HTTP 提供 OpenAPI YAML，含路徑、方法、驗證、請求與回應範例、狀態碼、錯誤。非 HTTP 寫對應的本機或事件契約。交代分頁、相容性、權限、限流及追蹤。長任務評估受理後查狀態。",
+      "Sequence Diagram":"用 Mermaid 展開成功與失敗、未知結果與補償。給最關鍵的一條依賴配置時間預算，指出重試由誰執行，避免多層重送。",
+      "Component Design":"畫元件依賴，列每個元件存在理由、介面、故障隔離與新增代價。",
+      "Class Diagram":"用 Mermaid 表達物件、欄位、方法與基數，函式式設計可用型別關係。",
+      "Trade-offs":"優先深挖第一個瓶頸和資料風險，對照最小方案與替代方案，用同一組條件解釋推薦、代價及何時改選。與本輪選項一致。",
+      "Verification":"沿需求編號列出失敗注入條件、可觀測結果和測試位置。描述過載降級、告警與回滾後如何驗證資料。未執行的測試一律標為計畫。"
+    },
+    "sections":{
+      "Design Scope":["需求依據","不做","待確認"],
+      "Capacity":["估算依據","尖峰負載","資料量","瓶頸"],
+      "Data Integrity":["不變量","保護機制","一致性"],
+      "API Spec":["權限","冪等","限流","相容性"],
+      "Sequence Diagram":["逾時處理","重試條件","禁止重試","補償"],
+      "Trade-offs":["最小方案","替代方案","選擇代價","改選條件"],
+      "Verification":["驗收反例","觀測指標","過載處理","回滾驗證"]
+    },
+    "format":"每個 sections 指定的標籤各自獨立一行，格式為「標籤：具體說明」，不適用寫理由。頂層另回 budget 物件 {operation:操作名稱,deadlineMs:整體上限,timeoutMs:單次上限,backoffMs:[每次重試前最長等待毫秒數含抖動]}，整數毫秒，無重試用 []。單次上限×總嘗試數+等待總和不可超出整體上限。預算未定時 budget=null、blocked=true 並提問。無需計時的純本機流程用 budget=null 並提供頂層 noBudgetReason。兩張圖各用 mermaid 圍欄。",
     "diagram":"Class Diagram 解釋物件結構，Sequence Diagram 追查逾時與重複副作用，元件圖找耦合","to":"DBA、Dev、QA"
   },
   {

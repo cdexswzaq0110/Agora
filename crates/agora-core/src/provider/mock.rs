@@ -179,16 +179,56 @@ impl MockProvider {
                     *value = format!("模擬 {name}：訂單取消逾時後先查原單狀態，已取消不可重複退款。待人工驗收。").into();
                 }
                 if id == "sd" {
+                    outputs["Design Scope"] = "需求依據：模擬 AC1 取消逾時不得重複退款，見取消介面與重送測試。\n不做：部分退款。\n待確認：正式流量與支付商查詢限制。".into();
+                    outputs["Capacity"] = "估算依據：假設每日 86400 次取消、尖峰 5 倍，每次寫 1 筆讀 2 次。\n尖峰負載：5 次取消/s、10 次查詢/s，若每次查詢回傳 1 KB 約 10 KB/s。\n資料量：每筆 1 KB，30 天約 2.59 GB，未含索引。\n瓶頸：同一筆訂單並行寫入。".into();
+                    outputs["Data Integrity"] = "不變量：每筆訂單最多一次全額退款。\n保護機制：交易內用訂單唯一鍵寫退款意圖，對支付商沿用同一冪等鍵。\n一致性：查主庫，外部狀態不明留 pending 對帳。".into();
+                    outputs["Module Design"] = "AC1 · cancel.ts 寫入退款意圖，status.ts 依訂單查詢。\n```mermaid\nflowchart LR\n UI --> Cancel --> Ledger\n UI --> Status --> Ledger\n```".into();
+                    outputs["API Spec"] = r#"權限：只允許訂單本人操作，以工作階段識別。
+冪等：以訂單 ID 去重，重送回傳同一筆狀態。
+限流：按使用者限制，超限回 429，依 Retry-After 延後查詢。
+相容性：v1 只新增選填欄位；單筆資源不需分頁。示例 POST /v1/orders/42/cancel 無本文，202 後以 GET 查詢。
+```yaml
+openapi: 3.0.3
+info: {title: Mock Orders, version: "1"}
+paths:
+  /v1/orders/{id}/cancel:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      responses:
+        '202': {description: Accepted}
+        '403': {description: Forbidden}
+        '429': {description: Rate limited}
+    get:
+      responses:
+        '200':
+          description: Current state
+          content:
+            application/json:
+              schema: {type: string, enum: [pending, cancelled]}
+              example: pending
+        '403': {description: Forbidden}
+        '429': {description: Rate limited}
+```"#.into();
+                    outputs["Component Design"] = "查單與退款分開，增加狀態同步成本。支付不可用時仍可讀 pending。\n```mermaid\nflowchart LR\n API --> Ledger\n Worker --> Ledger\n Worker --> Payment\n```".into();
+                    outputs["Trade-offs"] = "最小方案：查原單，需多一次讀取。\n替代方案：人工對帳，較慢。\n選擇代價：優先查單以降低人力，需維護查詢介面。\n改選條件：支付端狀態長期不明轉人工。".into();
+                    outputs["Verification"] = "驗收反例：AC1 計畫於 cancel.test.ts 模擬寫入後斷線再重送，檢查僅有一筆退款與一次扣款沖銷。\n觀測指標：按追蹤 ID 查延遲與 pending 時長，重複退款一筆即告警。\n過載處理：拒絕新增請求，保留查詢。\n回滾驗證：停退款工作，對帳後查重複筆數應為零。".into();
                     outputs["Class Diagram"] = "訂單與退款的關係\n```mermaid\nclassDiagram\n Order \"1\" --> \"0..1\" Refund\n```".into();
-                    outputs["Sequence Diagram"] = "取消逾時後查原單\n```mermaid\nsequenceDiagram\n UI->>API: cancel\n UI->>API: check status\n API-->>UI: cancelled\n```".into();
+                    outputs["Sequence Diagram"] = "逾時處理：取消結果不明先查單。\n重試條件：僅 UI 查詢遇暫時斷線重試一次，隨機等待最多 200 ms。\n禁止重試：不重送退款，權限失敗立即停止。\n補償：仍不明轉人工對帳。\n```mermaid\nsequenceDiagram\n UI->>API: cancel\n alt accepted\n API-->>UI: pending\n else timeout\n UI->>API: check status\n API-->>UI: cancelled or pending\n end\n```".into();
                 }
-                return serde_json::json!({
+                let mut answer = serde_json::json!({
                     "outputs": outputs, "summary": "模擬：取消逾時後查單，避免重複退款。",
                     "diagram": "flowchart LR\n A[取消逾時] --> B[查訂單狀態] --> C[確認只退款一次]",
                     "question": "取消回應逾時後，如何確認結果？",
                     "options": ["查原單｜避免重複退款｜多一次查詢", "交人工對帳｜不重送｜較慢"],
                     "recommend": 1, "why": "原單狀態可查且不需要再次發起退款。", "blocked": false
-                }).to_string();
+                });
+                if id == "sd" {
+                    answer["budget"] = serde_json::json!({
+                        "operation":"查原單", "deadlineMs":2000, "timeoutMs":800, "backoffMs":[200]
+                    });
+                }
+                return answer.to_string();
             }
         }
         if prompt.contains(crate::inbox::MARKER) {

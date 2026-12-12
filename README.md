@@ -13,10 +13,12 @@
 
 ---
 
-## 目錄
+## VS Code V1
 
 **新版入口 · [VS Code GPT 團隊操作手冊](docs/vscode-v1.md)**
 第一版由 GPT 主責、Claude 唯讀審查。下方原有桌面、網頁與舊版快速交辦的模型配置保持相容。
+
+[記憶如何交接](#角色如何記住決策) · [每位角色做什麼](#團隊逐站交接) · [SD 十項交付](#06--sd-系統設計師) · [驗收數據](#自動驗收與實測數據) · [重跑測試](#自己重跑) · [Obsidian](#用-obsidian-累積跨專案經驗) · [原有功能](#原有功能目錄)
 
 ```powershell
 # Windows PowerShell，原始碼根目錄
@@ -26,9 +28,236 @@ node agora.cjs --demo
 
 複製 Windows 範本後可直接用 `node agora.cjs` 進入 PM 訪談。`uv run --locked scripts/package_vscode.py --portable` 會建立 VSIX 和不含私人紀錄的範本。詳見 [角色與交接規格](vscode/lib/roles.json)、[工具和個站](docs/v1-tools.md)。
 
+### 角色如何記住決策
+
+**每次接手都重新讀取本機紀錄。** [團隊規格](vscode/lib/roles.json) 定義職責和交付物，[流程程式](vscode/lib/harness.js) 決定輪到誰，讀取已核准文件，組成該輪提示詞並送到本機伺服器。GPT 依階段切換任務，Claude 在實作時獨立審程式。這套流程不依賴模型記得上次聊天，也沒有 11 個常駐模型。Skill 和斜線命令提供訪談引導，進度由程式保存。
+
+| 要查什麼 | 在哪裡看 | 下輪如何使用 |
+|---|---|---|
+| 誰負責、需交付哪些圖與規格 | `roles.json` 的 `pain / outputs / diagram / to / level` | 依 `approved.length` 選下一階段，連同新增的 `extras` 送入提示詞。`to` 是協作對象，程式仍依序執行。 |
+| 原始需求與目前進度 | `run.json` 的 `idea / draft / approved / feedback / history` | 需求檔讀入時保存文字。重開讀取同一流程，修訂意見仍會帶入，改原始檔不會同步變更。 |
+| 人選了什麼、根據哪一版 | 編號 `.md` 內的依據、勾選與核准文字，`approved[]` 的 `inputs / decision / hash / session` | 每輪讀取有效文件並比對 SHA-256。檔案被改動即停止；雜湊可偵測不一致，無法防止有人同時改寫紀錄和文件。 |
+| 實際改動與驗證 | `*-dev.diff`、`build.session`、伺服器該次 session 的 `turns / verify_runs / verdict` | QA 以後可收到隔離路徑、指令、檔案、審查與測試尾端等證據，最多取前 7,000 字元，完整結果回查該次 session。 |
+| 想搜過去的決策 | 選配 [agent-memory](vscode/lib/local-tools.js) 的 `memory/`、`/memory 關鍵字` | 工具可用時，核准會另寫決策到 Markdown，SQLite 可重建索引。查詢由人發起，搜尋可能找到失效版。檢索結果不會自動餵給下個角色。寫入失敗記 `memoryError`，主流程保留。 |
+
+**範例**　PM 核准「取消逾時先查原單」，規劃後發現漏掉斷網，輸入 `/revise pm 補充無網路情境`，再輸入 `/next`。舊 PM 和規劃稿留在 `history[].stale`，下游重新核准。SD 的 `inputs` 會指向新版 PM，送出的 `spec.prompt` 可查到核准選項和修訂原因。退回 Dev 或更早會一併撤銷舊實作證據，重新驗證才可套用。
+
+**長度與保存**　需求可用一句話或 `@檔案路徑`（`.md`、`.txt`，最多 60,000 bytes，文字 1–12,000 字元）。需求和有效文件共用 29,000 字元的正文預算，短文件餘量分給長文件，截斷處標「節錄」，每份決策另附。單次提示超過 40,000 字元會停止。長度依 JavaScript UTF-16 計，與 Token 數不同。重要限制應寫入核准決策，工程師仍須看原文。
+
+[終端入口](vscode/lib/team.js) 會顯示目錄。真實流程在 `~/.agora-data/v1/<專案路徑雜湊前16碼>/<流程名>/`，以同一路徑、名稱、伺服器專案和模式接續。`node agora.cjs --demo` 每次新建暫存專案。紀錄可能含需求、程式碼與對話，請勿提交、上傳或複製至新案。
+
+### 團隊逐站交接
+
+**實際順序**　PM → 總規劃 → UX/UI → SA → Architect → SD → DBA → Dev 計畫 → 隔離實作與 Claude 審查 → QA → DevOps/SRE → 最終核對 → 工程師決定是否套用。共 11 個文件階段，預設 56 項輸出。Dev 四專業共用一站，程式審查在實作回合內。下列每站的「驗收」是人的核對準則，程式能擋的項目另列於[自動驗收](#自動驗收與實測數據)。
+
+每份草稿要說明痛點、上游依據、交付物、圖解、待決問題、至少兩個方案各自的優缺點、推薦理由及是否阻塞。輸入選項編號核准，`/pm` 看現有摘要，`/ask 問題` 另開唯讀回合，`/pause` 取消當輪。`/add sd 失敗矩陣 逐項說明能否重試` 可在到達該站後增列必交項目，再用 `/next` 重做。選項不合用就退回，別直接改核准檔。
+
+#### 01 · PM 產品經理
+
+從想法、訪談或需求文件找出誰受影響、目前怎麼做、痛點發生頻率、成功標準與限制。分清使用者、付費者與決策者。未證實的數字要標為假設。
+
+- **PRD** 寫目標、故事、範圍、排除項、例外及驗收編號。**Persona** 比較角色動機、權限和使用情境。
+- **User Flow** 畫觸發、成功、放棄、失敗與返回，讓 QA 找到漏掉的分支。**Backlog** 按價值與成本排 Epic、Story、Task。**Roadmap** 列里程碑、依賴與延後代價。
+- **交 UX、SA、QA**。例 AC1「取消回應遺失後可確認結果，同一訂單最多全額退款一次」。若「取消成功」與「退款入帳」混為一談，先回訪業務確認兩者時點與量測口徑。
+
+#### 02 · 總規劃
+
+讀核准 PRD，找出哪些工作互相等待、誰能決定以及最小可驗收切片。**分工** 列主責、諮詢者、輸入和驗收人。**衝突** 比較兩種處理方式、成本和拍板人。**切片** 讓單一情境從介面一路走到測試。
+
+**交全體**。交接圖要畫先後順序和退回路徑。例如先做單筆取消查詢，再做大量對帳。沒有負責人、缺少驗收方法或需要更動產品範圍就回 PM，跨角色取捨由工程師決定。
+
+#### 03 · UX 與 UI
+
+讀 Persona 與 User Flow。UX 找出使用者何時不知道下一步，UI 讓視覺、鍵盤和輔助工具都能傳達同一狀態。
+
+- **User Journey** 標出接觸點、等待、情緒與阻力。**Wireframe** 定義資訊層次、焦點與導覽。串成 Wireframe Flow 檢查錯誤後能否返回。
+- **Prototype** 寫可操作原型或走查步驟，註明哪些互動已實作。**Mockup** 描繪空白、載入、成功、失敗與未知。**Design System** 定義共用元件、色彩、間距、焦點、鍵盤與讀屏規則。
+- **交 SA、前端、Mobile、QA**。斷網後畫面要能顯示「結果確認中」及下一步，重新開啟仍可查詢。未知狀態怎麼判定回 SA，使用者要不要等通知回 PM。
+
+#### 04 · SA 系統分析師
+
+讀 PRD 和畫面流程，將業務口語轉成可逐條判斷的規則。
+
+- **Use Case** 列操作者、前置條件、主流程、替代路徑與後置條件。**State Diagram** 畫狀態、觸發事件、轉移條件與禁止轉移。活動圖補上分支和人工處理。
+- **Business Rule** 編號並寫清邊界、時間單位、優先順序。**Data Dictionary** 統一欄位語義、型別、可空性。**Permission Matrix** 比對誰能對哪個資源執行什麼動作。**Exception Flow** 規定逾時、部分成功、補償與人工接管。
+- **交 Architect、SD、DBA、QA**。例如 pending 不可當作失敗而重新退款。驗收時逐一問「其他使用者、已完成、逾時、重複事件會如何」。缺產品規則回 PM。
+
+#### 05 · Architect 架構師
+
+讀 SA 的狀態、資料所有權需求及產品限制，決定系統邊界、技術與語言選擇、流量和故障下的行為。
+
+- **Architecture Diagram** 用 C4、部署和資料流圖標示系統、外部依賴、信任邊界與單點故障。**ADR** 記候選方案、限制、決定、成本、後果和重評條件。
+- **NFR Spec** 定出效能、可用性、安全、可靠性、擴展、維護和觀測的量法與窗口。**Service Boundary** 指定誰能寫哪份資料。**Integration Pattern** 比較同步與非同步的延遲、一致性和故障隔離。
+- **交 SD、DBA、SRE**。驗收時模擬支付商不回應，沿圖指出哪裡停止等待、哪些功能仍可用。目標欠缺流量或預算依據要回問，新增服務需說明其成本與必要性。
+
+#### 06 · SD 系統設計師
+
+**SD 要讓不同工程師拿到同一份規格，就能做出相容的行為。** 上游給 PRD、操作狀態、業務規則、權限、NFR 和架構決策。先釐清哪些資料絕不能出錯，再設計介面與失敗處理。業務規則交還 SA，跨服務政策回 Architect，索引及交易實作交 DBA。工程師決定取捨。
+
+依使用者提供的《系統設計 SOP》Stage 0–9、《系統設計決策深度解析》、API 設計、交易、過載保護、可靠傳遞、可觀測性與案例整理。規則已寫入 [SD 角色定義](vscode/lib/roles.json) 和 [checkDesign](vscode/lib/harness.js)。複製範本即可沿用，執行時不會讀取原始教材。原圖對應、掃描範圍與限制見[驗證紀錄](docs/devlog/2026-12-12-23-v1-acceptance.md)。
+
+| SD 交付物 | 解決的問題與逐項驗收 |
+|---|---|
+| 1. Design Scope | **需求依據、不做、待確認**。從需求抽出角色、名詞、動作、數字、紅線，需求編號要能指到一條讀寫路徑和測試。未知條件會改變設計就停下提問。 |
+| 2. Capacity | **估算依據、尖峰負載、資料量、瓶頸**。列日操作量、讀寫比、尖峰倍數、每筆大小、保留期、副本和頻寬。假設每日 86,400 次取消，尖峰 5 倍，則平均 1 次/s、尖峰 5 次/s。每次查兩次即 10 次讀取/s。追問會先卡在同筆鎖競爭還是外部限流，如何量測。 |
+| 3. Data Integrity | **不變量、保護機制、一致性**。畫出重要狀態，找出併發寫入、讀到舊資料、重複事件的後果。每條不能破壞的規則都要有對應保護和反例，不能只寫「加鎖」。 |
+| 4. Module Design | 模組圖把需求追到責任、檔案、讀寫方向。例如取消模組寫退款意圖，查詢模組只讀。找出循環依賴和同一規則被兩處實作的風險。 |
+| 5. API Spec | **權限、冪等、限流、相容性**。HTTP 寫 OpenAPI YAML，逐項核對資源、操作、讀取一致性、冪等鍵與重複請求、分頁、版本、授權、速率限制、追蹤。列方法、路徑、欄位與驗證、成功及錯誤範例。事件或本機函式則寫訊息或型別契約。 |
+| 6. Sequence Diagram | **逾時處理、重試條件、禁止重試、補償**。時序圖逐步追到「已寫入、回應遺失」發生的位置，標明等待、退避、查詢與人工對帳由誰做，防止每層都重試。 |
+| 7. Component Design | 元件圖和介面表列呼叫方向、輸入輸出、隔離方式。逐個說明元件解決何種故障、帶來何種成本、移除後會怎樣。 |
+| 8. Class Diagram | 類別圖讓工程師看懂物件結構、欄位、方法、生命週期及基數。例「一筆訂單對應零或一筆全額退款」，若支援部分退款就得回 SA 確認上限。函式式專案可畫型別關係。 |
+| 9. Trade-offs | **最小方案、替代方案、選擇代價、改選條件**。用一致的延遲、成本、正確性和維護負擔比較方案。明寫何時需改選，例如查詢已達供應商上限時才評估通知加週期對帳。 |
+| 10. Verification | **驗收反例、觀測指標、過載處理、回滾驗證**。按需求寫測試檔案、故障條件和預期資料狀態，交 QA 重現。交 SRE 檢查告警、降級、恢復後如何查漏補缺。 |
+
+**走一遍 AC1 的取捨**　假設只允許全額退款，支付商支援冪等鍵與狀態查詢。
+
+1. 客戶端請求 `POST /v1/orders/42/cancel`。後端核對擁有者，交易內以訂單唯一鍵保存退款意圖。受理可回 `202`，前端仍顯示處理中。支付端使用穩定冪等鍵。資料庫唯一約束本身無法保證外部只扣一次。
+2. 回應遺失時優先 `GET /v1/orders/42/cancel`。方案一查原單，成本是多一次讀取。方案二直接人工對帳，避免重送但等待較久。若供應商無法確認結果，保留 pending 並交人工，不自行宣告失敗。若連是否支援冪等都未知，先問清楚再核准。
+3. 下列為**模擬查單**的預算，與退款寫入分開。只有 UI 在讀取暫時斷線時再查一次，無權限就停止。等待上限含隨機退避。其他耗時仍須留在總期限內。
+
+```json
+{"budget":{"operation":"查原單","deadlineMs":2000,"timeoutMs":800,"backoffMs":[200]}}
+```
+
+**檢查公式**　`最長配置時間 = 單次上限 × (1 + 等待次數) + 等待總和`。本例為 `800 × 2 + 200 = 1800 ms`。期限設為 1,800 ms 仍符合公式，改成 1,799 ms 則退件。這是單一依賴的配置上限，沒有量測網路、排隊和其他處理時間。禁止重試時用 `[]`。預算未定可回 `budget: null` 且 `blocked: true`，不能核准。純本機流程可填 `budget: null` 並用 `noBudgetReason` 解釋原因，至少 8 字元。
+
+**送下游前**　DBA 核對併發約束，Dev 核對契約能否實作，QA 模擬回應遺失，SRE 看 pending 時長和重複退款告警。需要完整 OpenAPI 校驗、圖形渲染或實際壓測時，另列驗證指令和結果。升級前已核准的舊文件保持原樣。尚未套用時可用 `/revise sd 依新版設計規格重做`，再 `/next`，後續需要重新核准。
+
+#### 07 · DBA 資料庫管理
+
+讀 SA 字典、SD 的不變量、查詢模式、容量與一致性要求，負責資料正確、查得動、救得回。
+
+- **ERD** 標主外鍵、基數、可空性與孤兒資料。**Schema + Index** 給 DDL、關鍵查詢計畫、寫入成本、遷移與回滾。**Transaction** 用交易圖框出鎖、唯一約束、重複事件、提交點與跨服務補償。
+- **Backup Plan** 定可容忍遺失多久的資料（RPO）、多久要恢復（RTO），附還原演練方法。**Data Governance** 指定權限、保留、稽核及清理規則。
+- **交後端、Data、QA、SRE**。用兩個併發取消檢查唯一性，讀寫路徑對照索引，還原後比對筆數和業務總額。跨庫失敗沒有對帳機制時回 SD 和 Architect。
+
+#### 08 · Dev 開發與 Claude 審查
+
+讀核准介面、狀態、權限、資料約束與例外。先提交實作計畫，標示哪些專業適用。規格缺少重試條件回 SD，資料一致性衝突回 DBA。按需分工，四類工作不會自動各開一次模型。
+
+| 專業 | 具體工作 | 交 QA 核對 |
+|---|---|---|
+| Front-end | 依設計系統拆元件、表單與查詢狀態，處理連點、讀屏與焦點 | 弱網時畫面可恢復，鍵盤可操作，重複點擊不觸發重複動作 |
+| Back-end | 依契約實作驗證、物件權限、業務規則、交易和整合，記錄追蹤 ID | 不同身分權限、重送結果、資料庫及外部副作用次數 |
+| Mobile | 處理平台權限、離線佇列、切到背景、程序重啟和重新連線 | 中途關閉再開能查原單，離線同步沿用同一操作識別 |
+| Data | 定義來源、轉換、去重、重跑、延遲資料與報表口徑 | 同批重跑總額不變，資料管線圖能追到來源和異常列 |
+
+**五項交付**　Code 對應變更檔案與原因，程式依賴圖對照 SD。Unit Tests 留反例與回歸結果。Documentation 說明用法、決策、風險與測試。Build Artifacts 列可重建指令、環境及產物位置。Tech Spike 以最小實驗驗證高風險假設，無需實驗時說明理由。
+
+**實作與審查**　Dev 計畫核准後，由工程師指定 `/build` 的本機驗證命令。GPT 在隔離工作樹實作，Claude 以 reviewer 角色獨立查規格落差、退化、測試盲點及風險，意見留在 session 的 `turns`。失敗至多自動修訂一次。須有實際差異、末次驗證通過、Claude 審查回合和核准結果才進 QA。審查不能代替人核准或產品測試。
+
+#### 09 · QA 品質保證
+
+依 PRD 的 AC、SA 例外、SD 契約、實作差異與審查結果找反例。測試設計應從需求開始，正式 QA 文件在實作之後交付。
+
+- **Test Case** 寫前提、動作、預期、優先級、邊界與負例。**Test Plan** 指派單元、整合、端到端、負載與授權範圍內的防禦測試。AI 輸出需固定案例、評分規則和基準。
+- **Bug Report** 記環境、重現、預期、實際、嚴重度與證據。**Test Automation** 記資料、指令與結果。**Coverage Report** 用需求對照圖列已覆蓋、未驗證與失敗項，附可重跑證據。
+- **交 Dev 修正、PM 驗收、SRE 評估**。AC1 同時檢查 API、退款紀錄與支付端測試替身的成功次數。只有畫面截圖無法證明沒有重複退款。規則矛盾回 SA，缺失敗路徑回 SD。
+
+#### 10 · DevOps 與 SRE
+
+讀建置產物、NFR、資料復原要求與 QA 風險。DevOps 負責可重複交付，SRE 負責使用者感受到的可靠度與復原。
+
+- **CI/CD Pipeline** 列檢查、測試、掃描、建置、預備環境、放行、冒煙測試與回滾。**Infra as Code** 記環境差異、配置、最小權限與祕密來源。用部署圖判斷故障波及範圍。
+- **Monitoring Dashboard** 定義量測指標 SLI、目標 SLO、對外承諾 SLA、時間窗與錯誤預算。**Runbook** 的決策圖串起告警、定位、降級、回滾、驗證和聯絡順序。**Incident Report** 區別演練與真實事故，記時間線、根因、改善、負責人。
+- **交工程師、Dev、PM**。只在本機或已授權環境驗證 SQL 參數化、XSS 情境輸出編碼、命令與參數隔離等防護。查測試報告、失敗時的攔截結果和復原證據。演練未做就標未驗證，這一站不會自動部署。
+
+#### 11 · 最終核對與工程師
+
+**驗收矩陣** 將每條 AC 連到決策、版本、檔案、驗證輸出、Claude 異議與結論。**風險** 列出未知、回滾方法和負責人。追溯圖要能從失敗測試返回需求。工程師逐條判定通過、未通過或未知，有缺口就退回責任角色。確認當前差異後才使用 `/apply`，這一步只套用到工作目錄，不會推送或上線。
+
+### 自動驗收與實測數據
+
+**先分清驗收對象。** 以下是 Windows 離線模擬，驗證 Agora 的交接與攔截機制。沒有呼叫真實 GPT 或 Claude，沒有使用付費 API。模擬模型回傳固定的訂單案例，實作寫入 `agora-mock.txt`。不能由這些數字推論退款功能已可用、AI 判斷正確率、Token 節省率、安全覆蓋率或生產效能。
+
+| 問題 | 程式驗收與本次觀察 |
+|---|---|
+| 角色有沒有漏交 | 11 站、56 項預設輸出。程式檢查欄位、內容長度、選項、推薦範圍、blocked、圖解開頭等。結構失敗至多重做一次。6.1 Sol 用於 PM、UX，6.2 Sol 負責其餘一般工程站，重做時可用 high 才選用。6.3 Astra 只預留給 plan 和 final。上限 36 是呼叫預留數，非實際 Token。 |
+| SD 如何證明會擋錯 | 對 10 項輸出和 26 個標籤分別抽掉一項驗證拒絕，另驗兩種圖的 Mermaid 圍欄、標頭和非空內容，時間預算檢查型別、負數、邊界、無重試和不適用。程式不判讀整份語義、不解析 OpenAPI，也不保證 Mermaid 能渲染。 |
+| 有無外部記憶能否交接 | 關閉、開啟工具各跑一次。每次核准 11 份有效文件，退回 PM 保留 2 份失效版，11 份雜湊皆相符。決策另存成功分別為 0、13 次。SD 確實收到新版 PM 選擇和修訂，Dev 在此案例收到完整 SD，修改副本後交接被擋。 |
+| 有沒有審查、測試和人工放行 | 每次實作中模擬 Claude 審查 2 回合，本機驗證執行 2 次。`git status --short` 僅驗證指令可執行。套用前原專案沒有模擬檔，重開後套用一次成功，重複套用、超額旁問被拒。另測旁問和 VS Code 選單替身，未操作真實編輯器。 |
+| 專案回歸 | Rust 工作區測試 257 通過、0 失敗、3 略過。前端 24 個模組、2 支一般腳本完成語法、引用與離線快取檢查。這些是測試件數，不是程式碼覆蓋率。 |
+
+#### 自己重跑
+
+以下在原始碼根目錄執行，需要 Rust、Git、Node.js 20 以上，測試會自行建立暫存訂單專案與模擬伺服器。預設使用本機 4799、4800 兩個埠，可用 `AGORA_TEST_PORT` 改起始埠。可攜版使用者可先按操作手冊做 `--demo` 手動走查。
+
+```powershell
+# Windows PowerShell，原始碼根目錄
+cargo build --locked -p agora-server --bin agora-server
+cargo test --workspace
+node scripts/check-web.mjs
+$env:AGORA_TOOL_ROOT = ''
+node vscode/test/harness.mjs
+# 選用，依工具說明安裝本機 agent-memory 後，在同一終端再跑
+$env:AGORA_TOOL_ROOT = "$PWD\target"
+node vscode/test/harness.mjs
+```
+
+每次 Node 測試應看到三行 `PASS`，分別為 SD 與記憶、11 站流程、旁問與選單。若第二次仍是 `memory records 0`，先檢查本機工具是否已安裝，再查 `history[].memoryError`。取 `PASS · 11 stages … apply` 後的資料夾路徑，可自行核對數據。
+
+```powershell
+# Windows PowerShell，輸入剛才顯示的測試資料夾
+$root = Read-Host '測試資料夾'
+$dir = Join-Path $root 'history'
+$r = Get-Content (Join-Path $dir 'run.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$r.approved | Select-Object id,file,decision,@{Name='HashOK';Expression={
+    (Get-FileHash -LiteralPath (Join-Path $dir $_.file) -Algorithm SHA256).Hash -eq $_.hash
+}} | Format-Table
+$r.history | Where-Object { $_.stale } | Select-Object reopen,reason,stale | Format-List
+$session = Get-Content (Join-Path $root "data/sessions/$($r.build.session).json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$session.turns | Select-Object provider,role,ok | Format-Table
+$session.verify_runs | Select-Object ok,output_tail | Format-List
+```
+
+**真實專案的放行條件**　把示範的 Git 指令換成能檢查業務的測試。以 AC1 為例，在隔離環境讓支付替身成功但遺失回應，再重送相同操作，查詢狀態及帳務，預期同一筆訂單只有一筆退款成功。留存修正前失敗、修正後通過的測試、資料筆數、差異和審查意見。沒有可重現證據就標「未知」。驗收通過率可用「有證據通過的 AC 數 ÷ 本輪承諾的 AC 總數」，未測項保留在分母，另列失敗與未知。若關鍵條件仍未知，先退回責任角色。
+
+### 用 Obsidian 累積跨專案經驗
+
+可以用 Obsidian 管理**值得再用的決策**。例如把「結果未知」連到「查單取代重送」與「斷線回歸案例」。[Properties](https://obsidian.md/help/properties) 可記角色、來源和版本，[內部連結](https://obsidian.md/help/links) 可串起原因、證據與後來推翻它的案例。這能讓人回查脈絡，但沒有量測模型準確率提升。V1 不會自動索引整個 Vault，也沒有啟用同步、外掛或付費服務。
+
+**建議分開保存**　以獨立本機 Vault 整理筆記，別把流程目錄當作可自由編輯的筆記庫。下例從測試的 `history` 或正式流程目錄擷取當前核准的 SD，核對雜湊後新增一份來源副本和一張決策卡。先確認允許複製完整文件到所選位置，避免雲端同步資料夾。資料夾需已存在。相同檔名會停止，原始檔保持不變。
+
+```powershell
+# Windows PowerShell，$historyDir 填入含 run.json 的目錄
+$historyDir = Read-Host '流程目錄'
+$vault = Read-Host '獨立本機 Vault 目錄'
+$run = Get-Content -LiteralPath (Join-Path $historyDir 'run.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$sd = $run.approved | Where-Object { $_.id -eq 'sd' }
+if (!$sd -or $sd.file -notmatch '^\d+-sd\.md$') { throw '找不到有效的 SD 版本' }
+$source = Join-Path $historyDir $sd.file
+$sha = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($sha -ne $sd.hash) { throw '版本不符，請先回 Agora 確認' }
+$id = $sha.Substring(0,12)
+$snapshot = Join-Path $vault "SD-$id.md"
+$card = Join-Path $vault "Decision-$id.md"
+if ((Test-Path -LiteralPath $snapshot) -or (Test-Path -LiteralPath $card)) { throw '此版本已存在' }
+[IO.File]::Copy($source, $snapshot, $false)
+@"
+---
+role: sd
+source_file: $($sd.file)
+source_sha256: "$sha"
+status: snapshot
+---
+# 決策與依據
+$($sd.decision)
+
+來源 [[SD-$id]]
+## 適用前提與失效條件
+## 反例、測試結果與重評日期
+"@ | Set-Content -LiteralPath $card -Encoding UTF8
+```
+
+在 Obsidian 開啟 `Decision-…`，點來源連結看當時的完整設計。填上適用前提、測試結果與失效條件。退回重做後，以當前 `run.json → approved` 的檔名和雜湊為準，舊卡自行標為過期。**帶到新案**時另寫一份脫敏的需求摘要，包含新需求、適用前提和選定經驗，在 PM 第一次提問輸入 `@摘要檔完整路徑.md`。只讀指定檔案，`[[連結]]` 不會自動展開。
+
 ### 為何用 uv
 
 Python 工具統一由 uv 管理。`pyproject.toml` 描述 Python 版本與專案需求，`uv.lock` 固定解析結果。`uv run --locked` 在專案的 `.venv` 同步後執行，鎖檔不符即停止，避免把套件裝入系統 Python。腳本目前只用標準函式庫。SkillSpector 與 Agent Reach 各由 `uv tool install` 建立獨立環境，agent-memory 用上游工作區的 `uv sync --frozen`。這三個工具的版本另外固定，未由根目錄鎖檔代管。Rust 仍由 Cargo 管理，JavaScript 工具沿用 Node。
+
+## 原有功能目錄
+
+以下章節說明原有桌面、網頁、快速交辦與通用引擎。VS Code V1 的角色、記憶、額度及驗收方式以上方專節為準。
 
 1. [Agora 是什麼](#1-agora-是什麼)
 2. [快速開始](#2-快速開始)

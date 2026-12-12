@@ -80,6 +80,7 @@ def main() -> int:
         entries = [
             "agora.cjs", "LICENSE", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock",
             "docs/vscode-v1.md", "docs/v1-tools.md", "docs/adr/0001-cli-only-never-paid-api.md",
+            "docs/devlog/2026-12-12-23-v1-acceptance.md",
             "scripts/tools.py", "scripts/tools.lock.json", "scripts/export-digest.mjs",
             "docs/film/index.html", "docs/film/film.js", "target/debug/agora-server.exe",
             ".agents/skills/agora-start/SKILL.md", ".agents/skills/agora-pm/SKILL.md",
@@ -90,7 +91,11 @@ def main() -> int:
         with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.write(out, "Agora/" + out.name)
             guide = (ROOT / "docs/vscode-v1.md").read_text(encoding="utf-8")
-            archive.writestr("Agora/README.md", guide.replace("../vscode/lib/", "vscode/lib/").replace("](v1-tools.md)", "](docs/v1-tools.md)"))
+            readme = (ROOT / "README.md").read_text(encoding="utf-8")
+            details = readme[readme.index("### 角色如何記住決策"):readme.index("## 原有功能目錄")]
+            guide = guide.replace("../vscode/lib/", "vscode/lib/").replace("](v1-tools.md)", "](docs/v1-tools.md)")
+            guide = guide.replace("](../README.md#", "](#")
+            archive.writestr("Agora/README.md", guide + "\n## 工程手冊與驗收\n\n" + details)
             for entry in entries:
                 archive.write(ROOT / entry, "Agora/" + entry)
         print(bundle)

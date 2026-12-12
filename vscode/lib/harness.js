@@ -11,6 +11,41 @@ const safety = '僅用已登入訂閱 CLI。禁止付費 API、外傳、提交�
 const shape = '僅回傳 JSON，不加圍欄。outputs 的鍵逐字沿用，值為具體 Markdown 成品，不能只重述用途。不適用須寫理由。diagram 是 Mermaid 原始碼，用英文節點 ID。summary 是含可驗收行為的 PM 摘要。question 問此階段最需要工程師決定的一件事。options 列至少兩項「方案｜優點｜缺點」。recommend 從 1 起，why 解釋推薦理由。blocked 是是否存在阻斷交付的問題。';
 const keys = ['summary','diagram','question','options','recommend','why','blocked','outputs'];
 
+// The bound covers one dependency including its waits, not the end-to-end SLO.
+function checkDesign(role, result) {
+  for (const [output, labels] of Object.entries(role.sections)) {
+    const lines = result.outputs[output].split(/\r?\n/);
+    for (const label of labels) {
+      const pattern = new RegExp('^\\s*(?:[-*] )?' + label + '[：:]\\s*(.+)$');
+      const value = lines.map(line=>line.match(pattern)?.[1]?.trim()).find(Boolean);
+      if (!value || value.length < 2 || /^(TODO|待補|不適用|略|N\/A)$/i.test(value))
+        throw Error(output+' 需要獨立一行「'+label+'：具體說明」');
+    }
+  }
+  for (const [output, kind] of [['Class Diagram','classDiagram'],['Sequence Diagram','sequenceDiagram']]) {
+    const block = /```mermaid\s*\n([\s\S]*?)\n\s*```/.exec(result.outputs[output]);
+    const [header,...body] = block?.[1].trim().split(/\r?\n/) || [];
+    if (header?.trim() !== kind || !body.length)
+      throw Error(output+' 缺少 Mermaid '+kind+' 圖解');
+  }
+  const b = result.budget;
+  if (b === null) {
+    if (result.blocked) return '時間預算未定，需先解除阻斷';
+    if (typeof result.noBudgetReason !== 'string' || result.noBudgetReason.trim().length < 8)
+      throw Error('純本機流程請以 noBudgetReason 解釋為何不需時間預算，預算未定請設 blocked=true');
+    return '時間預算不適用 · '+result.noBudgetReason;
+  }
+  if (!b || typeof b.operation !== 'string' || !b.operation.trim() ||
+      ![b.deadlineMs,b.timeoutMs].every(n=>Number.isSafeInteger(n) && n>0) ||
+      !Array.isArray(b.backoffMs) || !b.backoffMs.every(n=>Number.isSafeInteger(n) && n>=0))
+    throw Error('請提供 budget.operation、正整數 deadlineMs、timeoutMs 與非負整數陣列 backoffMs');
+  const attempts = b.backoffMs.length+1;
+  const waits = b.backoffMs.reduce((sum,n)=>sum+n,0);
+  const total = b.timeoutMs*attempts+waits;
+  if (total > b.deadlineMs) throw Error('重試超出時間預算 · '+total+' > '+b.deadlineMs+' ms');
+  return b.operation+' · 單次 '+b.timeoutMs+' ms × '+attempts+' 次 + 等待 '+waits+' ms（逐次上限 '+(b.backoffMs.join(', ')||'無')+'） = '+total+' ms，上限 '+b.deadlineMs+' ms';
+}
+
 function validate(role, text) {
   const result = JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
   const valid = s => typeof s === 'string' && s.trim().length > 1;
@@ -20,8 +55,7 @@ function validate(role, text) {
       throw Error('缺少實質交付物 ' + name);
   }
   for (const k of ['summary','diagram','question','why']) if (!valid(result[k])) throw Error('缺少 ' + k);
-  if (role.id==='sd' && (!/classDiagram/.test(result.outputs['Class Diagram']) ||
-      !/sequenceDiagram/.test(result.outputs['Sequence Diagram']))) throw Error('SD 需要 Class Diagram 與 Sequence Diagram 的 Mermaid 原始碼');
+  if (role.id==='sd') result.budgetSummary = checkDesign(role,result);
   if (!/^(flowchart|graph|sequenceDiagram|classDiagram|erDiagram|stateDiagram|journey|gantt|C4|mindmap|architecture)/.test(result.diagram.trim())
       || /```|%%\{|^\s*click\s/im.test(result.diagram)) throw Error('圖解格式不符');
   const opts = result.options;
@@ -33,6 +67,7 @@ function validate(role, text) {
 
 function markdown(role, r, inputs) {
   return [`# ${role.name} → ${role.to}`, role.pain, '依據 ' + inputs.join('、'), r.summary,
+    ...(role.id==='sd' ? ['## 時間預算（計算值）',r.budgetSummary] : []),
     ...Object.entries(role.outputs).map(([k, goal]) => `## ${k}\n\n用途 · ${goal}\n\n${r.outputs[k]}`),
     '## 圖解用途', role.diagram, '```mermaid\n' + r.diagram + '\n```',
     '## ' + r.question, r.options.map((o,i)=> `- [ ] ${i+1}. ${o}`).join('\n'),
@@ -133,10 +168,18 @@ class Harness {
 
   context() {
     const s = this.state;
-    const docs = s.approved.map(a=>{
+    // Spend unused space from shorter documents on longer ones, in particular SD.
+    const sources = s.approved.map(a=>{
       const doc = fs.readFileSync(path.join(this.dir,a.file),'utf8');
       if (hash(doc) !== a.hash) throw Error('已核准文件被改動，請退回 '+a.id+' 重新確認');
-      const limit = Math.floor((29000-s.idea.length)/Math.max(s.approved.length,1));
+      return {a,doc};
+    });
+    let remaining = 29000-s.idea.length;
+    [...sources].sort((x,y)=>x.doc.length-y.doc.length).forEach((source,i)=>{
+      source.limit = Math.min(source.doc.length,Math.floor(remaining/(sources.length-i)));
+      remaining -= source.limit;
+    });
+    const docs = sources.map(({a,doc,limit})=>{
       const excerpt = doc.length > limit ? doc.slice(0,limit)+'\n[節錄，詳見 '+a.file+']' : doc;
       return excerpt+'\n已核准決策 · '+a.decision;
     });
@@ -147,7 +190,8 @@ class Harness {
     const s = this.state, role = this.role;
     if (s.draft || !role) return;
     const inputs = ['需求', ...s.approved.map(a=>a.file)];
-    const prompt = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${shape} 欄位 ${keys.join(',')}。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n${this.context()}`;
+    const fields = role.id==='sd' ? [...keys,'budget','noBudgetReason'] : keys;
+    const prompt = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${shape} 欄位 ${fields.join(',')}。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n${this.context()}`;
     let reason = '';
     for (let i=0;i<2;i++) {
       const level = i || s.high.includes(role.id) ? 2 : role.level;
@@ -181,6 +225,7 @@ class Harness {
     const s = this.state, a = s.draft;
     if (!a || !Number.isInteger(choice) || !a.result.options[choice-1]) throw Error('請選擇有效方案');
     if (a.result.blocked) throw Error('有阻斷問題，請先提供修訂意見');
+    if (a.id==='sd' && !a.result.budgetSummary) throw Error('舊版 SD 草稿，請用 /revise sd 依新版設計規格重做');
     this.context();
     const file = path.join(this.dir,a.file);
     const doc = fs.readFileSync(file,'utf8');
