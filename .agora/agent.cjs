@@ -9,6 +9,7 @@ const {parseArgs} = require('node:util');
 const {createInterface} = require('node:readline');
 const {once} = require('node:events');
 const {Harness} = require('../vscode/lib/harness');
+const decisions = require('../vscode/lib/decisions');
 const {AgoraClient} = require('../vscode/lib/client');
 
 const root = path.resolve(__dirname,'..');
@@ -58,8 +59,9 @@ function view(run) {
     draft ? 'decision' : !role ? 'apply' : role.id==='qa' && !s.build ? 'build' : 'brief';
   return {next,demo:s.demo,folder:run.folder,records:run.dir,role:role?.id,active:s.active,
     approved:s.approved.map(a=>a.file),calls:s.calls,feedback:s.feedback.at(-1),
+    decisions:run.decisions(),method:decisions.method,
     intake:next==='interview' ? s.idea || '誰遇到什麼問題？怎樣算改善？' : undefined,
-    draft:draft && {file:draft.file,summary:draft.result.summary,question:draft.result.question,
+    draft:draft && {file:draft.file,resolution:draft.resolution,summary:draft.result.summary,question:draft.result.question,
       options:draft.result.options,recommend:draft.result.recommend,why:draft.result.why,blocked:draft.result.blocked},
     diff:s.build?.file,session:s.build?.session};
 }
@@ -78,18 +80,23 @@ async function act(run, host, command, args) {
   if (s.applied) throw Error('已套用，請另開流程');
   if (s.active && command!=='recover') throw Error('前輪中斷，請先核對 session 再 recover');
   switch (command) {
-    case 'intake': {
-      if (s.idea || s.draft || s.approved.length) throw Error('需求已保存，請使用 revise');
+    case 'intake':
+    case 'amend': {
+      if (s.draft || s.approved.length || (command==='intake' && s.idea)) throw Error('需求已保存，請使用 revise');
+      if (command==='amend' && (!s.idea || s.history.at(-1)?.reopen!=='pm'))
+        throw Error('修正訪談前請先退回 PM');
       const idea = read(run.dir,'intake.md',60000);
       if (!idea || idea.length>12000) throw Error('需求限 1 至 12000 字');
+      s.interview=decisions.interview(idea);
+      const previous=s.idea;
       s.idea=idea;
-      run.save({intake:true,host});
+      run.save({intake:true,host,previous});
       break;
     }
     case 'brief': {
       if (!s.idea) throw Error('請先完成訪談');
       const prompt = run.brief();
-      return emit({revision:digest(prompt),prompt,record:run.dir});
+      return emit({revision:digest(prompt),prompt,method:decisions.method,record:run.dir});
     }
     case 'submit': {
       if (!s.idea || host!=='codex' || run.role?.level===3)

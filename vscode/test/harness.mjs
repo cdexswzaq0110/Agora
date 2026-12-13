@@ -101,11 +101,21 @@ try {
   const stale=history.find(h=>h.reopen==='pm').stale;
   assert.ok(stale.every(a=>!sd.inputs.includes(a.file)));
   const sdPrompt=(await api.session(sd.session)).spec.prompt;
+  assert.equal(run.decisions().length,3);
+  assert.equal(approved.filter(a=>a.resolution.kind==='reuse').length,8);
+  assert.ok(approved.every(a=>a.method.id==='grill-me' && a.method.sha256.length===64));
+  for(const a of approved) {
+    const sent=(await api.session(a.session)).spec.prompt;
+    assert.match(sent,/方法 grill-me/);
+    assert.match(sent,/逐層問清楚/);
+    if (a.id!=='pm') assert.match(sent,/orders.cancel.timeout/);
+  }
   assert.ok(sdPrompt.includes('補充無網路情境'));
   assert.ok(sdPrompt.includes('已核准決策 · '+approved[0].decision));
   const doc=a=>readFileSync(join(run.dir,a.file),'utf8');
   for (const a of approved) assert.equal(createHash('sha256').update(doc(a)).digest('hex'),a.hash);
   const implementation=await api.session(build.session);
+  assert.ok(implementation.spec.prompt.includes('orders.lookup.retry'));
   assert.ok(implementation.spec.prompt.includes(doc(sd)));
   assert.equal(implementation.turns.filter(t=>t.provider==='mock-claude' && t.role==='reviewer').length,2);
   assert.deepEqual(implementation.verify_runs.map(v=>v.ok),[true,true]);

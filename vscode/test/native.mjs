@@ -16,7 +16,7 @@ function invoke(host,args,error) {
     assert.match(res.stderr,error);
     return;
   }
-  assert.equal(res.status,0,res.stderr);
+  assert.equal(res.status,0,host+' '+args[0]+' · '+res.stderr);
   return JSON.parse(res.stdout);
 }
 const codex=(...args)=>invoke('codex',args);
@@ -29,16 +29,20 @@ assert.equal(first.next,'interview');
 assert.equal(claude('start').records,first.records);
 const dir=first.records;
 const log=()=>JSON.parse(readFileSync(join(dir,'run.json'),'utf8'));
-const idea='訂單取消逾時，不重複退款';
+const idea='訂單取消逾時，不重複退款\n- [決策 app.language] 介面語言？｜繁體中文';
 writeFileSync(join(dir,'intake.md'),idea);
 assert.equal(claude('intake').next,'brief');
+reject(['amend'],/先退回 PM/);
 reject(['intake'],/已保存/);
 const pm=codex('brief');
 assert.ok(pm.prompt.includes(idea));
+assert.equal(claude('status').decisions[0].key,'app.language');
+assert.equal(pm.method.id,'grill-me');
+assert.match(pm.prompt,/逐層問清楚/);
 const reply=join(dir,'reply.json');
 writeFileSync(reply,'{}');
 reject(['submit',pm.revision],/缺少實質交付物/);
-const draft={summary:'逾時先查原單，不重複退款',diagram:'flowchart LR\n A --> B',
+const draft={decisionKey:'orders.cancel.timeout',summary:'逾時先查原單，不重複退款',diagram:'flowchart LR\n A --> B',
   question:'先查單還是交人工？',options:['先查單｜速度較快｜多一次查詢','人工對帳｜防止誤判｜回覆較慢'],
   recommend:1,why:'既有查詢可用',blocked:false,
   outputs:{PRD:'逾時查原單，成功退款最多一次',Persona:'需要確認退款進度的買家', 'User Flow':'取消後斷線，再次開啟查詢結果',
@@ -50,14 +54,20 @@ assert.equal(submitted.calls,0);
 assert.equal(claude('start').draft.file,submitted.draft.file);
 assert.match(claude('pm').summary,/先查原單/);
 claude('revise','pm','加入弱網復原');
+writeFileSync(join(dir,'intake.md'),idea.replace('繁體中文','繁中與英文'));
+assert.equal(claude('amend').decisions[0].answer,'繁中與英文');
+assert.equal(log().history.at(-1).previous,idea);
 reject(['submit',pm.revision],/交接版本/);
 const fresh=codex('brief');
+assert.ok(!fresh.prompt.includes('介面語言？｜繁體中文'));
 assert.match(fresh.prompt,/加入弱網復原/);
 const current=codex('submit',fresh.revision);
 reject(['approve',submitted.draft.file,'1'],/核准版本/);
 assert.equal(log().draft.author,'native-codex');
 assert.equal(claude('approve',current.draft.file,'1').role,'plan');
 assert.equal(log().approved.length,1);
+assert.equal(codex('status').decisions.at(-1).file,current.draft.file);
+assert.match(readFileSync(join(dir,'decisions.md'),'utf8'),/orders.cancel.timeout/);
 reject(['submit',codex('brief').revision],/delegate/);
 reject(['build','git status --short'],/Dev/);
 reject(['apply','anything'],/核對/);
@@ -72,6 +82,11 @@ for (const role of ['plan','ux','sa','arch','sd','dba','dev','qa','ops','final']
   }
   const next=claude('delegate');
   assert.equal(next.role,role);
+  if (!['plan','sd'].includes(role)) {
+    assert.equal(next.draft.resolution.kind,'reuse');
+    assert.equal(next.draft.resolution.file,current.draft.file);
+    assert.deepEqual(next.draft.options,['核准本版文件']);
+  }
   assert.equal(next.next,'decision');
   assert.ok(existsSync(join(dir,next.draft.file)));
   codex('approve',next.draft.file,'1');
@@ -79,6 +94,8 @@ for (const role of ['plan','ux','sa','arch','sd','dba','dev','qa','ops','final']
 assert.deepEqual(log().high,['plan','final']);
 const done=claude('start');
 assert.equal(done.approved.length,11);
+assert.equal(done.decisions.length,4);
+assert.ok(log().approved.every(a=>a.method.id==='grill-me'));
 assert.equal(done.next,'apply');
 const output=join(first.folder,'agora-mock.txt');
 assert.ok(!existsSync(output));

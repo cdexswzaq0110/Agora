@@ -54,6 +54,7 @@ node agora.cjs "D:\Projects\shop" cancel-order
 | `/status` | 顯示工作、草稿或輸出資料夾 |
 | `/ask 為什麼不直接重送？` | 另開唯讀模型回合，不改核准狀態，也消耗一次額度 |
 | `/pm` | 用同版文件顯示摘要、決策與待選事項 |
+| `/decisions` | 查看當前決策代號、來源與答案。原生對話中可直接問「現在已決定哪些事？」 |
 | `/pause` | 停止目前模型工作，已核准文件保留，未完成回合須重做 |
 | `/revise arch 改用 Rust，列出遷移成本` | 退回架構師，保留舊版並讓下游失效 |
 | `/add sd 失敗矩陣 每種錯誤列出可否重試` | 新增指定角色必備產出 |
@@ -66,7 +67,7 @@ node agora.cjs "D:\Projects\shop" cancel-order
 
 ### VS Code 選單
 
-用「Extensions: Install from VSIX」安裝 `agora-vscode-0.10.0.vsix`。原始碼建置後此檔在 `target`。先啟動本機伺服器，再開啟**要開發的專案**。在範本根目錄可用以下指令啟動伺服器。
+用「Extensions: Install from VSIX」安裝 `agora-vscode-0.11.0.vsix`。原始碼建置後此檔在 `target`。先啟動本機伺服器，再開啟**要開發的專案**。在範本根目錄可用以下指令啟動伺服器。
 
 ```powershell
 # Windows PowerShell
@@ -94,6 +95,8 @@ node agora.cjs "D:\Projects\shop" cancel-order
 | final | 逐項追查需求、決策、檔案、測試和 Claude 異議，列出未知事項 | 6.3 Astra |
 
 完整交付清單、SD 案例、記憶機制、驗收數據與 Obsidian 操作見 [README](../README.md#角色如何記住決策)。舊流程已核准的設計保留，舊版 SD 草稿請用 `/revise sd 依新版設計規格重做` 再 `/next`。
+
+V1 的 11 站共用 grill-me。先查文件與已確認的答案，有新取捨才問一題。只有「核准本版文件」時，請核對來源與交付物，仍需明確核准。若碰到不同情境卻沿用同一代號，請退回該站拆分代號。若要改訪談答案，請告知 Agent 退回 PM 修訂訪談，確認後重新開始審閱。
 
 各階段依序核准，允許回到任一已到達的角色。多個角色可以提供意見，改動業務條件退回 SA，介面細節退回 SD，跨服務取捨退回 Architect。只有工程師能接受取捨。Dev 的第一份文件是實作計畫，實際成果看隔離 diff、驗證紀錄與 Claude 審查。測試或審查失敗只有一次自動修訂。QA 和 SRE 文件不能證明已完成部署或安全測試。
 

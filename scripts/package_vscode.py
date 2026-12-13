@@ -73,7 +73,10 @@ def main() -> int:
         z.writestr("extension.vsixmanifest", manifest(pkg))
         for f in files:
             z.write(f, "extension/" + f.relative_to(SRC).as_posix())
-    print(f"{out}  ({len(files)} files)")
+        for item in ("SKILL.md", "LICENSE"):
+            skill = "harness/grill-me/" + item
+            z.write(ROOT / skill, "extension/" + skill)
+    print(f"{out}  ({len(files) + 2} runtime files)")
     if "--portable" in sys.argv:
         bundle = ROOT / "target" / "Agora-V1-Windows.zip"
         # Explicit allowlist. Never include project state, model settings or user data.
@@ -86,6 +89,7 @@ def main() -> int:
             ".agents/skills/agora-start/SKILL.md", ".agents/skills/agora-pm/SKILL.md",
             ".agents/skills/start/SKILL.md", ".agents/skills/start/agents/openai.yaml",
             ".claude/skills/start/SKILL.md", ".agora/agent.cjs", ".agora/workflow.md",
+            "harness/grill-me/SKILL.md", "harness/grill-me/LICENSE", "vscode/lib/decisions.js",
             ".claude/commands/agora-start.md", ".claude/commands/agora-pm.md",
             "vscode/lib/client.js", "vscode/lib/team.js", "vscode/lib/harness.js",
             "vscode/lib/local-tools.js", "vscode/lib/roles.json", ".gitignore",

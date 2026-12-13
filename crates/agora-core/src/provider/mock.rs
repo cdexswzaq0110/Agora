@@ -227,6 +227,17 @@ paths:
                     answer["budget"] = serde_json::json!({
                         "operation":"查原單", "deadlineMs":2000, "timeoutMs":800, "backoffMs":[200]
                     });
+                    answer["decisionKey"] = "orders.lookup.retry".into();
+                    answer["question"] = "查單暫時斷線時要如何復原？".into();
+                    answer["options"] = serde_json::json!(["UI 重查一次｜可自動恢復｜多一次讀取", "手動重查｜降低負載｜需額外操作"]);
+                    answer["why"] = "唯讀重查一次，含退避仍在時間預算內。".into();
+                } else if id == "plan" {
+                    answer["decisionKey"] = "orders.scope".into();
+                    answer["question"] = "先交付哪個切片？".into();
+                    answer["options"] = serde_json::json!(["先單筆查詢｜能先驗收主流程｜暫無批次", "包含批次｜一次完成｜延後驗收"]);
+                    answer["why"] = "先驗證單筆操作的正確性。".into();
+                } else {
+                    answer["decisionKey"] = "orders.cancel.timeout".into();
                 }
                 return answer.to_string();
             }

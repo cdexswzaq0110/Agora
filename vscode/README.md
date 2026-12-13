@@ -58,7 +58,7 @@
 
 ```bash
 uv run --locked scripts/package_vscode.py                  # → target/agora-vscode-<版本>.vsix（只用標準函式庫）
-code --install-extension target/agora-vscode-0.10.0.vsix
+code --install-extension target/agora-vscode-0.11.0.vsix
 # 端到端測試：示範模式（模擬模型，不花額度）
 cargo run -p agora-server -- --demo --port 4799 --data <暫存資料夾>
 node vscode/test/e2e.mjs http://127.0.0.1:4799 <一個 git 程式庫資料夾>

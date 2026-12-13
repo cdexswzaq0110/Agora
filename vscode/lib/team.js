@@ -54,6 +54,7 @@ async function terminal() {
   }
   async function act(line) {
     if (line==='/pm') return console.log(run.summary());
+    if (line==='/decisions') return console.table(run.decisions());
     if (line.startsWith('/memory ')) return console.log(require('./local-tools').memory(run.dir,['recall','--limit','5','--',line.slice(8)]) || '請先安裝本機工具');
     if (line==='/status') return show();
     if (line==='/pause') return run.pause();
@@ -75,7 +76,7 @@ async function terminal() {
         run.approve(Number(line));
         if (run.role?.id!=='qa') await advance(run);
       } else if (line==='/next' || line.startsWith('/build ')) await advance(run,line.slice(7));
-      else console.log('可用 /status、/next、/ask、/pause、/pm、/revise、/add、/build、/apply');
+      else console.log('可用 /status、/next、/ask、/pause、/pm、/decisions、/revise、/add、/build、/apply');
     } finally { busy=false; show(); }
   }
   console.log('角色 · '+roles.map(r=>r.id).join(' '));
