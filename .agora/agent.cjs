@@ -8,7 +8,7 @@ const {spawn,execFileSync} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const {createInterface} = require('node:readline');
 const {once} = require('node:events');
-const {Harness,REVIEWED} = require('../vscode/lib/harness');
+const {Harness,REVIEWED,reviewStatus} = require('../vscode/lib/harness');
 const decisions = require('../vscode/lib/decisions');
 const {AgoraClient} = require('../vscode/lib/client');
 
@@ -63,7 +63,8 @@ function view(run) {
     decisions:run.decisions(),method:decisions.method,
     intake:next==='interview' ? s.idea || '誰遇到什麼問題？怎樣算改善？' : undefined,
     draft:draft && {file:draft.file,resolution:draft.resolution,summary:draft.result.summary,question:draft.result.question,
-      options:draft.result.options,recommend:draft.result.recommend,why:draft.result.why,blocked:draft.result.blocked},
+      options:draft.result.options,recommend:draft.result.recommend,why:draft.result.why,blocked:draft.result.blocked,
+      review:draft.result.review && {status:reviewStatus(draft.result.review),...draft.result.review}},
     diff:s.build?.file,session:s.build?.session};
 }
 
@@ -120,6 +121,10 @@ async function act(run, host, command, args) {
       run.revise(id,rest.join(' '),extra);
       break;
     }
+    case 'rereview':
+      if (!s.draft || args[0]!==s.draft.file) throw Error('重審版本不符，請重新確認');
+      await engine(run,()=>run.rereview());
+      break;
     case 'delegate':
       if (!s.idea || view(run).next!=='brief') throw Error('此階段不能委派');
       await engine(run,()=>run.draft());
@@ -173,7 +178,8 @@ async function main() {
   if (!previous) run.setLead(values.lead || hostLead[host]);
   else if (values.lead && values.lead!==run.lead) throw Error('此流程由 '+run.lead+' 主責，換主責請另開流程名稱');
   if (values.fallback) run.state.fallback = true;
-  if (previous && ['status','start','pm'].includes(command)) return act(run,host,command,args);
+  // Granting --fallback to an existing run must be saved under the lock, not only shown.
+  if (previous && ['status','start','pm'].includes(command) && !(values.fallback && !previous.fallback)) return act(run,host,command,args);
   const lock = path.join(dir,'busy');
   if (fs.existsSync(lock)) {
     const pid=Number(fs.readFileSync(lock,'utf8'));

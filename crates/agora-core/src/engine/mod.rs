@@ -670,6 +670,10 @@ impl Engine {
                     bail!("{}模式需要至少一個模型", spec.mode.label());
                 }
                 spec.participants.truncate(2);
+                // The V1 harness promises a cross-family review of every build; enforce it here, not only in the extension.
+                if crate::team::is_v1_harness(spec.template.as_deref()) && (spec.participants.len() != 2 || same_family(&spec.participants)) {
+                    bail!("V1 團隊的實作必須由另一家模型審查");
+                }
                 if spec.participants.len() == 1 || same_family(&spec.participants) {
                     notes.push(match spec.mode {
                         Mode::Relay => "執行者與審查者是同一家模型：自我審查較容易漏掉同類盲點，建議改用另一家模型審查。".to_string(),

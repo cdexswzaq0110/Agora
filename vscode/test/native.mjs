@@ -31,6 +31,11 @@ invoke('claude',['start','--lead','claude'],/另開流程/);
 assert.equal(claude('start').records,first.records);
 const dir=first.records;
 const log=()=>JSON.parse(readFileSync(join(dir,'run.json'),'utf8'));
+// Granting --fallback to an existing run is saved, not only shown.
+assert.equal(first.fallback,false);
+assert.equal(codex('start','--fallback').fallback,true);
+assert.equal(log().fallback,true,'--fallback on a resumed run reaches run.json');
+assert.equal(codex('status').fallback,true);
 const idea='訂單取消逾時，不重複退款\n- [決策 app.language] 介面語言？｜繁體中文';
 writeFileSync(join(dir,'intake.md'),idea);
 assert.equal(claude('intake').next,'brief');

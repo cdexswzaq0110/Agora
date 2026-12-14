@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {AgoraClient} from '../lib/client.js';
-import {Harness,route,roles,validate} from '../lib/harness.js';
+import {Harness,reviewStatus,route,roles,validate} from '../lib/harness.js';
 import {loadExtension} from './stub.mjs';
 import {selectDigest} from '../../scripts/export-digest.mjs';
 
@@ -24,9 +24,13 @@ const downgraded=route(info,3,false,true);
 assert.deepEqual([downgraded.model,downgraded.effort],['gpt-6.2-sol','high']);
 assert.match(downgraded.note,/經同意/);
 assert.equal(JSON.stringify(downgraded).includes('note'),false,'the note never reaches the server');
+// No cross-generation last resort, even with --fallback; the error points at an outdated CLI.
 const old={id:'codex',models:[{id:'gpt-5.6-sol',efforts:['high']}],unsupported_models:[]};
-assert.throws(()=>route(old,2));
-assert.equal(route(old,2,false,true).model,'gpt-5.6-sol');
+assert.throws(()=>route(old,2,false,true),/CLI 太舊/);
+// A downgrade that promises high effort must be able to deliver it.
+assert.throws(()=>route({...info,models:[{id:'gpt-6.2-sol'}]},3,false,true),/high/);
+// Claude's top tier is Opus high; an unprobed CLI must not silently run it at default effort.
+assert.throws(()=>route({id:'claude',models:[{id:'opus',efforts:[]}],unsupported_models:[]},3),/high 推理強度/);
 const sonnet={id:'claude',models:[{id:'sonnet'},{id:'opus',efforts:['high']}],unsupported_models:[]};
 assert.equal(route(sonnet,1).model,'sonnet');
 assert.deepEqual([route(sonnet,3).model,route(sonnet,3).effort],['opus','high']);
@@ -92,10 +96,10 @@ try {
       assert.equal(rec.spec.template,'agora-claude-v1');
       assert.equal(rec.turns.at(-1).provider,'mock-claude',a.id+' is drafted by the lead');
       const doc=readFileSync(join(run.dir,a.file),'utf8');
-      assert.equal(doc.includes('獨立審查 · 模擬 GPT'),['arch','sd','dba','final'].includes(a.id),a.id+' cross-review');
+      assert.equal(doc.includes('獨立審查 · 模擬 GPT'),['arch','sd','dba','qa','final'].includes(a.id),a.id+' cross-review');
     }
     const reviews=run.state.history.filter(h=>h.review).map(h=>h.review);
-    assert.deepEqual(reviews,['arch','sd','dba','final']);
+    assert.deepEqual(reviews,['arch','sd','dba','qa','final'],'QA is reviewed while the budget allows');
     const impl=await api.session(run.state.build.session);
     assert.equal(impl.turns.find(t=>t.role!=='reviewer').provider,'mock-claude');
     assert.ok(impl.turns.some(t=>t.role==='reviewer' && t.provider==='mock-gpt'),'GPT reviews the Claude build');
@@ -105,14 +109,69 @@ try {
     stub.state.approved=Array(4).fill({});
     assert.equal(stub.role.id,'arch');
     stub.call=async()=>({turns:[{text:'說明如下 {"objections":[{"severity":"high","output":"ERD","claim":"缺唯一鍵"}]}'}]});
-    const flagged={outputs:{},summary:'s',blocked:false};
-    await stub.crossReview(flagged);
-    assert.equal(flagged.blocked,true,'a high objection blocks approval until the engineer revises');
-    stub.state.calls=33;
+    const review=async (text,result={outputs:{},summary:'s',blocked:false})=>{
+      stub.call=async()=>({turns:[{text}]});
+      await stub.crossReview(result);
+      return result;
+    };
+    const one=(severity,claim='缺唯一鍵')=>({severity,output:'ERD',claim});
+    let r=await review('說明如下 '+JSON.stringify({objections:[one('high')]}));
+    assert.equal(r.blocked,true,'a high objection blocks approval until the engineer revises');
+    // A 13th objection that is high must survive the display limit and still block.
+    r=await review(JSON.stringify({objections:[...Array(12).fill(one('low')),one('high','第13項')]}));
+    assert.deepEqual([r.blocked,r.review.status,r.review.objections[0].claim],[true,'blocked','第13項']);
+    assert.equal(r.review.objections.length+r.review.omitted,13);
+    r=await review(JSON.stringify({objections:[one('HIGH')]}));
+    assert.equal(r.review.status,'blocked','severity is case-insensitive');
+    r=await review(JSON.stringify({objections:[one('urgent')]}));
+    assert.equal(r.review.status,'failed','an unknown severity fails the review instead of becoming medium');
+    stub.call=async()=>{throw Error('reviewer down');};
+    r={outputs:{},summary:'s',blocked:false};
+    await stub.crossReview(r);
+    assert.equal(reviewStatus(r.review),'failed');
+    // Long drafts and context must fit the engine's prompt limit together.
+    let sent='';
+    stub.call=async(label,prompt)=>{sent=prompt;return {turns:[{text:'{"objections":[]}'}]};};
+    const contextFn=stub.context;
+    stub.context=limit=>'x'.repeat(limit);
+    stub.call=async(label,prompt)=>{sent=prompt;return {turns:[{text:'{"objections":[]}'}]};};
+    await stub.crossReview({outputs:{A:'y'.repeat(30000)},summary:'s'});
+    assert.ok(sent.length<=40000,'review prompt '+sent.length);
+    stub.context=contextFn;
+    // A required review that failed blocks approval; rereview repairs it without a new draft.
+    stub.state.draft={id:'arch',file:'x.md',inputs:[],resolution:{kind:'ask',key:'D1'},hash:'h',
+      result:{outputs:{},summary:'s',diagram:'flowchart LR\n a-->b',question:'q',options:['甲｜好｜壞','乙｜好｜壞'],recommend:1,why:'w',blocked:false,review:{status:'failed',reason:'reviewer down'}}};
+    assert.throws(()=>stub.approve(1),/rereview/);
+    stub.call=async()=>({turns:[{text:'{"objections":[]}'}]});
+    await stub.rereview();
+    assert.equal(stub.state.draft.result.review.status,'passed');
+    assert.match(readFileSync(join(stub.dir,stub.state.draft.file),'utf8'),/無異議/);
+    await assert.rejects(stub.rereview(),/沒有需要重審/);
+    delete stub.state.draft;
+    stub.state.calls=36;
     const late={outputs:{},summary:'s'};
     await stub.crossReview(late);
-    assert.match(late.review.skipped,/保留給實作與終審/);
-    console.log('PASS · Claude-led: drafts by Claude, cross-review of arch/sd/dba/final and the build by GPT, calls',run.state.calls);
+    assert.equal(late.review.status,'skipped');
+    // Optional QA review gives way to the steps still required after it.
+    stub.state.approved=Array(8).fill({});
+    assert.equal(stub.role.id,'qa');
+    stub.state.calls=36-stub.needAfter()-1;
+    r=await review('{"objections":[]}');
+    assert.equal(r.review.status,'passed');
+    stub.state.calls++;
+    r=await review('{"objections":[]}');
+    assert.equal(r.review.status,'skipped');
+    // The top-tier turn is spent only when a session ran; a refused or rejected request gives it back.
+    stub.state.calls=0;
+    stub.state.project='p';
+    const failed={id:'s1',status:'failed',turns:[{ok:false,provider:'codex',error:'model_not_found'}]};
+    stub.api={request:async()=>failed,session:async()=>failed};
+    await assert.rejects(Harness.prototype.call.call(stub,'final','x',{provider:'codex'}),/model_not_found/);
+    assert.deepEqual(stub.state.high,[]);
+    stub.api={request:async()=>{throw Error('400');}};
+    await assert.rejects(Harness.prototype.call.call(stub,'final','x',{provider:'codex'}),/400/);
+    assert.deepEqual(stub.state.high,[]);
+    console.log('PASS · Claude-led: drafts by Claude, GPT reviews arch/sd/dba/qa/final and the build; failed reviews block, high objections survive trimming, calls',run.state.calls);
     continue;
   }
   await assert.rejects(run.connect(false));

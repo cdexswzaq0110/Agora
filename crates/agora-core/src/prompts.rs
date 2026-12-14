@@ -536,13 +536,13 @@ pub fn parse_review(text: &str) -> Option<ReviewDecision> {
     text.lines().rev().find_map(|l| {
         let u = l.to_ascii_uppercase();
         let pos = u.find("VERDICT")?;
-        let rest = &u[pos + "VERDICT".len()..];
-        if rest.contains("APPROVE") {
-            Some(ReviewDecision::Approve)
-        } else if rest.contains("REVISE") {
-            Some(ReviewDecision::Revise)
-        } else {
-            None
+        // Only the first word after the separator counts: `VERDICT: NOT APPROVED` must not approve.
+        let rest = u[pos + "VERDICT".len()..].trim_start_matches(|c: char| c.is_whitespace() || matches!(c, ':' | '：' | '*' | '`' | '-' | '='));
+        let word: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        match word.as_str() {
+            "APPROVE" | "APPROVED" => Some(ReviewDecision::Approve),
+            "REVISE" => Some(ReviewDecision::Revise),
+            _ => None,
         }
     })
 }
@@ -667,6 +667,16 @@ mod tests {
         assert_eq!(parse_review(t), Some(ReviewDecision::Approve));
         assert_eq!(parse_review("`verdict: revise`"), Some(ReviewDecision::Revise));
         assert_eq!(parse_review("沒有結論"), None);
+        assert_eq!(parse_review("**VERDICT**: APPROVE"), Some(ReviewDecision::Approve));
+        assert_eq!(parse_review("VERDICT：APPROVED"), Some(ReviewDecision::Approve));
+    }
+
+    #[test]
+    fn negated_or_unknown_verdicts_never_approve() {
+        assert_eq!(parse_review("VERDICT: NOT APPROVED"), None);
+        assert_eq!(parse_review("VERDICT: DISAPPROVE"), None);
+        assert_eq!(parse_review("VERDICT: APPROVE_WITH_CHANGES"), None);
+        assert_eq!(parse_review("VERDICT: REJECT, do not APPROVE"), None);
     }
 
     #[test]

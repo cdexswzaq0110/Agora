@@ -1,7 +1,7 @@
 # 0002 — CLI 設定檔的預設模型不一定在你的方案裡
 
 - **Date**: 2026-11-16
-- **Grade**: 已確認
+- **Grade**: 已確認（2026-12-14 更正：原因多半是 CLI 太舊，見文末）
 
 ## 發生了什麼
 
@@ -23,3 +23,11 @@ The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account
 - `model_not_found` 一律轉成可以照做的訊息，並把模型記到 `unsupported_models`，模型選單會標示「方案不支援」。
 - 被拒絕的模型名稱**從錯誤訊息解析**（`The '<name>' model…`），不能只依賴請求裡帶的參數。
 - 被拒絕的如果是 CLI 預設模型，就提示使用者到「設定 → 預設模型」選一個能用的。
+
+## 更正（2026-12-14）
+
+上面的結論「清單有但方案不能用」很可能是錯的。真正原因是 CLI 太舊：同樣是 codex-cli 0.147.0，2026-12-14 所有 6.x 都回「not supported when using Codex with a ChatGPT account」，`gpt-6-astra` 則明確回「requires a newer version of Codex」。升級到 0.177.4 後，6.3-astra、6.2-sol、6.2-astra、6.1-sol、6.1-terra 全部可用。
+
+- 模型被拒時，先比對 `codex --version` 和 `npm view @openai/codex version`。
+- 「需要較新版 Codex」不再記為不支援，訊息直接給升級指令。其他「不支援」仍會記錄，但訊息會先提示升級 CLI，再到設定清除紀錄。
+- 測試：`old_cli_errors_point_to_an_upgrade`。

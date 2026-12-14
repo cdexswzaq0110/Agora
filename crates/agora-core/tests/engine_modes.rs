@@ -85,6 +85,23 @@ async fn relay_revises_once_then_approves_and_is_only_inferred_without_verify() 
 }
 
 #[tokio::test]
+async fn v1_harness_builds_refuse_a_same_family_or_missing_reviewer() {
+    let e = engine("v1-family");
+    for (template, parts) in [
+        ("agora-claude-v1", vec![p("mock-claude"), p("mock-claude")]),
+        ("agora-gpt-v1", vec![p("mock-gpt")]),
+    ] {
+        let mut s = spec(&e, Mode::Relay, parts, "實作");
+        s.template = Some(template.into());
+        let err = e.start(s).await.unwrap_err().to_string();
+        assert!(err.contains("另一家模型審查"), "{template}: {err}");
+    }
+    let mut s = spec(&e, Mode::Relay, vec![p("mock-claude"), p("mock-gpt")], "實作");
+    s.template = Some("agora-claude-v1".into());
+    assert!(e.start(s).await.is_ok());
+}
+
+#[tokio::test]
 async fn relay_with_passing_verify_is_confirmed() {
     let e = engine("relay-verify");
     let mut s = spec(&e, Mode::Relay, vec![p("mock-gpt"), p("mock-claude")], "修 bug");

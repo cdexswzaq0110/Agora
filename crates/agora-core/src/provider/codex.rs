@@ -24,6 +24,7 @@ use super::{common_efforts, Health, ModelOption, Provider, ProviderEvent, Sink, 
 use crate::model::{now_ms, Access, Effort, Family, TokenUsage, ToolNote};
 use crate::quota::{from_codex_rate_limits, QuotaSnapshot};
 
+pub const UPGRADE_FIX: &str = "升級 Codex CLI：npm install -g @openai/codex@latest";
 pub const LOGIN_FIX: &str = "在終端機執行：codex login（選 Sign in with ChatGPT，不要用 API key）";
 
 #[derive(Clone, Debug)]
@@ -307,9 +308,16 @@ pub fn friendly_error(raw: &str, model: Option<&str>) -> (String, bool) {
         None => (raw.to_string(), String::new()),
     };
     let lower = msg.to_ascii_lowercase();
-    if code == "model_not_found" || lower.contains("model is not supported") || lower.contains("model_not_found") {
-        let m = model.unwrap_or("config.toml 預設模型");
-        return (format!("此模型（{m}）不支援你目前的 ChatGPT 方案：{msg}。請在模型選單換一個。"), true);
+    let m = model.unwrap_or("config.toml 預設模型");
+    // An old CLI cannot call new models. Upgrading fixes that, so never record the model as unsupported.
+    if lower.contains("newer version of codex") {
+        return (format!("此模型（{m}）需要較新版的 Codex CLI：{msg}。{UPGRADE_FIX}"), false);
+    }
+    if ["model_not_found", "model_not_in_accessible_catalog"].contains(&code.as_str())
+        || ["model is not supported", "model_not_found", "model_not_in_accessible_catalog"].iter().any(|k| lower.contains(k))
+    {
+        // On 2026-12-14 CLI 0.147 rejected every 6.x model this way and 0.177 served them all.
+        return (format!("此模型（{m}）不支援你目前的 ChatGPT 方案：{msg}。新模型被拒常是 CLI 太舊：請先{UPGRADE_FIX}，再到設定清除不支援紀錄；否則請在模型選單換一個。"), true);
     }
     if lower.contains("usage limit") || lower.contains("rate limit") {
         return (format!("Codex 已達使用上限：{msg}"), false);
@@ -645,6 +653,18 @@ mod tests {
         // The `-c` must come before the subcommand and turn off the feature that gates the
         // marketplace auto-upgrade (codex-rs/core-plugins manager.rs, rust-v0.147.0).
         assert_eq!(app_server_args(), ["-c", "features.plugins=false", "app-server"]);
+    }
+
+    #[test]
+    fn old_cli_errors_point_to_an_upgrade() {
+        // Recorded 2026-12-14 with codex-cli 0.147.0; 0.177.4 served these models.
+        let newer = r#"{"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The 'gpt-6-astra' model requires a newer version of Codex. Please upgrade to the latest app or CLI and try again."}}"#;
+        let (msg, unsupported) = friendly_error(newer, Some("gpt-6-astra"));
+        assert!(!unsupported, "an old CLI must not mark the model unsupported");
+        assert!(msg.contains("npm install -g @openai/codex@latest"), "{msg}");
+        let catalog = r#"{"error":{"message":"not in catalog","code":"model_not_in_accessible_catalog"}}"#;
+        let (msg, unsupported) = friendly_error(catalog, Some("gpt-6.3-astra"));
+        assert!(unsupported && msg.contains("CLI 太舊") && msg.contains("清除不支援紀錄"), "{msg}");
     }
 
     #[test]

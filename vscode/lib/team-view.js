@@ -2,7 +2,7 @@
 const vscode = require('vscode');
 const path = require('node:path');
 const {openTeam, input, advance} = require('./team');
-const {roles} = require('./harness');
+const {reviewStatus,roles} = require('./harness');
 
 function registerTeam(ctx, controller) {
   let run, working=false;
@@ -67,9 +67,11 @@ function registerTeam(ctx, controller) {
         const a=s.draft;
         await open(a.file);
         const items=a.result.options.map((o,i)=>({label:(i+1===a.result.recommend?'★ ':'')+o,description:'核准並繼續',choice:i+1}));
+        if(['failed','skipped'].includes(reviewStatus(a.result.review))) items.unshift({label:'重新執行獨立審查',description:'不重寫草稿',rereview:true});
         items.push({label:'退回修訂或變更語言'},{label:'增加角色交付物',extra:true});
         const pick=await ui.showQuickPick(items,{title:run.role.name+' · '+a.result.question,placeHolder:a.result.why,ignoreFocusOut:true});
         if(!pick) return;
+        if(pick.rereview) { await ui.withProgress({location:vscode.ProgressLocation.Notification,title:'Agora · 獨立審查'},()=>run.rereview()); continue; }
         if(pick.choice) { run.approve(pick.choice); continue; }
         const role=await ui.showQuickPick(roles.slice(0,s.approved.length+1).map(r=>({label:r.name,id:r.id})),{title:'從哪個角色重做？舊版會保留'});
         if(!role) return;

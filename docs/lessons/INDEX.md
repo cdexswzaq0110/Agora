@@ -5,7 +5,7 @@
 | # | 標題 | 失敗證據等級 | 改變了哪條規則 |
 |---|---|---|---|
 | 0001 | [Claude CLI 的錯誤會包成 `subtype: "success"` 的 result](0001-claude-is-error-hides-in-success-subtype.md) | 已確認 | `ClaudeStreamParser` 一律檢查 `is_error` |
-| 0002 | [CLI 設定檔的預設模型不一定在你的方案裡](0002-codex-configured-model-not-on-plan.md) | 已確認 | 被拒絕的模型要記下並標示，名稱從錯誤訊息解析 |
+| 0002 | [CLI 設定檔的預設模型不一定在你的方案裡](0002-codex-configured-model-not-on-plan.md) | 已確認（12-14 更正） | 被拒絕的模型要記下並標示，名稱從錯誤訊息解析；新模型被拒先升級 CLI |
 | 0003 | [JSON-RPC 的 `params` 是否必填，每個方法各自不同](0003-app-server-params-are-per-method.md) | 已確認 | `app_server_call` 改成逐方法帶 `params` |
 | 0004 | [作者寫的 `display` 會蓋掉 `hidden` 屬性](0004-hidden-attribute-vs-author-display.md) | 已確認 | 全域 `[hidden] { display: none !important }` |
 | 0005 | [頁面在背景時，`requestAnimationFrame` 不會觸發](0005-raf-does-not-fire-in-hidden-pages.md) | 候選（同症狀的確認原因見 0012）；v0.5 在瀏覽器面板量到 rAF 不觸發，已確認 | 重繪一律用 `nextFrame()`（rAF 加計時器備援），v0.5 起放在 `util.js` 共用 |

@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {AgoraClient} = require('./client');
-const {Harness,roles} = require('./harness');
+const {Harness,reviewStatus,roles} = require('./harness');
 
 function openTeam(folder, base, demo, progress, name='default') {
   if (!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+\/?$/.test(base)) throw Error('只接受本機伺服器');
@@ -51,6 +51,8 @@ async function terminal() {
     if (!s.idea) return console.log('PM · 誰遇到什麼問題？希望看到什麼改變？可輸入一句線索，或 @需求文件.md');
     if (s.draft) {
       console.log(fs.readFileSync(path.join(run.dir,s.draft.file),'utf8'));
+      const review=reviewStatus(s.draft.result.review);
+      if (['failed','skipped'].includes(review)) console.log('獨立審查'+(review==='failed'?'失敗':'未執行')+'，可輸入 /rereview 只重審不重寫');
       console.log('輸入方案編號核准並繼續，或 /revise 角色代號 修改意見');
     } else if (run.role?.id==='qa' && !s.build) {
       console.log('核准實作會建立初始快照或以 Git HEAD 為準。輸入 /build 本機驗證指令，建議 '+(suggested||'依專案指定'));
@@ -72,7 +74,8 @@ async function terminal() {
         const [cmd,id,...parts]=line.split(' ');
         const extra=cmd==='/add'?parts.shift():undefined;
         run.revise(id,parts.join(' '),extra);
-      } else if (!s.idea) {
+      } else if (line==='/rereview') await run.rereview();
+      else if (!s.idea) {
         s.idea=input(line).trim();
         if (!s.idea || s.idea.length>12000) { delete s.idea; throw Error('請輸入 1–12000 字需求'); }
         run.save({intake:true});
@@ -81,7 +84,7 @@ async function terminal() {
         run.approve(Number(line));
         if (run.role?.id!=='qa') await advance(run);
       } else if (line==='/next' || line.startsWith('/build ')) await advance(run,line.slice(7));
-      else console.log('可用 /status、/next、/ask、/pause、/pm、/decisions、/revise、/add、/build、/apply');
+      else console.log('可用 /status、/next、/ask、/pause、/pm、/decisions、/revise、/rereview、/add、/build、/apply');
     } finally { busy=false; show(); }
   }
   console.log('角色 · '+roles.map(r=>r.id).join(' '));
