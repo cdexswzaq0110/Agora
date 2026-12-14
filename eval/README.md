@@ -38,12 +38,14 @@
 | 組別 | 做法 |
 |---|---|
 | `claude` | **基準線**：直接 `claude -p`（可以編輯檔案、可以跑 python／pytest），一次呼叫 |
+| `codex` | **基準線**：直接 `codex exec`，一次呼叫；開跑前檢查 `codex login status` |
 | `fast` | Agora「小修改」：實作 → 驗證 → 另一家審查，最多修一次 |
 | `deliver` | Agora「交給 Agent 團隊」全自動：需求分析 → 切片設計 → 實作 → 驗證 → 逐條驗收 |
+| `full` | Agora「完整交付」全自動：方案與驗收條件 → 實作 → 驗證 → 逐條驗收 |
 | `oracle` | 套用參考解：評分器的上限，必須 100% |
 | `nop` | 什麼都不改：評分器的下限，必須 0% |
 
-`fast`、`deliver` 會另開一個只給評估用的 Agora 伺服器（獨立資料夾），不會出現在你平常的 Agora 裡。
+`fast`、`deliver`、`full` 會另開一個只給評估用的 Agora 伺服器（獨立資料夾），不會出現在你平常的 Agora 裡。`deliver`、`full` 都會自動核准，不會停下來等人。
 
 ## 指標
 
@@ -64,9 +66,9 @@ python eval/run.py validate
 cargo build -p agora-server
 ```
 ```powershell
-python eval/run.py run --arms claude,fast,deliver --k 3 --server target/debug/agora-server.exe
+python eval/run.py run --arms claude,codex,fast,deliver,full --k 3 --server target/debug/agora-server.exe
 ```
-- `--tasks a,b` 只跑某些題；`--demo` 用模擬模型只驗證流程；`--base http://127.0.0.1:4717` 改用已在跑的 Agora。
+- `--tasks a,b` 只跑某些題；`--demo` 不能跑 `claude` 或 `codex`，只用模擬模型驗證 Agora 流程；`--base http://127.0.0.1:4717` 改用已在跑的 Agora。
 - `--max-quota 90`：Claude 任一額度到這個百分比就停（Codex 不夠時 Agora 會自動改派給 Claude，所以看 Claude）。
 - `--out eval/results/<資料夾>`：接續沒跑完的評估，已有結果的次數會略過。
 
@@ -77,7 +79,9 @@ python eval/run.py report eval/results/<資料夾>
 
 ### 額度與登入
 
-- 開跑前會檢查 `claude auth status`，沒登入就不開始。在 Claude app 內建的終端機登入可能存不下來，請用一般 PowerShell 執行 `claude auth login`。
+- 選 `claude` 或 Agora 的組別時會檢查 `claude auth status`（Agora 的 Codex 失敗時會改派給 Claude）；選 `codex` 時檢查 `codex login status`。沒登入就不開始。
+- 在 Claude app 內建的終端機登入可能存不下來，請用一般 PowerShell 執行 `claude auth login`、`codex login`。
+- `codex` 組會略過 `~/.codex/config.toml`（和 Agora 一樣），只讀其中的 `[windows] sandbox`。
 - 從 Claude Code 對話裡執行也可以：執行器會拿掉 app 的環境變數（`CLAUDE*`、`ANTHROPIC*`）再啟動 `claude` 與 Agora。
 - 用量很大：在 Pro 方案上，一題小題的兩組（直接用 Claude Code＋小修改）就用掉 5 小時額度的一大段（2026-11-30 試跑：62% → 87%，含同一訂閱上其他對話的用量）。全部 108 次要分好幾個額度窗，用 `--out` 接續。
 

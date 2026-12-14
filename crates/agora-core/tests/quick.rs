@@ -113,6 +113,23 @@ async fn full_stops_for_approval_with_one_planner_then_builds() {
 }
 
 #[tokio::test]
+async fn full_with_auto_approve_runs_through_without_stopping() {
+    let e = engine("full-auto");
+    let repo = git_repo("full-auto-repo", &[]);
+    let mut q = req(&repo, Preset::Full, "[mock:write] 加一個匯出功能", Some("echo ok"));
+    q.auto_approve = Some(true);
+    let started = e.start_quick(q).await.unwrap();
+    assert!(started.notes.iter().any(|n| n.contains("全自動")), "{:?}", started.notes);
+    let r = wait_until(&e, &started.session.id, |r| r.status == Status::AwaitingApproval || !r.status.is_live()).await;
+    assert_eq!(r.status, Status::Done, "never waits at the gate: {:?}", r.error);
+    assert!(r.turns.iter().any(|t| t.role == Role::Builder));
+    // Fast has no gate; asking for auto approval there changes nothing.
+    let mut q = req(&repo, Preset::Fast, "[mock:write] 小修改", Some("echo ok"));
+    q.auto_approve = Some(true);
+    assert!(!e.start_quick(q).await.unwrap().notes.iter().any(|n| n.contains("全自動")));
+}
+
+#[tokio::test]
 async fn verify_command_is_detected_absent_given_or_blank() {
     let e = engine("verify");
     let repo = git_repo("verify-repo", &[("package.json", r#"{"scripts":{"test":"vitest run"}}"#)]);

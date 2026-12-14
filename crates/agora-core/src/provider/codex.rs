@@ -685,6 +685,28 @@ mod tests {
         assert!(p.finish(&RunResult::default()).unavailable);
     }
 
+    /// A whole real turn, recorded from `codex exec --json` 0.147.0 with Agora's write flags
+    /// (2026-12-10; user name removed). Breaks when the CLI changes what it prints.
+    #[test]
+    fn recorded_real_write_turn_is_read_end_to_end() {
+        let mut p = CodexJsonParser::new(None);
+        let mut tools = vec![];
+        for l in include_str!("../../tests/fixtures/cli/codex-0.147.0-write.jsonl").lines() {
+            for e in p.feed(l) {
+                if let ProviderEvent::Tool(t) = e {
+                    tools.push(t.name);
+                }
+            }
+        }
+        assert_eq!(tools.len(), 3, "two commands and one file change: {tools:?}");
+        let out = p.finish(&RunResult { exit_code: Some(0), ..Default::default() });
+        assert!(out.ok, "{:?}", out.error);
+        assert!(out.text.contains("hello.txt"), "{}", out.text);
+        assert!(!out.text.contains("我會先讀取"), "the last agent message, not the first");
+        let u = out.usage.expect("usage");
+        assert_eq!((u.cached_input_tokens, u.output_tokens), (72832, 503));
+    }
+
     #[test]
     fn successful_turn_uses_last_agent_message_and_usage() {
         let lines = [

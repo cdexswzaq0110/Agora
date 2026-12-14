@@ -19,7 +19,9 @@
 組別（arms）：
     claude   直接用 Claude Code（claude -p，可以編輯檔案、可以跑 python／pytest），一次呼叫
     fast     Agora「小修改」：實作 → 驗證 → 另一家審查，最多修一次
+    codex    直接用 Codex CLI（codex exec），一次呼叫
     deliver  Agora「交給 Agent 團隊」全自動：需求分析 → 切片設計 → 實作 → 驗證 → 逐條驗收
+    full     Agora「完整交付」全自動：方案與驗收條件 → 實作 → 驗證 → 逐條驗收
     oracle   套用參考解（評分器的上限，應該 100%）
     nop      什麼都不做（評分器的下限，應該 0%）
 """
@@ -34,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -45,8 +48,8 @@ RESULTS = ROOT / "results"
 WORK = Path(tempfile.gettempdir()) / "agora-eval"
 SCORER_TIMEOUT = 180
 POLL_S = 5
-AGORA_ARMS = ("fast", "deliver")
-MODEL_ARMS = ("claude",) + AGORA_ARMS
+AGORA_ARMS = ("fast", "deliver", "full")
+MODEL_ARMS = ("claude", "codex") + AGORA_ARMS
 ALL_ARMS = MODEL_ARMS + ("oracle", "nop")
 CLAIMED_OUTCOMES = ("approved", "verified")
 IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "_hidden")
@@ -286,10 +289,86 @@ def run_claude(task, workdir, request, limit_s):
     }
 
 
+def codex_windows_sandbox():
+    """Read Codex's optional Windows sandbox setting without changing its config."""
+    config = Path.home() / ".codex" / "config.toml"
+    try:
+        with config.open("rb") as f:
+            value = tomllib.load(f).get("windows", {}).get("sandbox")
+    except (OSError, tomllib.TOMLDecodeError, AttributeError):
+        return None
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def parse_codex_output(raw, returncode=0):
+    """Parse Codex's JSONL output into the fields used by the evaluator."""
+    messages, errors, usage = [], [], {}
+    steps = 0
+    lines = raw.decode("utf-8", "replace").splitlines() if isinstance(raw, bytes) else raw.splitlines()
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            errors.append(line.strip()[-400:])
+            continue
+        event_type = event.get("type")
+        if event_type == "item.completed":
+            item = event.get("item") or {}
+            if item.get("type") == "agent_message":
+                messages.append(item.get("text") or "")
+            elif item.get("type") == "command_execution":
+                steps += 1
+        elif event_type == "turn.completed":
+            usage = event.get("usage") or usage
+        elif event_type in ("turn.failed", "error"):
+            errors.append(str(event.get("error") or event.get("message") or event)[-400:])
+    summary = messages[-1] if messages else ""
+    failed = bool(errors) or returncode != 0 or not summary
+    return {
+        "status": "agent_error" if failed else "done",
+        "error": "; ".join(errors)[-400:] if failed else None,
+        "steps": steps,
+        # Codex's input_tokens already include the cached part (unlike Claude's).
+        "tokens_in": usage.get("input_tokens") or 0,
+        "tokens_out": usage.get("output_tokens") or 0,
+        "claimed": not failed,
+        "summary": summary[-600:],
+    }
+
+
+def run_codex(task, workdir, request, limit_s):
+    exe = shutil.which("codex")
+    if not exe:
+        return {"status": "agent_error", "error": "找不到 codex CLI", "calls": 1}
+    cmd = [exe, "exec", "--json", "--skip-git-repo-check", "--ephemeral", "-C", str(workdir),
+           "-s", "workspace-write"]
+    if os.name == "nt":
+        sandbox = codex_windows_sandbox()
+        if sandbox:
+            cmd += ["-c", f'windows.sandbox="{sandbox}"']
+    cmd += ["--ignore-user-config", "-"]
+    t0 = time.time()
+    p = subprocess.Popen(cmd, cwd=workdir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, env=clean_env())
+    try:
+        out, err = p.communicate(request.encode("utf-8"), timeout=limit_s)
+    except subprocess.TimeoutExpired:
+        kill_tree(p.pid)
+        p.communicate()
+        return {"status": "timeout", "wall_s": time.time() - t0, "calls": 1}
+    result = parse_codex_output(out, p.returncode)
+    if result["status"] == "agent_error" and not result["error"]:
+        result["error"] = (err or out).decode("utf-8", "replace").strip()[-400:] or f"exit {p.returncode}"
+    result.update(wall_s=time.time() - t0, calls=1)
+    return result
+
+
 def run_agora(base, arm, task, workdir, request, limit_s, label):
     body = {"path": str(workdir), "preset": arm, "prompt": request, "verify_command": task["verify"],
             "isolate": True, "title": label}
-    if arm == "deliver":
+    if arm in ("deliver", "full"):
         body["auto_approve"] = True
     t0 = time.time()
     try:
@@ -350,6 +429,9 @@ def run_once(args, server_base, task, arm, i, out_dir):
     if arm == "claude":
         r = run_claude(task, workdir, request, limit_s)
         code_dir = workdir
+    elif arm == "codex":
+        r = run_codex(task, workdir, request, limit_s)
+        code_dir = workdir
     elif arm in AGORA_ARMS:
         r = run_agora(server_base, arm, task, workdir, request, limit_s, f"eval {label}")
         code_dir = Path(r.pop("code_dir", workdir))
@@ -396,16 +478,34 @@ def claude_logged_in():
     return True, status.get("authMethod")
 
 
+def codex_logged_in():
+    exe = shutil.which("codex")
+    if not exe:
+        return False, "找不到 codex CLI"
+    try:
+        p = subprocess.run([exe, "login", "status"], capture_output=True, timeout=60, env=clean_env())
+    except Exception as e:
+        return False, f"無法執行 codex login status：{e}"
+    if p.returncode != 0:
+        return False, "Codex CLI 沒有登入（或登入已過期）：在終端機執行 codex login"
+    return True, None
+
+
 def cmd_run(args):
     tasks = load_tasks(args.tasks)
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     bad = [a for a in arms if a not in ALL_ARMS]
     if bad:
         sys.exit(f"不認得的組別：{', '.join(bad)}（可用：{', '.join(ALL_ARMS)}）")
-    if args.demo and "claude" in arms:
-        sys.exit("示範模式沒有模擬的 Claude Code；--demo 只能跑 fast、deliver、oracle、nop")
-    if not args.demo and any(a in MODEL_ARMS for a in arms):
+    if args.demo and any(a in ("claude", "codex") for a in arms):
+        sys.exit("示範模式沒有模擬的 Claude Code 或 Codex；--demo 只能跑 fast、deliver、full、oracle、nop")
+    # Agora's arms need Claude too (quota guard; a failed Codex turn moves to Claude).
+    if not args.demo and any(a in ("claude",) + AGORA_ARMS for a in arms):
         ok, why = claude_logged_in()
+        if not ok:
+            sys.exit(f"不開始：{why}")
+    if not args.demo and "codex" in arms:
+        ok, why = codex_logged_in()
         if not ok:
             sys.exit(f"不開始：{why}")
     out_dir = Path(args.out) if args.out else RESULTS / datetime.now().strftime("%Y%m%d-%H%M%S")

@@ -199,9 +199,10 @@ impl Engine {
         let mut spec = quick::spec_for(preset, &project.id, &req.prompt, builder, reviewer, verify_command.clone(), req.isolate.unwrap_or(true));
         spec.title = req.title.clone();
         spec.maintenance = req.maintenance.clone();
-        if req.auto_approve == Some(true) && preset == Preset::Deliver {
+        // Unattended runs (the end-to-end eval) need it for 完整交付 too, or it waits at the gate.
+        if req.auto_approve == Some(true) && matches!(preset, Preset::Deliver | Preset::Full) {
             spec.auto_approve = true;
-            notes.push("全自動：需求分析與設計完成後不停下來等你核准，直接實作。".into());
+            notes.push(if preset == Preset::Deliver { "全自動：需求分析與設計完成後不停下來等你核准，直接實作。" } else { "全自動：方案完成後不停下來等你核准，直接實作。" }.into());
         }
         // Maintenance sessions are started by the engine itself (`start_maintenance`).
         let session = if spec.maintenance.is_some() { self.start_session(spec).await? } else { self.start(spec).await? };

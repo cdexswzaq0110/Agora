@@ -59,12 +59,28 @@ cargo run -p agora-core --example review_bench -- --providers claude,codex
 cargo run -p agora-core --example review_bench -- --providers claude,codex --cases bench/review-defects/hard --runs 3
 ```
 
+## 真實 CLI 輸出（2026-12-10）
+
+模擬提供者只證明管線接得通；這類系統最容易壞的是解析 CLI 的真實輸出。所以補了兩層：
+
+| | 位置 | 什麼時候跑 | 抓得到什麼 |
+|---|---|---|---|
+| 錄下來的真實輸出 | `tests/fixtures/cli/claude-2.1.252-write.jsonl`、`codex-0.147.0-write.jsonl`；測試是兩個 provider 裡的 `recorded_real_write_turn_is_read_end_to_end` | 每次 `cargo test` | 解析器改壞了：文字、工具、額度事件、用量、最後的回覆 |
+| 真機冒煙測試 | `tests/cli_smoke.rs`，預設略過 | CLI 升級後手動跑 | CLI 改了輸出格式：一次寫檔、一次規格審查，審查的回覆要能通過 `review::parse_spec_review` |
+
+```powershell
+cargo test -p agora-core --test cli_smoke -- --ignored --nocapture
+```
+
+- 兩家各 2 次呼叫，約 1 分鐘。2026-12-10：Claude 2.1.252、Codex 0.147.0 都通過。
+- 冒煙測試失敗、但錄下來的測試通過，代表 CLI 改了輸出：照下面的方式重錄，再修解析器。
+- 重錄：用和 Agora 一樣的參數（`claude.rs`、`codex.rs` 的 `build_args`）跑一個小任務，把輸出存成 `<cli>-<版本>-write.jsonl`。存之前把使用者名稱換掉，並清空 `system/init` 裡這台電腦的 skill、指令清單。
+
 ## 還沒驗證
 
-- Claude CLI 的實機執行和 `rate_limit_event` 的實際內容（登入已過期）。
 - 真實手機透過區網或 Tailscale 配對、QR 掃描、PWA 安裝、手機語音輸入。
 - 系統匣選單的點擊、原生通知是否真的出現。
-- NSIS 安裝檔。
+- NSIS 安裝檔的互動安裝畫面（靜默安裝 `/S` 每次更新都有用到）。
 
 ## 手動測試建議
 

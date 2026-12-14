@@ -422,6 +422,26 @@ mod tests {
         (p, evs, None)
     }
 
+    /// A whole real turn, recorded from `claude -p` 2.1.252 with Agora's write flags (2026-12-10;
+    /// user name and machine-specific lists removed). Hand-written lines only prove the shapes we
+    /// expected; this one breaks when the CLI changes what it prints. Re-record when it does
+    /// (docs/tech/13-testing.md).
+    #[test]
+    fn recorded_real_write_turn_is_read_end_to_end() {
+        let lines: Vec<&str> = include_str!("../../tests/fixtures/cli/claude-2.1.252-write.jsonl").lines().collect();
+        let (p, evs, abort) = feed_all(&lines);
+        assert!(abort.is_none(), "{abort:?}");
+        let tools: Vec<&str> = evs.iter().filter_map(|e| if let ProviderEvent::Tool(t) = e { Some(t.name.as_str()) } else { None }).collect();
+        assert_eq!(tools, ["Read", "Write"]);
+        assert!(evs.iter().any(|e| matches!(e, ProviderEvent::Quota(_))), "rate_limit_event");
+        assert!(evs.iter().any(|e| matches!(e, ProviderEvent::Delta(_))), "streamed text");
+        let out = p.finish(&RunResult { exit_code: Some(0), ..Default::default() });
+        assert!(out.ok, "{:?}", out.error);
+        assert!(out.text.contains("hello.txt"), "{}", out.text);
+        let u = out.usage.expect("usage");
+        assert!(u.input_tokens > 0 && u.output_tokens > 0);
+    }
+
     #[test]
     fn streams_text_tools_quota_and_final_result() {
         let lines = [
