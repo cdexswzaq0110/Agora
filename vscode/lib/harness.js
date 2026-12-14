@@ -22,6 +22,11 @@ const REQUIRED = ['arch','sd','dba','final'];
 const OPTIONAL = ['qa'];
 const REVIEWED = [...REQUIRED, ...OPTIONAL];
 const LIMIT = 36, MAX_PROMPT = 40000, CONVERGE = 3;
+// Reviewed drafts are asked to stay under DRAFT_CHARS so the reviewer reads them whole (REVIEW_CHARS).
+const DRAFT_CHARS = 12000, REVIEW_CHARS = 18000;
+// A blocking objection must quote the draft or an approved document; otherwise it cannot block.
+const RUBRIC = 'high 必須同時符合：(1) 照草稿實作會產生錯誤結果、資料遺失或安全漏洞，或違反需求與已核准決策；(2) evidence 逐字引用草稿或上游文件原文。' +
+  '缺細節、可以更完善、效能優化、未被要求的強化機制，以及屬於後續角色（SD、DBA、Dev、QA）負責的細節，最多 medium。缺 evidence 的 high 會自動降為 medium。';
 const SEVERITY = {high:'high', medium:'medium', low:'low', critical:'high', blocker:'high', major:'medium', minor:'low'};
 // Reviews written before statuses existed carried objections, skipped or error.
 const reviewStatus = r => !r ? 'none' : r.status ||
@@ -291,7 +296,8 @@ class Harness {
     if (!role || this.state.draft || this.state.active) throw Error('目前不能產生新草稿');
     if (role.id==='qa' && !this.state.build) throw Error('請先完成隔離實作和審查');
     const fields = role.id==='sd' ? [...keys,'budget','noBudgetReason'] : keys;
-    const head = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${decisions.instructions(role)}\n${shape} 欄位 ${fields.join(',')},decisionKey,dependsOn。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n` +
+    const size = REVIEWED.includes(role.id) ? `outputs 合計控制在 ${DRAFT_CHARS} 字內，只寫本階段的決定與實作者需要的細節，不重述上游文件，不加需求沒要求的機制。` : '';
+    const head = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${decisions.instructions(role)}\n${shape} 欄位 ${fields.join(',')},decisionKey,dependsOn。工程師版，使用繁體中文，寫具體檔案與驗收方法。${size}QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n` +
       [roleSkill(role.id), role.id==='dev' ? karpathy() : '', this.graph(role.id)].filter(Boolean).map(s=>s+'\n').join('');
     // Leave room for one validation-failure note on the retry.
     return head + this.context(Math.min(28000, MAX_PROMPT - head.length - 1000));
@@ -346,12 +352,19 @@ class Harness {
       this.save({review: role.id, result: result.review});
       return;
     }
-    const draft = JSON.stringify(result.outputs);
-    const shown = draft.length > 14000 ? draft.slice(0, 14000) + '[草稿節錄，其餘略]' : draft;
+    // The top-level diagram is part of the draft; without it the reviewer reports it missing.
+    const draft = JSON.stringify(result.diagram ? {diagram: result.diagram, ...result.outputs} : result.outputs);
+    const cut = draft.length > REVIEW_CHARS;
+    const shown = cut ? draft.slice(0, REVIEW_CHARS) + '[草稿節錄，其餘略]' : draft;
+    // A revision is checked against the objections that blocked it, so each round cannot move the goalposts.
+    const prior = s.prior?.[role.id] || [];
     const head = `[agora-review]\n${safety} 你是獨立審查者，只讀，不改檔。找出這份 ${role.name} 草稿與需求或已核准文件矛盾、或會讓實作出錯的地方，不評論文風。` +
       (role.id === 'qa' ? '特別核對驗收條件是否都有測試、實作差異與測試結果是否相符、有無未覆蓋的需求。' : '') +
-      '僅回 JSON {"objections":[{"severity":"high|medium|low","output":"交付物名稱","claim":"問題","evidence":"依據"}]}，沒有就回 {"objections":[]}。high 只用於照做會出錯或違反已核准決策。\n' +
-      `草稿 ${shown}\n摘要 ${result.summary}\n`;
+      '僅回 JSON {"objections":[{"severity":"high|medium|low","output":"交付物名稱","claim":"問題","evidence":"依據"}]}，沒有就回 {"objections":[]}。' + RUBRIC +
+      (cut ? '草稿超過篇幅只給節錄，節錄外的內容不得當作缺漏。' : '') +
+      (prior.length ? '這是修訂稿。上輪高嚴重度異議：' + prior.map((c, i) => `(${i + 1}) ${c}`).join(' ') +
+        ' 已解決的不再列；仍未解決的照列 high。新的 high 只限本次修訂引入的錯誤，或會造成資料遺失、安全漏洞的問題；其他上輪就存在的問題最多 medium。' : '') +
+      `\n草稿 ${shown}\n摘要 ${result.summary}\n`;
     let member = {};
     try {
       // An unavailable reviewer must not discard the draft the lead already paid for.
@@ -366,7 +379,11 @@ class Harness {
       const all = list.map((o, i) => {
         const severity = SEVERITY[String(o?.severity ?? '').trim().toLowerCase()];
         if (!severity || typeof o.claim !== 'string' || !o.claim.trim()) throw Error('第 '+(i+1)+' 項異議的 severity 或 claim 不合法');
-        return {severity, output: String(o.output || '整體'), claim: o.claim.trim(), evidence: String(o.evidence || '')};
+        const evidence = String(o.evidence || '').trim();
+        // A blocking objection without quoted evidence cannot be checked, so it cannot block.
+        if (severity === 'high' && evidence.length < 4)
+          return {severity: 'medium', output: String(o.output || '整體'), claim: '（缺依據，由 high 降為 medium）' + o.claim.trim(), evidence};
+        return {severity, output: String(o.output || '整體'), claim: o.claim.trim(), evidence};
       });
       const rank = {high:0, medium:1, low:2};
       all.sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -467,6 +484,7 @@ class Harness {
     s.approved.push({...a,decision,hash:hash(signed)});
     delete s.draft;
     if (s.rounds) delete s.rounds[a.id];
+    if (s.prior) delete s.prior[a.id];
     this.save({approved:a.file,decision,hash:hash(signed)});
     if (a.resolution && a.resolution.kind!=='ask') return;
     try {
@@ -492,7 +510,11 @@ class Harness {
     if (s.draft) stale.push(s.draft);
     // Count consecutive blocked rounds of this role; reopening an earlier role starts every later count over.
     const prev = s.rounds?.[id] || 0;
-    s.rounds = Object.fromEntries(Object.entries(s.rounds||{}).filter(([k])=>roles.findIndex(r=>r.id===k)<at));
+    const earlier = ([k])=>roles.findIndex(r=>r.id===k)<at;
+    const highs = blocked ? (s.draft.result.review?.objections||[]).filter(o=>o.severity==='high').map(o=>o.output+' · '+o.claim) : [];
+    s.rounds = Object.fromEntries(Object.entries(s.rounds||{}).filter(earlier));
+    s.prior = Object.fromEntries(Object.entries(s.prior||{}).filter(earlier));
+    if (highs.length) s.prior[id] = highs;
     if (blocked) {
       s.rounds[id] = prev + 1;
       message += '\n修訂原則：逐項說明每個高嚴重度異議如何處理；優先刪減機制或縮小範圍，不新增未要求的機制。';

@@ -31,3 +31,4 @@
 | 0025 | [Graphify 沒有金鑰時會自己呼叫 claude CLI](0025-graphify-called-claude-silently.md) | 已確認 | 外部工具清空環境並明確關閉模型後端，以報告的 token 數驗收 |
 | 0026 | [Windows cmd 把多行提示截在第一行，量出假的 95% 節省](0026-cmd-cut-multiline-prompt.md) | 已確認 | 多行提示走標準輸入；先確認樣本完成任務再算節省 |
 | 0027 | [每輪修訂都換一批高嚴重度異議，Architect 修了 6 次仍不收斂](0027-revisions-did-not-converge.md) | 已確認 | 連續被擋 3 輪就改修上游、縮小範圍，修訂優先刪減機制 |
+| 0028 | [審查標準校準：high 要附原文、複審對照上一輪](0028-review-standard-calibration.md) | 已確認 | high 需逐字依據；修訂稿對照上一輪 high 審；圖一起送審 |

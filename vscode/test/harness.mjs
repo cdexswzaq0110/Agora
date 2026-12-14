@@ -150,7 +150,7 @@ try {
       await stub.crossReview(result);
       return result;
     };
-    const one=(severity,claim='缺唯一鍵')=>({severity,output:'ERD',claim});
+    const one=(severity,claim='缺唯一鍵')=>({severity,output:'ERD',claim,evidence:'ERD：orders(order_id)'});
     let r=await review('說明如下 '+JSON.stringify({objections:[one('high')]}));
     assert.equal(r.blocked,true,'a high objection blocks approval until the engineer revises');
     // A 13th objection that is high must survive the display limit and still block.
@@ -161,6 +161,16 @@ try {
     assert.equal(r.review.status,'blocked','severity is case-insensitive');
     r=await review(JSON.stringify({objections:[one('urgent')]}));
     assert.equal(r.review.status,'failed','an unknown severity fails the review instead of becoming medium');
+    // A high objection without quoted evidence cannot block; it is kept as medium and marked.
+    r=await review(JSON.stringify({objections:[{severity:'high',output:'ERD',claim:'可能有競態'}]}));
+    assert.deepEqual([r.review.status,r.review.objections[0].severity],['passed','medium']);
+    assert.match(r.review.objections[0].claim,/缺依據/);
+    let asked='';
+    stub.call=async(label,prompt)=>{asked=prompt;return {turns:[{text:'{"objections":[]}'}]};};
+    await stub.crossReview({outputs:{},summary:'s',diagram:'sequenceDiagram\n A->>B: refund'});
+    assert.match(asked,/逐字引用/,'the reviewer gets the severity rubric');
+    assert.match(asked,/A->>B: refund/,'the reviewer sees the top-level diagram');
+    assert.doesNotMatch(asked,/上輪高嚴重度異議/,'a first draft has no prior objections');
     stub.call=async()=>{throw Error('reviewer down');};
     r={outputs:{},summary:'s',blocked:false};
     await stub.crossReview(r);
@@ -188,7 +198,8 @@ try {
       // Repeated blocked rounds of one role point the engineer upstream instead of a fourth revision.
       const saved=JSON.stringify(stub.state), notes=[];
       stub.progress=m=>notes.push(m);
-      const blockedArch=()=>({id:'arch',file:'x.md',inputs:[],hash:'h',result:{blocked:true,options:['a'],review:{status:'blocked'}}});
+      const blockedArch=()=>({id:'arch',file:'x.md',inputs:[],hash:'h',result:{blocked:true,options:['a'],
+        review:{status:'blocked',objections:[{severity:'high',output:'ERD',claim:'缺唯一鍵'},{severity:'low',output:'ERD',claim:'命名'}]}}});
       stub.state.approved=Array(4).fill({id:'p'});
       for (let i=1;i<=3;i++) {
         stub.state.draft=blockedArch();
@@ -196,13 +207,20 @@ try {
         stub.revise('arch','異議 '+i);
         assert.equal(stub.state.rounds.arch,i);
         assert.match(stub.state.feedback.at(-1),/優先刪減機制或縮小範圍/);
+        assert.deepEqual(stub.state.prior.arch,['ERD · 缺唯一鍵'],'only the blocking objections carry over');
       }
+      // The revised draft is reviewed against the objections that blocked it.
+      let asked='';
+      stub.call=async(label,prompt)=>{asked=prompt;return {turns:[{text:'{"objections":[]}'}]};};
+      await stub.crossReview({outputs:{},summary:'s'});
+      assert.match(asked,/上輪高嚴重度異議：\(1\) ERD · 缺唯一鍵/);
       stub.state.draft=blockedArch();
       assert.match(stub.converge(),/已修訂 3 次.*\/revise sa/);
       assert.ok(notes.some(n=>/revise sa/.test(n)));
       stub.state.draft=blockedArch();
       stub.revise('sa','縮小範圍');
       assert.deepEqual(stub.state.rounds,{},'reopening upstream starts the count over');
+      assert.deepEqual(stub.state.prior,{},'and forgets the downstream objections');
       stub.state.draft={...blockedArch(),result:{blocked:false,options:['a']}};
       assert.equal(stub.converge(),'','an unblocked draft needs no hint');
       Object.assign(stub.state,JSON.parse(saved));

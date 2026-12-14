@@ -56,3 +56,9 @@
 - Claude 主責沒有跑完 11 站，實作、QA、DevOps、final 沒有真實資料。
 - OmniRoute 只驗證安裝與版本，沒有連接任何供應商，因為需要你自己的帳號與金鑰。
 - Ponytail 的 −40.9% 只有一個題目、n=3。
+
+## 2026-12-15 補充：審查標準校準
+
+依教訓 0028 改了審查規則：high 要逐字引用原文、缺依據自動降為 medium，修訂稿對照上一輪 high 審，受審草稿限 12,000 字，審查者看 18,000 字，頂層圖一起送審。
+
+接續卡住的 Claude 主責紀錄，只重跑 Architect 3 輪（Opus 撰寫、gpt-6.2-sol 審查）：high 由校準前的 3 個降到 1、1、2 個，上一輪的 high 每次都確認已解決；剩下的 high 都是修訂新加的機制帶來的。Architect 仍未通過。花了 3 次 GPT 審查，GPT 每週額度從 92% 到 93%。原始資料在 `eval/results/v1-real/arch-recheck-claude-1.json`、`-2.json`（不進版控）。
