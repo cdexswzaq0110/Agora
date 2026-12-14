@@ -283,13 +283,14 @@ impl Runner {
             self.set_phase("修訂實作").await;
             round = self.next_round().await;
             let mut revision = builder.clone();
-            if self.spec.template.as_deref() == Some("agora-gpt-v1") && revision.model.as_deref() == Some("gpt-6.2-sol") {
+            // The V1 builder is always the lead's tier-2 model; its one revision runs at high effort.
+            if crate::team::is_v1_harness(self.spec.template.as_deref()) && revision.model.is_some() && revision.effort.is_none() {
                 let supported = self.engine.provider(&revision.provider)
                     .map(|p| crate::provider::supported_efforts(&p.models(), revision.model.as_deref()))
                     .unwrap_or_default();
                 if supported.contains(&Effort::High) {
                     revision.effort = Some(Effort::High);
-                    self.note(NoteLevel::Info, "驗證或審查未通過，改用 6.2 Sol high 修訂一次。".into()).await;
+                    self.note(NoteLevel::Info, format!("驗證或審查未通過，改用 {} high 修訂一次。", revision.model.as_deref().unwrap_or_default())).await;
                 }
             }
             last_build = self

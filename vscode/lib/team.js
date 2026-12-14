@@ -33,8 +33,13 @@ async function terminal() {
   const args = process.argv.slice(2);
   const demo=args.includes('--demo');
   const [folder, name] = args.filter(a=>!a.startsWith('--'));
-  if (!folder) throw Error('用法 node vscode/lib/team.js <目標專案資料夾> [流程名稱] [--demo]');
+  const lead = args.find(a=>a.startsWith('--lead='))?.slice(7);
+  if (!folder) throw Error('用法 node vscode/lib/team.js <目標專案資料夾> [流程名稱] [--demo] [--lead=gpt|claude] [--fallback]');
   const run = openTeam(folder,process.env.AGORA_URL || (demo?'http://127.0.0.1:4799':'http://127.0.0.1:4717'),demo,console.log,name);
+  // A new run takes the requested lead (GPT by default); an existing run keeps its own.
+  if (!run.state.project) run.setLead(lead || 'gpt');
+  else if (lead && lead!==run.lead) throw Error('此流程由 '+run.lead+' 主責，換主責請另開流程名稱');
+  if (args.includes('--fallback')) run.state.fallback = true;
   const suggested = await run.connect(demo);
   const s = run.state;
   const rl = require('node:readline').createInterface({input:process.stdin,output:process.stdout});

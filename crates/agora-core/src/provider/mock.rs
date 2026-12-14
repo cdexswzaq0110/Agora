@@ -171,6 +171,10 @@ impl MockProvider {
     }
 
     fn answer(&self, prompt: &str) -> String {
+        // V1 cross-review of a design draft: the mock reviewer has no objection.
+        if prompt.contains("[agora-review]") {
+            return r#"{"objections":[]}"#.into();
+        }
         if let Some(id) = prompt.split("[agora-role=").nth(1).and_then(|s| s.split(']').next()) {
             let roles: Vec<serde_json::Value> = serde_json::from_str(crate::team::V1_ROLES).unwrap();
             if let Some(role) = roles.iter().find(|r| r["id"] == id) {

@@ -213,7 +213,7 @@ impl Runner {
         }
         let TurnPlan { participant, role, round, ask, access, team_roles, skills } = plan;
         // V1 requires independent review and must never fall back to direct writes.
-        let harness = self.spec.template.as_deref() == Some("agora-gpt-v1");
+        let harness = crate::team::is_v1_harness(self.spec.template.as_deref());
         if harness && access == Access::Write
             && !matches!(self.ctl.record.lock().await.workspace.as_ref().map(|w| &w.kind), Some(WorkspaceKind::Worktree))
         {
@@ -646,8 +646,8 @@ impl Runner {
                 Err(e) => (None, (NoteLevel::Warn, format!("無法建立隔離工作區（{e:#}），改為直接修改程式庫資料夾。"))),
             }
         };
-        let note = if ws.is_none() && self.spec.template.as_deref() == Some("agora-gpt-v1") {
-            (NoteLevel::Guard, "隔離工作區不可用，GPT 團隊禁止直接寫入。".to_string())
+        let note = if ws.is_none() && crate::team::is_v1_harness(self.spec.template.as_deref()) {
+            (NoteLevel::Guard, "隔離工作區不可用，V1 團隊禁止直接寫入。".to_string())
         } else { note };
         let ws = ws.unwrap_or(Workspace {
             kind: WorkspaceKind::Direct,

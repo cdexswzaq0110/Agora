@@ -19,7 +19,18 @@ for(const url of ['http://127.0.0.1','https://host.local/','https://example.com/
 const info = {id:'codex', models:[{id:'gpt-6.2-sol',efforts:['high']}],unsupported_models:[]};
 assert.equal(route(info,1).model,'gpt-6.2-sol');
 assert.equal(route(info,2,true).effort,'high');
-assert.throws(()=>route(info,3));
+assert.throws(()=>route(info,3),/--fallback/);
+const downgraded=route(info,3,false,true);
+assert.deepEqual([downgraded.model,downgraded.effort],['gpt-6.2-sol','high']);
+assert.match(downgraded.note,/經同意/);
+assert.equal(JSON.stringify(downgraded).includes('note'),false,'the note never reaches the server');
+const old={id:'codex',models:[{id:'gpt-5.6-sol',efforts:['high']}],unsupported_models:[]};
+assert.throws(()=>route(old,2));
+assert.equal(route(old,2,false,true).model,'gpt-5.6-sol');
+const sonnet={id:'claude',models:[{id:'sonnet'},{id:'opus',efforts:['high']}],unsupported_models:[]};
+assert.equal(route(sonnet,1).model,'sonnet');
+assert.deepEqual([route(sonnet,3).model,route(sonnet,3).effort],['opus','high']);
+assert.equal(route({...sonnet,unsupported_models:['sonnet']},1).model,'opus');
 assert.throws(()=>validate(roles[0],'{"outputs":{"PRD":"TODO"}}'));
 assert.equal(roles.filter(r=>r.level===3).length,2);
 
@@ -49,11 +60,11 @@ function testDesign(sd) {
     assert.throws(()=>check({outputs:{...outputs,[key]:outputs[key].replace('```mermaid','')}}),/Mermaid/);
 }
 
-for (const scenario of ['journey','ui']) {
+for (const scenario of ['journey','ui','claude']) {
 const root=mkdtempSync(join(tmpdir(),'agora-v1-'));
 const folder=join(root,'orders');
 mkdirSync(folder);
-const port=Number(process.env.AGORA_TEST_PORT || 4799)+(scenario==='ui'?1:0);
+const port=Number(process.env.AGORA_TEST_PORT || 4799)+['journey','ui','claude'].indexOf(scenario);
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(path|pathext|systemroot|windir|temp|tmp|home|userprofile|localappdata|appdata|comspec)$/i.test(k)));
 const server=spawn(resolve('target/debug/agora-server'+(process.platform==='win32'?'.exe':'')),['--demo','--port',String(port),'--data',join(root,'data')],{windowsHide:true,env,stdio:['ignore','ignore','inherit']});
 const api=new AgoraClient('http://127.0.0.1:'+port);
@@ -64,6 +75,46 @@ try {
     await delay(200);
   }
   const run=new Harness(api,folder,join(root,'history'),console.log);
+  if (scenario==='claude') {
+    assert.equal(run.lead,'gpt','runs written before the Claude-led version stay GPT-led');
+    run.setLead('claude');
+    assert.throws(()=>run.setLead('gpt'),/另開流程/);
+    await run.connect(true);
+    assert.deepEqual([run.leader.id,run.reviewer.id],['mock-claude','mock-gpt']);
+    run.state.idea='訂單取消逾時，不重複退款';
+    while(run.role) {
+      if(run.role.id==='qa') await run.build('git status --short');
+      await run.draft();
+      run.approve(1);
+    }
+    for (const a of run.state.approved) {
+      const rec=await api.session(a.session);
+      assert.equal(rec.spec.template,'agora-claude-v1');
+      assert.equal(rec.turns.at(-1).provider,'mock-claude',a.id+' is drafted by the lead');
+      const doc=readFileSync(join(run.dir,a.file),'utf8');
+      assert.equal(doc.includes('獨立審查 · 模擬 GPT'),['arch','sd','dba','final'].includes(a.id),a.id+' cross-review');
+    }
+    const reviews=run.state.history.filter(h=>h.review).map(h=>h.review);
+    assert.deepEqual(reviews,['arch','sd','dba','final']);
+    const impl=await api.session(run.state.build.session);
+    assert.equal(impl.turns.find(t=>t.role!=='reviewer').provider,'mock-claude');
+    assert.ok(impl.turns.some(t=>t.role==='reviewer' && t.provider==='mock-gpt'),'GPT reviews the Claude build');
+    assert.ok(run.state.calls<=36);
+    const stub=new Harness(null,folder,join(root,'stub'));
+    Object.assign(stub,{api:{},reviewer:{id:'mock-gpt',name:'R',mock:true},context:()=>''});
+    stub.state.approved=Array(4).fill({});
+    assert.equal(stub.role.id,'arch');
+    stub.call=async()=>({turns:[{text:'說明如下 {"objections":[{"severity":"high","output":"ERD","claim":"缺唯一鍵"}]}'}]});
+    const flagged={outputs:{},summary:'s',blocked:false};
+    await stub.crossReview(flagged);
+    assert.equal(flagged.blocked,true,'a high objection blocks approval until the engineer revises');
+    stub.state.calls=33;
+    const late={outputs:{},summary:'s'};
+    await stub.crossReview(late);
+    assert.match(late.review.skipped,/保留給實作與終審/);
+    console.log('PASS · Claude-led: drafts by Claude, cross-review of arch/sd/dba/final and the build by GPT, calls',run.state.calls);
+    continue;
+  }
   await assert.rejects(run.connect(false));
   await run.connect(true);
   assert.equal(run.gpt.mock && run.claude.mock,true);

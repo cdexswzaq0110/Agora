@@ -26,6 +26,8 @@ const reject=(args,pattern)=>invoke('codex',args,pattern);
 reject(['start','--project','.'],/示範不可/);
 const first=codex('start');
 assert.equal(first.next,'interview');
+assert.deepEqual([first.lead,first.reviewer],['gpt','claude']);
+invoke('claude',['start','--lead','claude'],/另開流程/);
 assert.equal(claude('start').records,first.records);
 const dir=first.records;
 const log=()=>JSON.parse(readFileSync(join(dir,'run.json'),'utf8'));
@@ -48,7 +50,7 @@ const draft={decisionKey:'orders.cancel.timeout',summary:'逾時先查原單，�
   outputs:{PRD:'逾時查原單，成功退款最多一次',Persona:'需要確認退款進度的買家', 'User Flow':'取消後斷線，再次開啟查詢結果',
     Backlog:'先補查詢，再提供人工覆核',Roadmap:'先做單筆取消再做批次對帳'}};
 writeFileSync(reply,JSON.stringify(draft));
-invoke('claude',['submit',pm.revision],/Codex/);
+invoke('claude',['submit',pm.revision],/主責的主機/);
 const submitted=codex('submit',pm.revision);
 assert.equal(submitted.calls,0);
 assert.equal(claude('start').draft.file,submitted.draft.file);
@@ -72,6 +74,25 @@ reject(['submit',codex('brief').revision],/delegate/);
 reject(['build','git status --short'],/Dev/);
 reject(['apply','anything'],/核對/);
 console.log('PASS · native interview, Codex draft, Claude resume, revision and approval gates');
+
+// The same commands from Claude Code start a Claude-led run: Claude submits, Codex may only follow.
+const other=['--demo','--name',name+'-claude'];
+const host=(h,args,error)=>{
+  const res=spawnSync(process.execPath,['.agora/agent.cjs',h,...args,...other],{encoding:'utf8',windowsHide:true,timeout:60000});
+  if (error) { assert.equal(res.status,1); assert.match(res.stderr,error); return; }
+  assert.equal(res.status,0,h+' '+args[0]+' · '+res.stderr);
+  return JSON.parse(res.stdout);
+};
+const led=host('claude',['start']);
+assert.deepEqual([led.lead,led.reviewer],['claude','gpt']);
+writeFileSync(join(led.records,'intake.md'),idea);
+host('claude',['intake']);
+const brief=host('claude',['brief']);
+writeFileSync(join(led.records,'reply.json'),JSON.stringify(draft));
+host('codex',['submit',brief.revision],/主責的主機提交（claude）/);
+host('claude',['submit',brief.revision]);
+assert.equal(JSON.parse(readFileSync(join(led.records,'run.json'),'utf8')).draft.author,'native-claude');
+console.log('PASS · Claude-led native run: Claude submits, Codex is refused, lead fixed per run');
 for (const role of ['plan','ux','sa','arch','sd','dba','dev','qa','ops','final']) {
   if (role==='qa') {
     reject(['brief'],/實作/);

@@ -10,7 +10,7 @@ function registerTeam(ctx, controller) {
   const command=(id,fn)=>ctx.subscriptions.push(vscode.commands.registerCommand('agora.'+id,async()=>{
     try {
       if (!vscode.workspace.isTrusted) throw Error('請先確認工作區可信任');
-      if (id!=='team' && !run) throw Error('請先開啟 GPT 團隊');
+      if (id!=='team' && !run) throw Error('請先開啟 Agora 團隊');
       await fn();
     } catch(e) { ui.showErrorMessage('Agora · '+e.message); }
   }));
@@ -32,10 +32,14 @@ function registerTeam(ctx, controller) {
       const base=controller.client.base;
       const name=await ui.showInputBox({prompt:'流程名稱 · 同名接續，換名稱開新需求',value:'default'});
       if(!name) return;
-      const demo=await ui.showQuickPick(['全程模擬','GPT 主責，Claude 審查（使用訂閱額度）'],{title:'確認模式與本機伺服器 '+base});
-      if(!demo) return;
-      run=openTeam(folder,base,demo==='全程模擬',note,name);
-      const suggested=await run.connect(demo==='全程模擬');
+      const modes=[{label:'全程模擬',demo:true},{label:'GPT 主責，Claude 審查（使用訂閱額度）',lead:'gpt'},
+        {label:'Claude 主責，GPT 審查（使用訂閱額度）',lead:'claude'}];
+      const mode=await ui.showQuickPick(modes,{title:'確認模式與本機伺服器 '+base+' · 既有流程沿用原本的主責'});
+      if(!mode) return;
+      run=openTeam(folder,base,!!mode.demo,note,name);
+      if(!run.state.project) run.setLead(mode.lead||'gpt');
+      else if(mode.lead && mode.lead!==run.lead) throw Error('此流程由 '+run.lead+' 主責，換主責請另開流程名稱');
+      const suggested=await run.connect(!!mode.demo);
       const s=run.state;
       if(s.applied) return note('已套用，請以不同流程名稱開新案');
       if(!s.idea) {
@@ -53,7 +57,7 @@ function registerTeam(ctx, controller) {
           verify=await ui.showInputBox({prompt:'確認啟動隔離實作並執行本機驗證 · 以 Git HEAD 或新建初始快照為準',value:suggested});
           if(!verify) return;
         }
-        await ui.withProgress({location:vscode.ProgressLocation.Notification,title:'Agora · '+(verify?'Dev 與 Claude 審查':run.role?.name || '交付')},()=>advance(run,verify));
+        await ui.withProgress({location:vscode.ProgressLocation.Notification,title:'Agora · '+(verify?'Dev 與獨立審查':run.role?.name || '交付')},()=>advance(run,verify));
         if(verify) await open(s.build.file);
         if(!run.role) {
           await open(s.build.file);

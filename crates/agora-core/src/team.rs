@@ -18,6 +18,15 @@ use crate::model::{Family, Participant, SessionRecord, Status};
 /// Shared by the portable terminal client, the extension and /api/team.
 pub const V1_ROLES: &str = include_str!("../../../vscode/lib/roles.json");
 
+/// Session templates of the V1 role flow, one per lead family. The other family reviews.
+pub const V1_TEMPLATES: [&str; 2] = ["agora-gpt-v1", "agora-claude-v1"];
+
+/// V1 sessions require independent review, never reroute to another family on a quota stop,
+/// and never fall back to writing straight into the project folder.
+pub fn is_v1_harness(template: Option<&str>) -> bool {
+    template.is_some_and(|t| V1_TEMPLATES.contains(&t))
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum RoleGroup {
@@ -851,6 +860,14 @@ mod tests {
 
     fn ids(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn both_leads_get_the_v1_guards_and_nothing_else_does() {
+        assert!(is_v1_harness(Some("agora-gpt-v1")));
+        assert!(is_v1_harness(Some("agora-claude-v1")));
+        assert!(!is_v1_harness(Some("agora-v1")));
+        assert!(!is_v1_harness(None));
     }
 
     #[test]

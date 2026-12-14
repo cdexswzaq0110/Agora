@@ -8,11 +8,12 @@ const {spawn,execFileSync} = require('node:child_process');
 const {parseArgs} = require('node:util');
 const {createInterface} = require('node:readline');
 const {once} = require('node:events');
-const {Harness} = require('../vscode/lib/harness');
+const {Harness,REVIEWED} = require('../vscode/lib/harness');
 const decisions = require('../vscode/lib/decisions');
 const {AgoraClient} = require('../vscode/lib/client');
 
 const root = path.resolve(__dirname,'..');
+const hostLead = {codex:'gpt',claude:'claude'};
 const digest = text=>createHash('sha256').update(text).digest('hex');
 const env = Object.fromEntries(Object.entries(process.env).filter(([key])=>
   /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|HOME|USERPROFILE|LOCALAPPDATA|APPDATA|COMSPEC|LANG|CODEX_HOME)$/i.test(key)));
@@ -57,7 +58,7 @@ function view(run) {
   const s = run.state, role = run.role, draft = s.draft;
   const next = s.applied ? 'done' : s.active ? 'recover' : !s.idea ? 'interview' :
     draft ? 'decision' : !role ? 'apply' : role.id==='qa' && !s.build ? 'build' : 'brief';
-  return {next,demo:s.demo,folder:run.folder,records:run.dir,role:role?.id,active:s.active,
+  return {next,lead:run.lead,reviewer:run.lead==='gpt'?'claude':'gpt',fallback:!!s.fallback,demo:s.demo,folder:run.folder,records:run.dir,role:role?.id,active:s.active,
     approved:s.approved.map(a=>a.file),calls:s.calls,feedback:s.feedback.at(-1),
     decisions:run.decisions(),method:decisions.method,
     intake:next==='interview' ? s.idea || '誰遇到什麼問題？怎樣算改善？' : undefined,
@@ -99,9 +100,12 @@ async function act(run, host, command, args) {
       return emit({revision:digest(prompt),prompt,method:decisions.method,record:run.dir});
     }
     case 'submit': {
-      if (!s.idea || host!=='codex' || run.role?.level===3)
-        throw Error('一般草稿須由 Codex 主責，規劃與終審請使用 delegate');
-      run.submitNative(read(run.dir,'reply.json',200000),args[0]);
+      if (!s.idea || hostLead[host]!==run.lead || run.role?.level===3)
+        throw Error('一般草稿須由主責的主機提交（'+run.lead+'），規劃與終審請使用 delegate');
+      const reply = read(run.dir,'reply.json',200000);
+      // Core design documents are cross-reviewed by the other family, which needs the engine.
+      if (REVIEWED.includes(run.role.id)) await engine(run,()=>run.submitNative(reply,args[0],host));
+      else await run.submitNative(reply,args[0],host);
       break;
     }
     case 'approve':
@@ -141,9 +145,10 @@ async function act(run, host, command, args) {
 
 async function main() {
   const {values,positionals:[host,command,...args]} = parseArgs({allowPositionals:true,options:{
-    name:{type:'string',default:'default'},project:{type:'string'},demo:{type:'boolean',default:false}}});
+    name:{type:'string',default:'default'},project:{type:'string'},demo:{type:'boolean',default:false},
+    lead:{type:'string'},fallback:{type:'boolean',default:false}}});
   if (!['claude','codex'].includes(host) || !command || !/^[a-z0-9_-]{1,60}$/i.test(values.name))
-    throw Error('用法 node .agora/agent.cjs codex|claude start [--name 流程名] [--project 目錄]');
+    throw Error('用法 node .agora/agent.cjs codex|claude start [--name 流程名] [--project 目錄] [--lead gpt|claude] [--fallback]');
   if (values.demo && values.project) throw Error('示範不可指定真實目錄');
   const base = values.demo ? path.join(os.tmpdir(),'agora-native-'+digest(root+'|'+values.name).slice(0,16)) : root;
   const dir = path.join(base,'docs','agora',values.name);
@@ -164,6 +169,10 @@ async function main() {
   const run = new Harness(null,folder,dir,message=>console.error(message));
   if (previous && run.state.demo!==values.demo) throw Error('流程模式不符');
   run.state.demo=values.demo;
+  // The lead is fixed on the first start; older runs without one stay GPT-led whichever host resumes them.
+  if (!previous) run.setLead(values.lead || hostLead[host]);
+  else if (values.lead && values.lead!==run.lead) throw Error('此流程由 '+run.lead+' 主責，換主責請另開流程名稱');
+  if (values.fallback) run.state.fallback = true;
   if (previous && ['status','start','pm'].includes(command)) return act(run,host,command,args);
   const lock = path.join(dir,'busy');
   if (fs.existsSync(lock)) {
@@ -175,7 +184,8 @@ async function main() {
   }
   fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
   try {
-    if (!previous) run.save({started:host});
+    if (!previous) run.save({started:host,lead:run.lead});
+    else if (values.fallback) run.save({fallback:true});
     await act(run,host,command,args);
   } finally { fs.unlinkSync(lock); }
 }
