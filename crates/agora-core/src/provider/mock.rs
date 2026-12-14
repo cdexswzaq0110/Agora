@@ -182,6 +182,9 @@ impl MockProvider {
                 for (name, value) in outputs.as_object_mut().unwrap() {
                     *value = format!("模擬 {name}：訂單取消逾時後先查原單狀態，已取消不可重複退款。待人工驗收。").into();
                 }
+                if outputs.get("Security Test").is_some() {
+                    outputs["Security Test"] = "SQL injection：取消 API 的 order_id 一律參數化查詢，測試 tests/security/sql.test.ts 送 `1 OR 1=1` 應回 400。\nXSS：訂單備註輸出前 HTML 編碼並設 CSP，測試送 `<script>` 應原樣顯示為文字。\ncommand injection：匯出報表以參數陣列呼叫、不經 shell，測試送 `; rm -rf` 應被當成檔名拒絕。\n以上為計畫，尚未執行。".into();
+                }
                 if id == "sd" {
                     outputs["Design Scope"] = "需求依據：模擬 AC1 取消逾時不得重複退款，見取消介面與重送測試。\n不做：部分退款。\n待確認：正式流量與支付商查詢限制。".into();
                     outputs["Capacity"] = "估算依據：假設每日 86400 次取消、尖峰 5 倍，每次寫 1 筆讀 2 次。\n尖峰負載：5 次取消/s、10 次查詢/s，若每次查詢回傳 1 KB 約 10 KB/s。\n資料量：每筆 1 KB，30 天約 2.59 GB，未含索引。\n瓶頸：同一筆訂單並行寫入。".into();

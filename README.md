@@ -54,7 +54,7 @@ V1 有兩種主責，走同一套 11 站流程：GPT 主責時 Claude 審查，C
 
 - **升級**　等級 1 不可用就升等級 2。輸出結構不合格時，等級 1 升到等級 2，等級 2 以 high 重做一次。等級 3 重做時回到等級 2，文件會標示「第 2 級修訂稿」。
 - **不自動降級**　模型被拒時流程會停下並說明。新模型被拒常是 CLI 太舊，先升級 CLI（`npm install -g @openai/codex@latest`）再到設定清除不支援紀錄。你同意等級 3 暫用等級 2 high 時，才在 start 加 `--fallback`（之後補加也會保存）。不會跨世代退回舊模型。每次降級都寫進 run.json 與進度訊息。
-- **交叉審查**　Architect、SD、DBA、最終核對的草稿必須先交另一家唯讀審查；QA 在額度仍足夠完成後續必要步驟時也會審查，核對驗收條件、實作差異與測試結果。異議全部驗證後依嚴重度排序寫進文件「獨立審查」段落，high 異議一律保留並擋住核准，直到你修訂。必要審查失敗或被跳過時也不能核准，可用 `rereview` 只重審、不重寫草稿。實作由主責寫，另一家在同一個隔離回合審查，引擎也拒絕同一家或缺審查者的 V1 實作。
+- **交叉審查**　Architect、SD、DBA、最終核對的草稿必須先交另一家唯讀審查；QA 在額度仍足夠完成後續必要步驟時也會審查，核對驗收條件、實作差異與測試結果。異議全部驗證後依嚴重度排序寫進文件「獨立審查」段落，high 異議一律保留並擋住核准，直到你修訂。必要審查失敗或被跳過時也不能核准，可用 `rereview` 只重審、不重寫草稿。同一角色連續被擋 3 輪時，Agora 會建議改修上游文件、縮小範圍，因為每次修補都加新機制只會帶來新的異議。實作由主責寫，另一家在同一個隔離回合審查，引擎也拒絕同一家或缺審查者的 V1 實作。
 - **主責不可中途更換**　主責影響作者、模型、審查者與稽核紀錄。要換就另開流程名稱。舊流程沒有主責欄位，一律視為 GPT 主責。
 
 ### 在 VS Code 對話直接開始
@@ -244,7 +244,7 @@ node vscode/test/native.mjs
 讀建置產物、NFR、資料復原要求與 QA 風險。DevOps 負責可重複交付，SRE 負責使用者感受到的可靠度與復原。
 
 - **CI/CD Pipeline** 列檢查、測試、掃描、建置、預備環境、放行、冒煙測試與回滾。**Infra as Code** 記環境差異、配置、最小權限與祕密來源。用部署圖判斷故障波及範圍。
-- **Monitoring Dashboard** 定義量測指標 SLI、目標 SLO、對外承諾 SLA、時間窗與錯誤預算。**Runbook** 的決策圖串起告警、定位、降級、回滾、驗證和聯絡順序。**Incident Report** 區別演練與真實事故，記時間線、根因、改善、負責人。
+- **Monitoring Dashboard** 定義量測指標 SLI、目標 SLO、對外承諾 SLA、時間窗與錯誤預算。**Runbook** 的決策圖串起告警、定位、降級、回滾、驗證和聯絡順序。**Incident Report** 區別演練與真實事故，記時間線、根因、改善、負責人。**Security Test** 必須分別寫 SQL injection、XSS、command injection 的攻擊面、測試案例、預期攔截結果與執行指令，缺任一類就退件重寫。
 - **交工程師、Dev、PM**。只在本機或已授權環境驗證 SQL 參數化、XSS 情境輸出編碼、命令與參數隔離等防護。查測試報告、失敗時的攔截結果和復原證據。演練未做就標未驗證，這一站不會自動部署。
 
 #### 11 · 最終核對與工程師
@@ -403,7 +403,16 @@ $($sd.decision)
 
 ### 為何用 uv
 
-Python 工具統一由 uv 管理。`pyproject.toml` 描述 Python 版本與專案需求，`uv.lock` 固定解析結果。`uv run --locked` 在專案的 `.venv` 同步後執行，鎖檔不符即停止，避免把套件裝入系統 Python。腳本目前只用標準函式庫。SkillSpector 與 Agent Reach 各由 `uv tool install` 建立獨立環境，agent-memory 用上游工作區的 `uv sync --frozen`。這三個工具的版本另外固定，未由根目錄鎖檔代管。Rust 仍由 Cargo 管理，JavaScript 工具沿用 Node。
+**原理**　uv 是用 Rust 寫的單一執行檔，取代 pip、venv、pip-tools 與 pyenv 的組合。
+
+1. 解析器讀 `pyproject.toml` 的需求，一次算出所有平台都適用的相依版本，寫成 `uv.lock`。
+2. 下載的套件放在全域快取，各專案的 `.venv` 用硬連結或複製取用，同一版本只下載一次。
+3. `uv run` 執行前先比對 `.venv` 與鎖檔，不一致就先同步，所以每次跑的都是鎖定的版本。
+4. Python 直譯器本身也由 uv 下載與管理，不依賴系統安裝的版本。
+
+**為什麼用在這裡**　工具版本要能重現：同一份鎖檔，你的電腦、CI 和新複製的 Agora 會裝出一樣的環境。不碰系統 Python，也就不會和其他專案互相污染。一個指令就能建環境並執行，不必先手動 `python -m venv`、`activate`、`pip install`。
+
+Python 工具統一由 uv 管理。`pyproject.toml` 描述 Python 版本與專案需求，`uv.lock` 固定解析結果。`uv run --locked` 在專案的 `.venv` 同步後執行，鎖檔不符即停止，避免把套件裝入系統 Python。腳本目前只用標準函式庫。SkillSpector、Agent Reach 與 Graphify 各由 `uv tool install` 建立獨立環境，agent-memory 用上游工作區的 `uv sync --frozen`。這些工具的版本另外固定在 `scripts/tools.py` 與 `scripts/tools.lock.json`，未由根目錄鎖檔代管。各角色注入哪個技能、掃描結果與實測數據見[工具和個站](docs/v1-tools.md)。Rust 仍由 Cargo 管理，JavaScript 工具沿用 Node。
 
 ## 原有功能目錄
 

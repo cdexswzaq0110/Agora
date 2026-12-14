@@ -28,3 +28,6 @@
 | 0022 | [skill 叫模型去讀 `references/…`，但那個檔案只在 Agora 的執行檔裡](0022-skill-named-a-reference-the-model-could-not-read.md) | 已確認 | skill 本體點名的參考資料跟著注入（有上限），收據記錄送了哪些；交給別的執行環境前，確認方法文件引用的路徑讀得到 |
 | 0023 | [修訂提示只列出幾個標題，模型就把其他章節刪掉](0023-revision-prompt-listed-some-headings-and-lost-the-rest.md) | 現象已確認／原因推論 | 寫「每一節都要保留」，並由程式比對少了哪些章節 |
 | 0024 | [推薦方案與模擬額度](0024-team-pick.md) | 已確認 | 選單與推薦編號統一，分開驗證額度和功能 |
+| 0025 | [Graphify 沒有金鑰時會自己呼叫 claude CLI](0025-graphify-called-claude-silently.md) | 已確認 | 外部工具清空環境並明確關閉模型後端，以報告的 token 數驗收 |
+| 0026 | [Windows cmd 把多行提示截在第一行，量出假的 95% 節省](0026-cmd-cut-multiline-prompt.md) | 已確認 | 多行提示走標準輸入；先確認樣本完成任務再算節省 |
+| 0027 | [每輪修訂都換一批高嚴重度異議，Architect 修了 6 次仍不收斂](0027-revisions-did-not-converge.md) | 已確認 | 連續被擋 3 輪就改修上游、縮小範圍，修訂優先刪減機制 |

@@ -40,5 +40,29 @@
       "plugin/skills/lemo-opuscar/scripts/setup.sh": "6b5e39efe99e42d671edb365e11b89d065ccda7188a45e81fe5757f5f46661be",
       "styles/assembly-line-diagram/STYLE.md": "179a41acc3a10bf45d7a3d91eab316077d44fdd75b0ba067d42d87e5b2e598bf"
     }
+  },
+  "karpathy": {
+    "repo": "multica-ai/andrej-karpathy-skills",
+    "ref": "2c606141936f1eeef17fa3043a72095b4765b9c2",
+    "files": {
+      "CLAUDE.md": "694a2d721e41c385f3db492838c23299826df5ba9809e3b0721aac70021e196a"
+    }
+  },
+  "agent-skills": {
+    "repo": "addyosmani/agent-skills",
+    "ref": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+    "files": {
+      "skills/accessibility-engineering/SKILL.md": "75890ff5b6ec110606d023905a2905294b5fd87de60ae7b5f675099ee24dcebe",
+      "skills/api-and-interface-design/SKILL.md": "cc5e2166c484b2c297e8253f56e7525e5031f81d66101ca4e760ef378ea6bad0",
+      "skills/code-review-and-quality/SKILL.md": "56a436f56ccc9863081f57ea779f7a8c5b043eab13c3031240d23582d849313d",
+      "skills/constraint-driven-development/SKILL.md": "4b8934e4026745ae663dbe80150230f2bbcdbb3dec49a6fbcaef23e07f34b22a",
+      "skills/debugging-and-error-recovery/SKILL.md": "1d3cf0730acb9d03f924689c9cde5f4f1afdc3d05cc6153a5e318299f8aa8db4",
+      "skills/deprecation-and-migration/SKILL.md": "1896d7db836fc067e2856739664db9ff5bb642526fdff2126d08ec0d588da4b7",
+      "skills/documentation-and-adrs/SKILL.md": "e346deb22a9aa12f1983663a8c36b463f6a3ab4281d9005f3a03f86b99e5cad9",
+      "skills/incremental-implementation/SKILL.md": "91364c5768309c0787a17f017de877cab40d199f1c2f320b007fc1f05188da72",
+      "skills/interview-me/SKILL.md": "ace4b675999bb504593d572e0f73f3d7e803ad6fddf318445598c82c11939db2",
+      "skills/observability-and-instrumentation/SKILL.md": "34a1c3889dfd2558692fcbf1ada020e71f41116722e30c1a7dbeb6268953d4cc",
+      "skills/planning-and-task-breakdown/SKILL.md": "79a81f25f4e32ad94fb654e6fa85f63cc69455f1ff2edc8704647d4e0d6c23e1"
+    }
   }
 }

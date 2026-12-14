@@ -48,3 +48,4 @@
 | 2026-12-12 | [VS Code V1](2026-12-12-22-vscode-gpt.md) | GPT 主責與 Claude 審查 | 訪談、角色交付、核准與追溯，暫存專案驗證 |
 | 2026-12-13 | [v0.11.0](2026-12-13-26-decisions.md) | 11 站共用決策 | 離線重播與訂閱對照、原生訪談修訂、Windows 發行 |
 | 2026-12-14 | [Claude 主責](2026-12-14-27-claude-lead.md) | 兩種主責共用一套 V1 | Codex 研討改了 5 項設計；模擬流程與原生交稿測試通過，真實模型未跑 |
+| 2026-12-14 | [工具與真實驗收](2026-12-14-28-tools-and-real-runs.md) | Karpathy、Agent Skills、Graphify、OmniRoute 實際接上；登入過期自動開視窗 | GPT 主責真實跑完 11 站、pytest 23 passed；Claude 主責停在 Architect（11 輪不收斂）；Ponytail −40.9% 輸出 token |

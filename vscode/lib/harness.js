@@ -5,7 +5,8 @@ const { createHash } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const roles = require('./roles.json');
 const decisions = require('./decisions');
-const {ponytail,memory} = require('./local-tools');
+const {ponytail,memory,roleSkill,karpathy,graph} = require('./local-tools');
+const {needsLogin,openLogin,loginOnError,quotaHint} = require('./login');
 // Two leads share one flow. The other family always reviews. Tiers follow roles.json levels:
 // 1 PM/UX/side questions, 2 engineering roles, 3 plan and final (expensive, once each).
 const LEADS = {
@@ -20,7 +21,7 @@ const LEADS = {
 const REQUIRED = ['arch','sd','dba','final'];
 const OPTIONAL = ['qa'];
 const REVIEWED = [...REQUIRED, ...OPTIONAL];
-const LIMIT = 36, MAX_PROMPT = 40000;
+const LIMIT = 36, MAX_PROMPT = 40000, CONVERGE = 3;
 const SEVERITY = {high:'high', medium:'medium', low:'low', critical:'high', blocker:'high', major:'medium', minor:'low'};
 // Reviews written before statuses existed carried objections, skipped or error.
 const reviewStatus = r => !r ? 'none' : r.status ||
@@ -77,6 +78,9 @@ function validate(role, text) {
   for (const k of ['summary','diagram','why']) if (!valid(result[k])) throw Error('缺少 ' + k);
   if (result.question!=='無' && !valid(result.question)) throw Error('缺少 question');
   if (role.id==='sd') result.budgetSummary = checkDesign(role,result);
+  // DevOps must cover each injection class the engineer asked for, not a generic "security scan".
+  if (role.id==='ops') for (const [name,pattern] of [['SQL injection',/SQL/i],['XSS',/XSS/i],['command injection',/command|命令/i]])
+    if (!pattern.test(result.outputs['Security Test'])) throw Error('Security Test 缺少 '+name+' 測試');
   if (!/^(flowchart|graph|sequenceDiagram|classDiagram|erDiagram|stateDiagram|journey|gantt|C4|mindmap|architecture)/.test(result.diagram.trim())
       || /```|%%\{|^\s*click\s/im.test(result.diagram)) throw Error('圖解格式不符');
   const opts = result.options;
@@ -146,7 +150,7 @@ class Harness {
     this.progress = onProgress;
     this.file = path.join(dir,'run.json');
     this.state = fs.existsSync(this.file) ? JSON.parse(fs.readFileSync(this.file,'utf8')) :
-      {folder:this.folder, calls:0, high:[], approved:[], history:[], feedback:[], extras:{}, seq:0};
+      {folder:this.folder, calls:0, high:[], approved:[], history:[], feedback:[], extras:{}, seq:0, rounds:{}};
     if (this.state.folder !== this.folder) throw Error('專案路徑不符');
   }
 
@@ -197,6 +201,11 @@ class Harness {
     if (![this.gpt,this.claude].every(p => p && p.mock === demo)) throw Error('需要 GPT 和 Claude，禁止混用模擬與真實模型');
     this.leader = this[this.lead];
     this.reviewer = this[LEADS[this.lead].reviewer];
+    // An expired subscription login is found before any call is spent, and its login window opened.
+    for (const p of demo ? [] : [this.leader, this.reviewer]) {
+      const cli = p.health && !p.health.ok && needsLogin([p.health.summary, p.health.fix].join(' '));
+      if (cli) throw Error(p.name+' 登入已過期'+(openLogin(cli) ? '，已自動開啟 '+cli+' 登入視窗，請在瀏覽器完成登入後重新 start。' : '，請執行 '+cli+' 登入。'));
+    }
     this.save({team:[this.leader.name,this.reviewer.name],lead:this.lead});
     this.progress(`${this.leader.name} 主責 → ${this.reviewer.name} 審查 · ${demo?'全程模擬':'使用 CLI 訂閱'}`);
     return pv.verify?.command || '';
@@ -246,7 +255,7 @@ class Harness {
         s.high = s.high.filter(x=>x!==label);
         this.save({refund:label});
       }
-      throw Error(last?.error || rec.error || rec.status);
+      throw quotaHint(loginOnError(Error(last?.error || rec.error || rec.status)));
     }
     if (rec.turns.some(t=>t.rerouted_from) || last.provider !== (verify?this.reviewer.id:participant.provider)) throw Error('角色被改派，停止交接');
     return rec;
@@ -282,9 +291,17 @@ class Harness {
     if (!role || this.state.draft || this.state.active) throw Error('目前不能產生新草稿');
     if (role.id==='qa' && !this.state.build) throw Error('請先完成隔離實作和審查');
     const fields = role.id==='sd' ? [...keys,'budget','noBudgetReason'] : keys;
-    const head = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${decisions.instructions(role)}\n${shape} 欄位 ${fields.join(',')},decisionKey,dependsOn。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n`;
+    const head = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${decisions.instructions(role)}\n${shape} 欄位 ${fields.join(',')},decisionKey,dependsOn。工程師版，使用繁體中文，寫具體檔案與驗收方法。QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n` +
+      [roleSkill(role.id), role.id==='dev' ? karpathy() : '', this.graph(role.id)].filter(Boolean).map(s=>s+'\n').join('');
     // Leave room for one validation-failure note on the retry.
     return head + this.context(Math.min(28000, MAX_PROMPT - head.length - 1000));
+  }
+
+  // Roles that design against existing code read a local code map; a new project has none.
+  graph(id) {
+    if (!['sa','arch','sd','dba','dev'].includes(id)) return '';
+    try { return graph(this.folder, path.join(this.dir,'graph')); }
+    catch (error) { this.progress('程式碼地圖略過 · '+error.message.slice(0,120)); return ''; }
   }
 
   saveDraft(result, origin) {
@@ -310,6 +327,7 @@ class Harness {
     decisions.resolve(this.decisions(),result);
     await this.crossReview(result);
     this.saveDraft(result,{author:'native-'+host,revision});
+    this.converge();
   }
 
   // Calls still needed after the current stage: each later draft, its required review and an unfinished build.
@@ -413,8 +431,22 @@ class Harness {
       if (role.level===3 && level===2) result.summary = '（第 2 級修訂稿，非最高階模型產出）' + result.summary;
       await this.crossReview(result);
       this.saveDraft(result,{session:rec.id,model:member.model});
+      this.converge();
       return;
     }
+  }
+
+  // Revising against fresh high objections can go on forever when the upstream scope is the cause:
+  // each fix adds a mechanism and the reviewer finds a new race in it. After CONVERGE blocked rounds
+  // the engineer is told to narrow the upstream document instead of revising this one again.
+  converge() {
+    const s = this.state, d = s.draft, n = s.rounds?.[d?.id] || 0;
+    if (!d?.result.blocked || n < CONVERGE) return '';
+    const at = roles.findIndex(r=>r.id===d.id), up = roles[at-1];
+    const hint = `${roles[at].name} 已修訂 ${n} 次仍有高嚴重度異議，問題可能出在上游範圍。建議改用 /revise ${up.id} 縮小範圍或簡化設計，而不是再修 ${d.id}。`;
+    this.progress(hint);
+    this.save({converge:d.id,rounds:n});
+    return hint;
   }
 
   approve(choice, note='') {
@@ -434,6 +466,7 @@ class Harness {
     fs.writeFileSync(file,signed);
     s.approved.push({...a,decision,hash:hash(signed)});
     delete s.draft;
+    if (s.rounds) delete s.rounds[a.id];
     this.save({approved:a.file,decision,hash:hash(signed)});
     if (a.resolution && a.resolution.kind!=='ask') return;
     try {
@@ -454,8 +487,16 @@ class Harness {
       if (!/^[\p{L}\p{N} _-]{1,60}$/u.test(extra)) throw Error('交付物名稱請用文字、數字、空格、底線或短橫線');
       s.extras[id] = {...s.extras[id],[extra]:message};
     }
+    const blocked = s.draft?.id===id && s.draft.result.blocked;
     const stale = s.approved.splice(at);
     if (s.draft) stale.push(s.draft);
+    // Count consecutive blocked rounds of this role; reopening an earlier role starts every later count over.
+    const prev = s.rounds?.[id] || 0;
+    s.rounds = Object.fromEntries(Object.entries(s.rounds||{}).filter(([k])=>roles.findIndex(r=>r.id===k)<at));
+    if (blocked) {
+      s.rounds[id] = prev + 1;
+      message += '\n修訂原則：逐項說明每個高嚴重度異議如何處理；優先刪減機制或縮小範圍，不新增未要求的機制。';
+    }
     delete s.draft;
     if (at<=roles.findIndex(r=>r.id==='dev')) delete s.build;
     s.feedback.push(id+' · '+message);
@@ -466,7 +507,7 @@ class Harness {
     if (this.role?.id!=='qa' || this.state.build || !verify.trim()) throw Error('需要設計核准與本機驗證指令');
     const s = this.state;
     const req = `${safety}\n按核准文件實作，含測試和文件。僅執行本機驗證，不做正式部署。${s.demo?'[mock:write]':''}\n${this.context()}`;
-    const style = ponytail();
+    const style = [ponytail(), karpathy()].filter(Boolean).join('\n');
     this.save({ponytail:!!style});
     const rec = await this.call('Dev + '+this.reviewer.name,req+'\n'+style,route(this.leader,2,false,s.fallback),{verify});
     if (rec.workspace?.kind!=='worktree' || rec.verdict?.outcome!=='approved' || !rec.verify_runs.at(-1)?.ok

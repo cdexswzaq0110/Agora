@@ -78,7 +78,7 @@
   {
     "id":"ops","name":"DevOps/SRE","level":2,"source":"DevOps SRE1–7",
     "pain":"如何安全交付、提前發現故障並復原？僅做本機或授權測試，正式部署由人核准。",
-    "outputs":{"CI/CD Pipeline":"檢查、測試、建置、掃描、預備環境、人工放行、冒煙測試與回滾","Infra as Code":"環境差異、配置、最小權限與祕密管理","Monitoring Dashboard":"SLI、SLO、SLA、錯誤預算、告警條件","Runbook":"故障定位、降級、回滾、復原驗證和聯絡順序","Incident Report":"真實事故或明標演練，時間線、根因、改善與負責角色"},
+    "outputs":{"CI/CD Pipeline":"檢查、測試、建置、掃描、預備環境、人工放行、冒煙測試與回滾","Infra as Code":"環境差異、配置、最小權限與祕密管理","Monitoring Dashboard":"SLI、SLO、SLA、錯誤預算、告警條件","Runbook":"故障定位、降級、回滾、復原驗證和聯絡順序","Incident Report":"真實事故或明標演練，時間線、根因、改善與負責角色","Security Test":"只在本機或隔離環境做防禦性測試：SQL injection（參數化查詢與 ORM 原生查詢）、XSS（輸出編碼與 CSP）、command injection（參數陣列、不經 shell），每項列攻擊面、測試案例、預期擋下的結果、測試檔位置與執行指令，未執行一律標為計畫"},
     "diagram":"部署圖找故障範圍，決策圖說明告警後何時回滾","to":"工程師、Dev、PM"
   },
   {
