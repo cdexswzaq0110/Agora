@@ -23,7 +23,7 @@ const OPTIONAL = ['qa'];
 const REVIEWED = [...REQUIRED, ...OPTIONAL];
 const LIMIT = 36, MAX_PROMPT = 40000, CONVERGE = 3;
 // Reviewed drafts are asked to stay under DRAFT_CHARS so the reviewer reads them whole (REVIEW_CHARS).
-const DRAFT_CHARS = 12000, REVIEW_CHARS = 18000;
+const DRAFT_CHARS = 12000, REVIEW_CHARS = 18000, BASE_CHARS = 14000;
 // A blocking objection must quote the draft or an approved document; otherwise it cannot block.
 const RUBRIC = 'high 必須同時符合：(1) 照草稿實作會產生錯誤結果、資料遺失或安全漏洞，或違反需求與已核准決策；(2) evidence 逐字引用草稿或上游文件原文。' +
   '缺細節、可以更完善、效能優化、未被要求的強化機制，以及屬於後續角色（SD、DBA、Dev、QA）負責的細節，最多 medium。缺 evidence 的 high 會自動降為 medium。';
@@ -299,8 +299,14 @@ class Harness {
     const size = REVIEWED.includes(role.id) ? `outputs 合計控制在 ${DRAFT_CHARS} 字內，只寫本階段的決定與實作者需要的細節，不重述上游文件，不加需求沒要求的機制。` : '';
     const head = `[agora-role=${role.id}]\n${safety}\n${JSON.stringify(role)}\n${decisions.instructions(role)}\n${shape} 欄位 ${fields.join(',')},decisionKey,dependsOn。工程師版，使用繁體中文，寫具體檔案與驗收方法。${size}QA 從 PRD 開始列反例，輸出不得自稱已執行未做的測試。每個圖表型交付物也要附 Mermaid 程式碼區塊，SD 的 Class Diagram 和 Sequence Diagram 分別包含 classDiagram 與 sequenceDiagram。\n` +
       [roleSkill(role.id), role.id==='dev' ? karpathy() : '', this.graph(role.id)].filter(Boolean).map(s=>s+'\n').join('');
+    // A blocked draft is revised in place: the lead sees its last version and edits only what was objected to,
+    // instead of rewriting from scratch and adding mechanisms the reviewer has not seen.
+    const base = this.state.base?.id === role.id ? this.state.base : null;
+    const last = base ? JSON.stringify(base.diagram ? {diagram: base.diagram, ...base.outputs} : base.outputs) : '';
+    const keep = base ? '上一版草稿如下。只改修訂意見指到的段落，其他段落逐字保留；修正以刪除或收斂既有機制為主，不新增元件、白名單、旗標或新的錯誤路徑。某個異議必須連動修改其他段落或新增機制時，在 why 寫明理由。\n' +
+      (last.length > BASE_CHARS ? last.slice(0, BASE_CHARS) + '[上一版節錄，其餘段落照原樣保留]' : last) + '\n' : '';
     // Leave room for one validation-failure note on the retry.
-    return head + this.context(Math.min(28000, MAX_PROMPT - head.length - 1000));
+    return head + keep + this.context(Math.min(28000, MAX_PROMPT - head.length - keep.length - 1000));
   }
 
   // Roles that design against existing code read a local code map; a new project has none.
@@ -485,6 +491,7 @@ class Harness {
     delete s.draft;
     if (s.rounds) delete s.rounds[a.id];
     if (s.prior) delete s.prior[a.id];
+    if (s.base?.id === a.id) delete s.base;
     this.save({approved:a.file,decision,hash:hash(signed)});
     if (a.resolution && a.resolution.kind!=='ask') return;
     try {
@@ -515,9 +522,11 @@ class Harness {
     s.rounds = Object.fromEntries(Object.entries(s.rounds||{}).filter(earlier));
     s.prior = Object.fromEntries(Object.entries(s.prior||{}).filter(earlier));
     if (highs.length) s.prior[id] = highs;
+    if (blocked) s.base = {id, outputs: s.draft.result.outputs, diagram: s.draft.result.diagram};
+    else if (s.base && roles.findIndex(r=>r.id===s.base.id) >= at) delete s.base;
     if (blocked) {
       s.rounds[id] = prev + 1;
-      message += '\n修訂原則：逐項說明每個高嚴重度異議如何處理；優先刪減機制或縮小範圍，不新增未要求的機制。';
+      message += '\n修訂原則：逐項說明每個高嚴重度異議如何處理；只改異議指到的段落，其他段落原樣保留；優先刪減機制或縮小範圍，不新增未要求的機制。';
     }
     delete s.draft;
     if (at<=roles.findIndex(r=>r.id==='dev')) delete s.build;

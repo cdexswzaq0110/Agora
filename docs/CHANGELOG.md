@@ -4,6 +4,7 @@
 
 | 版本 | 日期 | 一句話 | 開發日誌 |
 |---|---|---|---|
+| 0.11.0（續） | 2026-12-15 | 被擋的草稿在上一版上修訂，只改異議段落；Claude 主責的 Architect 因此通過 GPT 審查 | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
 | 0.11.0（續） | 2026-12-15 | 審查標準校準：high 要逐字引用原文、缺依據降為 medium；修訂稿對照上一輪 high 審；受審草稿限 12,000 字；頂層圖一起送審 | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
 | 0.11.0（續） | 2026-12-14 | 工具實際接上（Karpathy、Agent Skills、Graphify、OmniRoute）、CLI 登入過期自動開登入視窗、DevOps 必交 SQL／XSS／命令注入測試、修訂不收斂時建議改修上游；真實模型驗收 GPT 主責 11 站全過 | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
 | 0.11.0（續） | 2026-12-14 | V1 可選 Claude 主責、GPT 審查，與 GPT 主責共用同一流程；核心設計文件交叉審查；模型不可用時停下，明確同意才降級。經 gpt-6.3-astra 第二輪研討：審查失敗不能核准、`rereview`、VERDICT 精確判讀、QA 條件式審查、移除 5.6 保底 | [27](devlog/2026-12-14-27-claude-lead.md) |

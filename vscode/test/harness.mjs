@@ -208,12 +208,20 @@ try {
         assert.equal(stub.state.rounds.arch,i);
         assert.match(stub.state.feedback.at(-1),/優先刪減機制或縮小範圍/);
         assert.deepEqual(stub.state.prior.arch,['ERD · 缺唯一鍵'],'only the blocking objections carry over');
+        assert.equal(stub.state.base.id,'arch','the blocked draft is kept as the base of the revision');
+        assert.match(stub.state.feedback.at(-1),/其他段落原樣保留/);
       }
       // The revised draft is reviewed against the objections that blocked it.
       let asked='';
       stub.call=async(label,prompt)=>{asked=prompt;return {turns:[{text:'{"objections":[]}'}]};};
       await stub.crossReview({outputs:{},summary:'s'});
       assert.match(asked,/上輪高嚴重度異議：\(1\) ERD · 缺唯一鍵/);
+      stub.state.base={id:'arch',outputs:{ADR:'舊版 ADR 內容'}};
+      const graphFn=stub.graph; stub.graph=()=>'';
+      const b=stub.brief();
+      stub.graph=graphFn;
+      assert.match(b,/上一版草稿如下.*\n.*舊版 ADR 內容/,'the revision brief carries the previous draft');
+      assert.ok(b.length<=40000);
       stub.state.draft=blockedArch();
       assert.match(stub.converge(),/已修訂 3 次.*\/revise sa/);
       assert.ok(notes.some(n=>/revise sa/.test(n)));
@@ -221,6 +229,7 @@ try {
       stub.revise('sa','縮小範圍');
       assert.deepEqual(stub.state.rounds,{},'reopening upstream starts the count over');
       assert.deepEqual(stub.state.prior,{},'and forgets the downstream objections');
+      assert.equal(stub.state.base,undefined,'and the downstream base');
       stub.state.draft={...blockedArch(),result:{blocked:false,options:['a']}};
       assert.equal(stub.converge(),'','an unblocked draft needs no hint');
       Object.assign(stub.state,JSON.parse(saved));

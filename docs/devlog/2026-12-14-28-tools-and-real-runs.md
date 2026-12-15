@@ -62,3 +62,7 @@
 依教訓 0028 改了審查規則：high 要逐字引用原文、缺依據自動降為 medium，修訂稿對照上一輪 high 審，受審草稿限 12,000 字，審查者看 18,000 字，頂層圖一起送審。
 
 接續卡住的 Claude 主責紀錄，只重跑 Architect 3 輪（Opus 撰寫、gpt-6.2-sol 審查）：high 由校準前的 3 個降到 1、1、2 個，上一輪的 high 每次都確認已解決；剩下的 high 都是修訂新加的機制帶來的。Architect 仍未通過。花了 3 次 GPT 審查，GPT 每週額度從 92% 到 93%。原始資料在 `eval/results/v1-real/arch-recheck-claude-1.json`、`-2.json`（不進版控）。
+
+## 2026-12-15 補充：在上一版上修訂，Architect 通過
+
+被擋後的修訂 brief 改成附上一版草稿，只改異議指到的段落（教訓 0029）。同一份 Claude 主責紀錄再跑 2 輪：第 1 輪 high 剩 1 個，第 2 輪 0 個 high，GPT 審查通過，Architect 核准。第 2 輪時已用完 36 次呼叫上限，補跑的 1 次審查超出上限，紀錄上標明。Claude 主責的 SD 之後 6 站還沒跑，要開新的紀錄，等 GPT 每週額度重置。設計前先問過 Codex gpt-6.3-astra；它建議 Sonnet 主力的改法等這次驗證完再做。
