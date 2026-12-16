@@ -1,29 +1,29 @@
-# 0030 · 單一 agent 對照：同一題，單一 agent 快 6 倍、盲審沒有 high
+# 0030 · Single-agent baseline: same task, 6× faster, no high objections in blind review
 
-2026-12-16 · 已確認（n=1，模型家族不同，見限制）
+2026-12-16 · Confirmed (n=1, different model families, see limits)
 
-同一題退款套件 refund_guard、同一個驗收指令（`uv run --no-project --with pytest python -m pytest -q`），比較 Agora GPT 主責 11 站流程的實作，和單一 agent 一次做完的結果。兩份程式碼匿名成「實作 A／B」，用同一份審查提示（high 須逐字引用程式碼）各交給一個新的 Claude Opus 工作階段盲審。
+Same task (the `refund_guard` package) and the same acceptance command (`uv run --no-project --with pytest python -m pytest -q`): the implementation produced by Agora's GPT-led 11-stage flow versus a single agent doing everything in one session. Both code bases were anonymized as "implementation A / B" and blind-reviewed by a fresh Claude Opus session with the same prompt (a high objection must quote the code).
 
-| | Agora GPT 主責 11 站 | 單一 agent（Claude Opus） |
+| | Agora, GPT leads, 11 stages | Single agent (Claude Opus) |
 |---|---|---|
-| 時間 | 約 27 分鐘（1,581＋64 秒） | 4 分 16 秒 |
-| 模型呼叫 | 24 次 | 1 個工作階段、23 輪工具呼叫 |
-| 程式＋文件行數 | 549 | 1,255 |
+| Time | about 27 min (1,581 + 64 s) | 4 min 16 s |
+| Model calls | 24 | 1 session, 23 tool turns |
+| Code + docs lines | 549 | 1,255 |
 | pytest | 23 passed | 23 passed |
-| 盲審 high／medium／low | 2／6／1 | 0／7／2 |
+| Blind review high / medium / low | 2 / 6 / 1 | 0 / 7 / 2 |
 
-Agora 的 2 個 high 都是「沒有自動重試」，需求明寫「逾時重試」。來源在規劃站：模型把「保守待對帳、不自動重試」列為推薦選項，驗收驅動程式照推薦核准；規劃站沒有交叉審查，後面各站都照這個決定做，沒有人回頭對照原始需求。
+Both of Agora's high objections were "no automatic retry", while the requirement says "timeout retry". The source is the Planning stage: the model listed "conservative pending reconciliation, no automatic retry" as the recommended option and the acceptance driver approved the recommendation. Planning is not cross-reviewed, so every later stage followed that decision and nobody checked it against the original requirement again.
 
-限制：
+Limits:
 
-- 單一 agent 原本要用 gpt-6.2-sol 才公平，但 GPT 額度用完（到 12/19），改用 Opus。模型不同，差異不能全算在流程上。
-- 盲審者是 Opus，和單一 agent 同家族，可能偏好自己的寫法。
-- Agora 的決策點由驅動程式自動選推薦項；真人使用時工程師可能不會選零重試。
+- A fair baseline would use gpt-6.2-sol, but the GPT quota ran out (until 12/19), so Opus was used. The models differ, so the gap cannot all be attributed to the workflow.
+- The blind reviewer is Opus, the same family as the single agent, and may prefer its own style.
+- Agora's decision points were answered automatically with the recommended option; a real engineer might not have picked zero retries.
 
-規則（待實作）：
+Rules (to implement):
 
-- 推薦選項若刪掉或弱化原始需求的任何一條，必須在 why 明說，並列為需要工程師確認的取捨，不能當預設。
-- 規劃站的推薦也要對照原始需求檢查一次（可以是程式比對需求條目，不一定要多一次模型呼叫）。
-- GPT 額度恢復後，用 gpt-6.2-sol 重跑單一 agent，排除模型差異。
+- A recommended option that drops or weakens any line of the original requirement must say so in `why` and be presented as a trade-off for the engineer, never as the default.
+- Planning's recommendation is checked against the original requirement once (code comparison of requirement items, not necessarily another model call).
+- When the GPT quota returns, re-run the single agent with gpt-6.2-sol to remove the model difference.
 
-原始資料：`eval/results/single-agent/`（不進版控）。
+Raw data: `eval/results/single-agent/` (not committed).

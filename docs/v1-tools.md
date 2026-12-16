@@ -1,57 +1,57 @@
-# V1 本機工具與公開筆記
+# V1 local tools and public notes
 
-需要 Git、uv、Node.js 20 以上與 npm。所有安裝都在本機 `target`，不修改全域 CLI 設定。只下載固定來源，安裝需要網路。啟動器不會自動下載外掛。
+Requires Git, uv, Node.js 20+ and npm. Everything installs into the local `target` folder; global CLI settings are never changed. Only pinned sources are downloaded, and installation needs network access. The launcher never downloads plugins on its own.
 
 ```powershell
 # Windows PowerShell
 uv run --locked scripts/tools.py install
 uv run --locked scripts/tools.py check
 uv run --locked scripts/tools.py scan .agents/skills/agora-start
-uv run --locked scripts/tools.py router   # 額度用完時開啟 OmniRoute 儀表板
+uv run --locked scripts/tools.py router   # open the OmniRoute dashboard when a quota runs out
 ```
 
-| 工具 | 用途與界線 |
+| Tool | Use and boundaries |
 |---|---|
-| [SkillSpector](https://github.com/NVIDIA/SkillSpector) | 用固定版本掃描暫存的 Skill，`--no-llm` 關閉模型分析。套件名稱與版本仍可能送 OSV。發現風險或掃描不完整時停止一般安裝。掃描無法保證執行安全。 |
-| [Ponytail](https://github.com/DietrichGebert/ponytail) | 安裝後，Dev 階段檢查 SHA-256，再載入精簡程式與保留驗證的規則。實測（2026-12-14，Sonnet 5.5，同一題各 3 次，回覆都含函式與測試）：輸出 token 中位數 2,023 → 1,196，**少 40.9%**；代價是每次提示多約 2,356 字。n=3、單一題目，不代表所有任務。 |
-| [agent-memory](https://github.com/tigerless-labs/agent-memory) | 啟動器於核准時寫入本次流程的 `memory` 目錄。Markdown 存決策，索引可重建。`/memory 關鍵字` 查歷史。撤銷後以 run.json 核准清單為準。未啟用自動清除、背景歸納或全域 hooks。 |
-| [Agent Reach](https://github.com/Panniantong/agent-reach) | 使用 doctor 檢查能力。公開來源可手動指定，沒有登入社群或讀取瀏覽器 cookie。下例會把公開網址送到 Jina，勿輸入私人連結。 |
-| [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) | 只執行 `freellmapi@0.8.7 list`，檢查支援的 CLI。未設定 provider key、啟動代理或轉送提示詞。免費額度和自動切換未驗證。 |
-| [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) | 固定版本的 CLAUDE.md（先想再寫、保持簡單、只改必要處、定義成功條件），SHA-256 相符才注入 Dev 草稿與實作提示。上游未標授權，只在安裝時下載到 `target`，不放進本倉庫。 |
-| [Agent Skills](https://github.com/addyosmani/agent-skills) | 每個角色注入一個對應技能的 Overview、Red Flags、Verification 段落（每段上限 2,400 字）：PM interview-me、規劃 planning-and-task-breakdown、UX accessibility-engineering、SA constraint-driven-development、Architect documentation-and-adrs、SD api-and-interface-design、DBA deprecation-and-migration、Dev incremental-implementation、QA debugging-and-error-recovery、DevOps observability-and-instrumentation、終審 code-review-and-quality。全部先經 SkillSpector。security-and-hardening、ci-cd-and-automation 被評 HIGH，spec-driven-development、test-driven-development 有 MEDIUM 發現，都沒有採用；DevOps 的安全要求改由 Security Test 交付物強制。 |
-| [Graphify](https://github.com/Graphify-Labs/graphify) | `graphifyy==0.9.130`。SA、Architect、SD、DBA、Dev 草稿前，對既有專案以本機 tree-sitter 建程式碼地圖，取摘要、主要節點與子系統放進提示；commit 不變就沿用。輸出寫在流程紀錄，不寫進專案。強制 `GRAPHIFY_BACKEND=none` 並移除 API key：未設定時它會自動改用 `claude -p` 命名子系統，等於把程式碼摘要送出並消耗額度。實測 Agora 本身 3,902 節點、10,288 邊、13.8 秒、0 token。 |
-| [OmniRoute](https://github.com/cheaper-inference/OmniRoute) | `omniroute@3.8.55`，`--ignore-scripts` 安裝在 `target`。額度用完時，錯誤訊息會提示 `uv run --locked scripts/tools.py router` 開啟它的本機儀表板，由你連接自己的供應商帳號。Agora 不輸入金鑰，也不會自動把角色改派到第三方供應商，因為那會讓提示離開訂閱 CLI，並破壞跨家審查保證。 |
-| [Lemo Opuscar](https://github.com/lemomo-ai/lemo-opuscar) | 只採用固定版 Assembly-Line Diagram 風格與本機渲染模組。上游 setup.sh 有重建環境時刪除 .venv 的行為，掃描列為 HIGH，未執行或安裝該 Skill。渲染模組靜態檢查只能完整分析 4/8 檔，另核對命令、版本與輸出目錄。僅手動渲染信任的本機範例。 |
+| [SkillSpector](https://github.com/NVIDIA/SkillSpector) | Scans a staged skill with a pinned version; `--no-llm` turns off model analysis. Package names and versions may still be sent to OSV. Installation stops on any risk or incomplete scan. A scan does not guarantee runtime safety. |
+| [Ponytail](https://github.com/DietrichGebert/ponytail) | After installation, the Dev stage checks its SHA-256 and loads the terse-code rules that keep verification. Measured on 2026-12-14 with Sonnet 5.5, the same task 3 times per arm, every reply containing a function and tests: median output tokens 2,023 → 1,196, **40.9% fewer**. The cost is about 2,356 extra prompt characters per call. n=3 on one task; it does not generalize to every task. |
+| [agent-memory](https://github.com/tigerless-labs/agent-memory) | On approval the launcher writes to this run's `memory` folder. Decisions are stored as Markdown and the index can be rebuilt. `/memory keyword` searches history. After a rollback the approval list in run.json wins. Auto-cleanup, background summarizing and global hooks are not enabled. |
+| [Agent Reach](https://github.com/Panniantong/agent-reach) | `doctor` checks capabilities. Public sources are given by hand; it does not log in to social sites or read browser cookies. The example below sends a public URL to Jina, so never pass a private link. |
+| [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) | Only `freellmapi@0.8.7 list` runs, to check supported CLIs. No provider keys, no proxy, no prompt forwarding. Free quotas and automatic switching are not verified. |
+| [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) | A pinned CLAUDE.md (think before coding, keep it simple, change only what is needed, define success). It is injected into Dev drafts and implementation prompts only if its SHA-256 matches. Upstream has no license, so it is downloaded into `target` at install time and not vendored. |
+| [Agent Skills](https://github.com/addyosmani/agent-skills) | Each role gets the Overview, Red Flags and Verification sections (2,400 characters max each) of one skill: PM interview-me, Planning planning-and-task-breakdown, UX accessibility-engineering, SA constraint-driven-development, Architect documentation-and-adrs, SD api-and-interface-design, DBA deprecation-and-migration, Dev incremental-implementation, QA debugging-and-error-recovery, DevOps observability-and-instrumentation, Final code-review-and-quality. All pass SkillSpector first. security-and-hardening and ci-cd-and-automation were rated HIGH; spec-driven-development and test-driven-development had MEDIUM findings. None of those are used; DevOps security is enforced by the Security Test deliverable instead. |
+| [Graphify](https://github.com/Graphify-Labs/graphify) | `graphifyy==0.9.130`. Before SA, Architect, SD, DBA and Dev drafts, it builds a local tree-sitter code map of an existing project and puts the summary, key nodes and subsystems into the prompt; an unchanged commit reuses the map. Output goes to the run record, not the project. `GRAPHIFY_BACKEND=none` is forced and API keys are removed: without that it silently calls `claude -p` to name subsystems, which sends code summaries out and spends quota. Measured on Agora itself: 3,902 nodes, 10,288 edges, 13.8 s, 0 tokens. |
+| [OmniRoute](https://github.com/cheaper-inference/OmniRoute) | `omniroute@3.8.55`, installed into `target` with `--ignore-scripts`. When a quota runs out, the error suggests `uv run --locked scripts/tools.py router` to open its local dashboard, where you connect your own provider accounts. Agora never enters keys and never reroutes a role to a third-party provider, because that would take prompts outside the subscription CLIs and break the cross-family review guarantee. |
+| [Lemo Opuscar](https://github.com/lemomo-ai/lemo-opuscar) | Only the pinned Assembly-Line Diagram style and the local rendering module are used. Upstream setup.sh deletes `.venv` when rebuilding, which the scan rated HIGH, so that skill is never run or installed. Static analysis could fully parse 4 of 8 renderer files; the commands, versions and output folder were checked by hand. Render only trusted local examples. |
 
 ```powershell
-# Windows PowerShell，僅限公開網址
+# Windows PowerShell, public URLs only
 .\target\bin\agent-reach.exe web read https://cdexswzaq0110.github.io/ --backend jina
 
-# Windows PowerShell，需本機 Chrome 與 ffmpeg
+# Windows PowerShell, needs local Chrome and ffmpeg
 $env:PLAYWRIGHT_CHROME = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 uv run --locked scripts/tools.py render
 ```
 
-影片位於 `target/agora-flow.mp4`。重跑會重新產生同名影片。編輯 `docs/film/film.js` 可調整案例。VSIX 本身不執行外部記憶工具或下載 Skill。
+The video is written to `target/agora-flow.mp4` and is regenerated on each run. Edit `docs/film/film.js` to change the scenario. The VSIX itself never runs external memory tools or downloads skills.
 
-## 每日情報移到個人網站
+## Daily intel on the personal site
 
-由 Agora 原有每日情報功能產生當日 JSON。本機資料目錄下 `digests/YYYY-MM-DD.json` 含來源編號。先不指定網站目錄預覽，核對標題、網址與發布權限。第二次指定目錄才會把選取內容加入網站的 `notes/daily.json`，不會自動推送。若原始網址帶查詢參數或同日已有內容，匯出器會停止，請人工確認。
+Agora's daily digest writes a JSON file per day under the local data folder (`digests/YYYY-MM-DD.json`, with numbered sources). Run the exporter once without a site folder to preview titles, URLs and publishing rights. Only the second run, with a folder, adds the selected items to the site's `notes/daily.json`; it never pushes. The exporter stops if a source URL has query parameters or the day already has content.
 
 ```powershell
-# Windows PowerShell，將日期和項目編號換成實際值
+# Windows PowerShell, replace the date and item numbers
 node scripts/export-digest.mjs .agora-data/digests/2026-12-12.json 1,3
 node scripts/export-digest.mjs .agora-data/digests/2026-12-12.json 1,3 ../github.io
 node ../github.io/notes/build.mjs
 node ../github.io/tests/portfolio.mjs
 ```
 
-在網站 `notes` 目錄以 `YYYY-MM-DD-slug.md` 新增文章。第一行使用 `# 標題`，小標使用 `## 小標`，段落間留空行。公開頁只需要 HTML 和 CSS，不從讀者的瀏覽器連接本機 Agora。
+To publish an article, add `YYYY-MM-DD-slug.md` under the site's `notes` folder. Start with `# Title`, use `## Heading` for sections, and leave a blank line between paragraphs. Public pages are plain HTML and CSS and never connect to a local Agora from the reader's browser.
 
-## 掃描規則
+## Scan rule
 
-一般 Skill 必須 SkillSpector 判定 SAFE 且分析完整。只作文字注入、不執行的 Markdown 技能另有一條較窄的規則：0 項發現、最高嚴重度 NONE、未完整項目只有程式範例無法解析、提到不存在的路徑或裝飾符號，且本機另查沒有格式控制字元、私用字元或 60 字以上的編碼字串。任何一項發現都不採用。
+A regular skill must be rated SAFE by SkillSpector with a complete analysis. Text-only Markdown skills that are injected but never executed have a narrower rule: 0 findings, maximum severity NONE, the only incomplete items are unparseable code examples, references to missing paths or decorative symbols, and a local check finds no format-control characters, private-use characters or encoded strings of 60+ characters. Any finding means the skill is not used.
 
-## 登入過期
+## Expired logins
 
-Agora 在開始前與每次呼叫失敗時檢查 CLI 登入。過期時自動開一個視窗執行 `claude auth login` 或 `codex login`，你只需要在瀏覽器按登入。Agora 不碰帳號或金鑰。
+Agora checks CLI logins before a run and after every failed call. When a login has expired it opens a window running `claude auth login` or `codex login`; you only click **Log in** in the browser. Agora never touches accounts or keys.

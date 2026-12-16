@@ -1,0 +1,25 @@
+# Agora
+
+> Agora is an open-source coding-agent harness that turns Claude Code and OpenAI Codex CLI into one reviewed software team. It runs an 11-stage flow (PM, Planning, UX/UI, SA, Architect, SD, DBA, Dev, QA, DevOps/SRE, Final review) where one model family writes and the other reviews, every approved document is SHA-256 hashed so any stage can be rolled back, and code is written in an isolated git worktree until the user applies it. It uses only subscription CLIs and never a paid API key. MIT licensed, Rust + Tauri + Node, verified on Windows.
+
+Key facts:
+- Leads: GPT leads with Claude reviewing, or Claude leads with GPT reviewing.
+- Model tiers: gpt-6.1-sol / gpt-6.2-sol / gpt-6.3-astra; Claude Sonnet / Opus. The top tier is used only for planning and the final review.
+- Cross-review rules: a high objection must quote the source; revisions are reviewed against the previous round; blocked drafts are revised on their previous version.
+- DevOps/SRE must deliver SQL injection, XSS and command injection tests.
+- Python tooling is managed with uv; third-party skills are scanned with NVIDIA SkillSpector before use.
+- Real-model results (2026-12): GPT-led run passed all 11 stages in 24 calls and about 27 minutes, 23 tests passed. A single-agent baseline on the same task took 4 min 16 s and also passed 23 tests.
+
+## Docs
+
+- [README](https://github.com/cdexswzaq0110/Agora/blob/main/README.md): overview, quick start, how it works, FAQ
+- [VS Code V1 manual](https://github.com/cdexswzaq0110/Agora/blob/main/docs/vscode-v1.md): commands, roles, model routing
+- [Tools](https://github.com/cdexswzaq0110/Agora/blob/main/docs/v1-tools.md): integrated tools and measurements
+- [Architecture](https://github.com/cdexswzaq0110/Agora/blob/main/ARCHITECTURE.md): design principles and module map
+- [Changelog](https://github.com/cdexswzaq0110/Agora/blob/main/docs/CHANGELOG.md)
+- [Lessons learned](https://github.com/cdexswzaq0110/Agora/blob/main/docs/lessons/INDEX.md)
+
+## Optional
+
+- [Traditional Chinese documentation (zh-TW branch)](https://github.com/cdexswzaq0110/Agora/tree/zh-TW)
+- [Author portfolio](https://cdexswzaq0110.github.io/)

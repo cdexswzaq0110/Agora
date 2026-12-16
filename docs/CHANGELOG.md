@@ -1,236 +1,144 @@
-# 版本紀錄
+# Changelog
 
-每個版本做了什麼、為什麼這樣做。怎麼使用、系統怎麼運作請看 [README](../README.md)；每一輪的過程與證據在 [開發日誌](devlog/README.md)。
+What each version did and why. How to use Agora and how it works is in the [README](../README.md); the process and evidence for each round are in the [dev logs](devlog/README.md) (Traditional Chinese).
 
-| 版本 | 日期 | 一句話 | 開發日誌 |
+| Version | Date | Summary | Dev log |
 |---|---|---|---|
-| 0.11.0（續） | 2026-12-15 | 被擋的草稿在上一版上修訂，只改異議段落；Claude 主責的 Architect 因此通過 GPT 審查 | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
-| 0.11.0（續） | 2026-12-15 | 審查標準校準：high 要逐字引用原文、缺依據降為 medium；修訂稿對照上一輪 high 審；受審草稿限 12,000 字；頂層圖一起送審 | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
-| 0.11.0（續） | 2026-12-14 | 工具實際接上（Karpathy、Agent Skills、Graphify、OmniRoute）、CLI 登入過期自動開登入視窗、DevOps 必交 SQL／XSS／命令注入測試、修訂不收斂時建議改修上游；真實模型驗收 GPT 主責 11 站全過 | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
-| 0.11.0（續） | 2026-12-14 | V1 可選 Claude 主責、GPT 審查，與 GPT 主責共用同一流程；核心設計文件交叉審查；模型不可用時停下，明確同意才降級。經 gpt-6.3-astra 第二輪研討：審查失敗不能核准、`rereview`、VERDICT 精確判讀、QA 條件式審查、移除 5.6 保底 | [27](devlog/2026-12-14-27-claude-lead.md) |
-| 0.11.0 | 2026-12-13 | VS Code 原生 Agent 共用訪談與核准決策，11 站追問、修訂與驗收，附前後對照 | [26](devlog/2026-12-13-26-decisions.md) |
-| 0.10.0 | 2026-12-02 | 稍後看：貼網址、圖片、影片 → 重點筆記，依分類存進 Obsidian；手機分享 | [16](devlog/2026-12-02-16-v0.10-inbox.md) |
-| 0.9.2 | 2026-12-02 | 面試實戰後的修正：審查不再全有或全無、要你回答的地方都有回答框、驗收不合格附修改方案、非 git 資料夾也能隔離；蒸餾三個 agent 專案的心法（參考資料注入、驗證方式必填、發現位置查證、套用前金鑰掃描）；網路安全與 Docker 草稿 | [15](devlog/2026-12-02-15-v0.9.2.md) |
-| 0.9.1 | 2026-12-01 | Codex 審查第一次真的跑通（Windows 沙盒、worktree 路徑、app-server stderr） | [14](devlog/2026-12-01-14-v0.9.1.md) |
-| 0.9 | 2026-11-30 | 只剩四個名詞：程式庫、議題、專案、交付；評估集 | [12](devlog/2026-11-30-12-v0.9.md)、[13](devlog/2026-11-30-13-eval.md) |
-| 0.8.x | 2026-11-29～30 | 交付之後的維護、VS Code「這個檔案」、真模型跑完整流程 | [09](devlog/2026-11-29-09-v0.8.md)、[10](devlog/2026-11-29-10-v0.8.1.md)、[11](devlog/2026-11-30-11-v0.8.2.md) |
-| 0.7 | 2026-11-28～29 | 一鍵交辦、交付流程、VS Code 擴充、自動更新 | [07](devlog/2026-11-28-07-v0.7.md)、[08](devlog/2026-11-29-08-auto-update.md) |
-| 0.6 | 2026-11-17～28 | 程式判定的審查、Serendipity skill | [06](devlog/2026-11-17-06-v0.6.md)、[06.1](devlog/2026-11-28-06-v0.6.1.md) |
-| 0.5 | 2026-11-16 | 專案團隊（18 個角色、五個階段） | [05](devlog/2026-11-16-05-v0.5.md) |
-| 0.4 | 2026-11-16 | 推理強度、情報對照、方案段落留言、手機 QR | [04](devlog/2026-11-16-04-v0.4.md) |
-| 0.3 | 2026-11-16 | 介面重整 | [03](devlog/2026-11-16-03-v0.3-ui.md) |
-| 0.2 | 2026-11-16 | 方案工作坊、每日技術情報 | [02](devlog/2026-11-16-02-v0.2-workshop-and-digest.md) |
-| 0.1 | 2026-11-16 | 地基：兩個 CLI、四種協作方式、用量、計費防護 | [01](devlog/2026-11-16-01-v0.1-foundation.md) |
+| 0.11.0 (cont.) | 2026-12-16 | Single-agent baseline against the 11-stage run: same task, single agent 6× faster, blind review 0 high vs 2 high; a recommended option had dropped a requirement at Planning | [lesson 0030](lessons/0030-single-agent-baseline.md) |
+| 0.11.0 (cont.) | 2026-12-15 | A blocked draft is revised on its previous version, changing only the objected sections; the Claude-led Architect then passed GPT review | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
+| 0.11.0 (cont.) | 2026-12-15 | Review calibration: high objections must quote the source or become medium; revisions are reviewed against the previous round's highs; reviewed drafts limited to 12,000 characters; the top-level diagram is sent for review | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
+| 0.11.0 (cont.) | 2026-12-14 | Tools wired in (Karpathy guidelines, Agent Skills, Graphify, OmniRoute); expired CLI logins open a login window; DevOps must deliver SQL injection / XSS / command injection tests; non-converging revisions suggest revising upstream; real-model run with GPT leading passed all 11 stages | [28](devlog/2026-12-14-28-tools-and-real-runs.md) |
+| 0.11.0 (cont.) | 2026-12-14 | V1 can be led by Claude with GPT reviewing, sharing one flow with GPT-led runs; core design documents are cross-reviewed; an unavailable model stops the run and downgrades only with explicit consent. After a second design review with gpt-6.3-astra: failed reviews block approval, `rereview`, exact VERDICT parsing, conditional QA review, no 5.x fallback | [27](devlog/2026-12-14-27-claude-lead.md) |
+| 0.11.0 | 2026-12-13 | Native VS Code agents share interview and approval decisions; 11-stage questions, revisions and acceptance, with a before/after comparison | [26](devlog/2026-12-13-26-decisions.md) |
+| 0.10.0 | 2026-12-02 | Read-later: paste a URL, image or video → key-point notes, filed by category into Obsidian; share from the phone | [16](devlog/2026-12-02-16-v0.10-inbox.md) |
+| 0.9.2 | 2026-12-02 | Fixes after a live interview: review is no longer all-or-nothing, every question gets an answer box, failed acceptance comes with a fix, non-git folders can be isolated; lessons distilled from three agent projects (reference injection, required verification, verified finding locations, secret scan before apply); network security and Docker drafts | [15](devlog/2026-12-02-15-v0.9.2.md) |
+| 0.9.1 | 2026-12-01 | Codex review worked end to end for the first time (Windows sandbox, worktree path, app-server stderr) | [14](devlog/2026-12-01-14-v0.9.1.md) |
+| 0.9 | 2026-11-30 | Down to four nouns: repository, topic, project, delivery; evaluation set | [12](devlog/2026-11-30-12-v0.9.md), [13](devlog/2026-11-30-13-eval.md) |
+| 0.8.x | 2026-11-29–30 | Maintenance after delivery, VS Code "this file", full flow with real models | [09](devlog/2026-11-29-09-v0.8.md), [10](devlog/2026-11-29-10-v0.8.1.md), [11](devlog/2026-11-30-11-v0.8.2.md) |
+| 0.7 | 2026-11-28–29 | One-click hand-off, delivery pipeline, VS Code extension, auto-update | [07](devlog/2026-11-28-07-v0.7.md), [08](devlog/2026-11-29-08-auto-update.md) |
+| 0.6 | 2026-11-17–28 | Review verdicts decided by code, Serendipity skills | [06](devlog/2026-11-17-06-v0.6.md), [06.1](devlog/2026-11-28-06-v0.6.1.md) |
+| 0.5 | 2026-11-16 | Project team (18 roles, five phases) | [05](devlog/2026-11-16-05-v0.5.md) |
+| 0.4 | 2026-11-16 | Reasoning effort, digest comparison, comments on plan sections, phone QR | [04](devlog/2026-11-16-04-v0.4.md) |
+| 0.3 | 2026-11-16 | Interface redesign | [03](devlog/2026-11-16-03-v0.3-ui.md) |
+| 0.2 | 2026-11-16 | Plan workshop, daily tech digest | [02](devlog/2026-11-16-02-v0.2-workshop-and-digest.md) |
+| 0.1 | 2026-11-16 | Foundation: two CLIs, four collaboration modes, usage, billing guard | [01](devlog/2026-11-16-01-v0.1-foundation.md) |
 
-## 0.10.0：稍後看（網址、圖片、影片 → Obsidian 筆記）
+## 0.10.0: Read-later (URLs, images, videos → Obsidian notes)
 
-起點：「我經常會有圖片、影片或一個網址，但都會忘記看」「希望能夠建立一個 Obsidian，在裡面快速重點整理、快速分類」。
+Starting point, in the user's words: "I often have an image, a video or a URL, but I forget to look at it", and "I want an Obsidian vault where I can quickly summarize and categorize them".
 
-- 導覽列新增 **稍後看**：
-  - 可以貼網址或文字、貼圖片、拖進圖片或影片。
-  - 手機可以選相簿，或從其他 App「分享 → Agora」。
-- 程式先讀內容（網頁全文、`yt-dlp` 字幕、`ffmpeg` 畫面），再交給一個 CLI 模型整理成重點。每一則都寫明「整理時看到的是什麼」。
-- 筆記依分類寫進 Obsidian 筆記庫的 `稍後看/` 資料夾：
-  - 附 YAML 屬性。
-  - `首頁.md` 列出未看的和全部分類。
-  - 標為已看會同步改筆記的屬性。
-- 從清單移除時，筆記保留。
-- 第一次真模型執行發現兩個問題，都已修正：
-  - 「（無法判斷，待確認）」被當成分類。
-  - 舊版 yt-dlp 被 YouTube 擋下：現在改成退回讀影片頁，並寫明修法。
-- [技術說明 20](tech/20-inbox-obsidian.md)。
+- A **Read later** tab: paste a URL or text, paste or drop images and videos. On the phone, pick from the gallery or use Share → Agora.
+- Code reads the content first (full web page text, `yt-dlp` subtitles, `ffmpeg` frames), then one CLI model summarizes it. Each note states what was seen while summarizing.
+- Notes are written by category into the vault's read-later folder with YAML properties; a home note lists unread items and categories; marking an item as read updates the note. Removing an item from the list keeps the note.
+- The first real-model run found two bugs, both fixed: "(cannot tell, to confirm)" was treated as a category, and an old yt-dlp was blocked by YouTube (now falls back to the video page and explains the fix).
+- [Tech note 20](tech/20-inbox-obsidian.md).
 
-**同一版（不升版號）：植入缺陷的審查基準**
+**Same version: a planted-defect review benchmark**
 
-- 新增 `bench/review-defects`：11 題、8 個植入的缺陷，用真模型量規格審查的漏判與誤擋（[技術文件 21 §12.5](tech/21-agent-hierarchy.md)）。Claude、Codex 都抓到 8/8 缺陷、0 誤報。
-- 新增難題 `bench/review-defects/hard`：13 題、9 個缺陷，條件寫的測試存在、通過，但測不到缺陷。各跑 3 次：Codex 漏 3/27、Claude 漏 2/27，都是同一題（共用的預設 list）；程式查證沒有多擋下，也沒有誤擋（[§12.6](tech/21-agent-hierarchy.md)）。
-- 基準程式加上 `--first-run`、`--merge`，以及多次執行時的一致性統計。
-- 找出漏判的原因（[§12.7](tech/21-agent-hierarchy.md)）：規格審查的提示詞說「不評論品質」，Claude 看到 bug 也歸成品質問題；Codex 只看測試有沒有過。在提示詞加一句「條件要對所有輸入成立」後，兩家 6/6 抓到。基準程式加上 `--quality`、`--variant`。
-- **規格審查和回歸驗收的提示詞加上這句話**（`prompts::ALL_INPUTS`）：條件要對所有合理的輸入成立，看到會違反的路徑就判不通過，不能推給品質審查。審查會比較嚴，可能會挑出邊界情況。
-- 規格審查的解析器接受 Codex 的寫法：輪次寫在 `path`（`1`、`verify_round: 1`）、`review.result` 沒有圍欄。那一輪仍必須存在。修正後 Codex 被拒收的回覆從 6 次降為 1 次，誤擋從 2 條降為 0 條。
-- 重試的提示詞、改弱提醒抽成共用函式（`prompts::ask_review_retry`、`weakened_tests_note`），基準和交付流程用同一份文字。
-- 新增技術文件 21：大 agent 調度小 agent、怎麼減少幻覺、真實紀錄的數據。
+- `bench/review-defects`: 11 tasks, 8 planted defects, measuring missed and false blocks in spec review with real models. Claude and Codex both caught 8/8 with 0 false positives.
+- Hard set `bench/review-defects/hard`: 13 tasks, 9 defects where the tests named in the criteria exist and pass but cannot detect the defect. Three runs each: Codex missed 3/27, Claude 2/27, all on the same task (a shared default list); code verification added no extra blocks and no false blocks.
+- Root cause of the misses: the spec-review prompt said "do not judge quality", so Claude filed real bugs as quality issues and Codex only checked whether tests passed. Adding "the condition must hold for all inputs" got both to 6/6. This sentence is now in the spec-review and regression prompts (`prompts::ALL_INPUTS`).
+- The spec-review parser accepts Codex's formats (round written in `path`, unfenced `review.result`); rejected Codex replies dropped from 6 to 1, false blocks from 2 to 0.
 
-**同一版（不升版號）：參考三個 agent 專案的四項改進**
+**Same version: four improvements learned from three agent projects**
 
-- 模型登入過期或額度用完時：記成不可用；稍後看、情報改派另一家重試一次，並寫明原因。重新登入後一分鐘內就會恢復。
-- 驗收條件寫了測試名稱時，程式自己核對：失敗就改判不通過，找不到就改成無法確認。
-- 偵測測試被改弱：刪掉的斷言、新增的跳過、刪除的測試檔，交給規格審查者判斷。
-- 某條件沒過、後來修好時，「存入程式庫記憶」的預設文字是程式擬的教訓。
-- [開發日誌 20](devlog/2026-12-09-20-agent-patterns.md)。
+- An expired login or exhausted quota marks a model unavailable; read-later and the digest retry once on the other family. Recovery within a minute after logging in again.
+- When a criterion names a test, code checks it: a failure becomes "not passed", a missing test becomes "cannot confirm".
+- Weakened tests (removed assertions, new skips, deleted test files) are flagged to the spec reviewer.
+- When a failed criterion is later fixed, the suggested repository-memory text is a lesson drafted by code. [Dev log 20](devlog/2026-12-09-20-agent-patterns.md).
 
-**同一版（不升版號）：聽得懂沒有字幕的影片**
+**Same version: videos without subtitles**
 
-- 稍後看支援 Facebook、Instagram 的影片網址。
-- 沒有字幕時只抓聲音，在這台電腦上轉成文字（faster-whisper），轉完刪掉音檔。在稍後看頁面底部設定。
-- 只讀到標題的影片可以按「重新整理」重跑。
-- [開發日誌 19](devlog/2026-12-07-19-video-speech.md)。
+- Read-later supports Facebook and Instagram video URLs. Without subtitles, only the audio is downloaded and transcribed locally with faster-whisper, then deleted. [Dev log 19](devlog/2026-12-07-19-video-speech.md).
 
-**同一版（不升版號）：備忘錄**
+**Same version: memos**
 
-- 導覽列新增 **備忘錄**：便利貼牆，每張是一個大類（例如「考試」），底下是它的項目。
-- 大類可以改名、換顏色、釘選、刪除；項目可以新增、打勾、修改、刪除、清除已完成。
-- 電腦和配對過的手機共用一份。
-- 純文字，不經過模型，不花額度。
-- 備忘錄檔案讀不懂時會報錯並保留原檔，不會當成空清單覆蓋掉。
-- [開發日誌 18](devlog/2026-12-07-18-memos.md)。
+- A sticky-note wall of categories and items, shared between the PC and paired phones. Plain text, no model, no quota. An unreadable memo file raises an error and is kept instead of being overwritten. [Dev log 18](devlog/2026-12-07-18-memos.md).
 
-**同一版（不升版號）：隔離執行（Docker）**
+**Same version: isolated execution (Docker)**
 
-- 實作者的 CLI 和驗證指令可以在 Docker 容器裡執行：
-  - 只掛載這個專案的工作區，加上兩個 CLI 登入檔的複本。
-  - 不帶入本機環境變數。
-  - 沒有 Linux 權限，非 root，有記憶體與行程數上限。
-- 分析、設計、審查、diff、套用仍在本機。
-- 設定頁可以建立執行環境 `agora-runner:1`，並開關這個功能。
-- 你在結果頁選「算通過」的條件直接記為通過，不再交給審查者重判。
-- 測試與建置快取不會進 diff 或套用回專案。
-- 用真模型跑過：容器裡完整跑一次「小修改」，結論 approved、證據等級「已確認」。
-- 面試專案用接續修完：AC3 每週排程、AC11 持久化；AC12 Docker 實際啟動驗證。
-- 「容器弄不壞本機」：
-  - 容器改用**自己的登入**（volume，不碰你本機的登入）。
-  - `node_modules`／`.venv` 改用 volume，不會寫進你的專案。
-  - `.git` 唯讀。
-  - 一次只跑一個容器，記憶體依 Docker 總量調整。
-  - 啟動時移除殘留的容器與依賴 volume。
-  - 路徑有空格、中文、逗號也能掛載。
-  - 以上都用真實 Docker 測過。
-- [技術說明 19](tech/19-docker-and-security.md)。
+- The implementer's CLI and the verification command can run in a Docker container that mounts only this project's worktree plus copies of the two CLI logins, carries no host environment variables, runs as non-root with memory and process limits. Analysis, design, review, diff and apply stay local.
+- The container uses its own logins (a volume), `node_modules` / `.venv` live in volumes, `.git` is read-only, one container at a time, leftovers removed at start, and paths with spaces, CJK characters or commas mount correctly. All tested with real Docker. [Tech note 19](tech/19-docker-and-security.md).
 
-**同一版（不升版號）：需求釐清改用 grill-me**
+**Same version: requirement interviews use grill-me**
 
-- 分析師改用 [grill-me](https://github.com/mattpocock/skills)（MIT）的方法：查得到的自己查；你回答之後，只問這個回答新打開的問題。
-- 每題仍有預設答案，不回答也能直接核准；最多 3 輪，呼叫上限不變。小修改不會被問。
-- 修訂後的文件少了章節會告訴你；「需求拷問」範本由它取代。
-- 真模型只對照了 2 題，有好有壞：[開發日誌](devlog/2026-12-07-17-grill-me.md)。
+- The analyst follows [grill-me](https://github.com/mattpocock/skills) (MIT): look up what can be looked up, and after each answer ask only what that answer opened. Every question still has a default answer; at most 3 rounds. Compared on only 2 tasks with real models, with mixed results: [dev log](devlog/2026-12-07-17-grill-me.md).
 
-## 0.9.2：面試實戰後的修正
+## 0.9.2: fixes after a live interview
 
-起點：用 Agora 在面試現場做一個品牌能見度監測系統，分析、設計、三個切片、四次測試都通過，最後卻停在「審查回覆兩次都無法採用」，驗收頁 12 條全是「?」。整理後的根本問題與修正（[lessons/0021](lessons/0021-review-parser-rejected-two-real-answers.md)）：
+Starting point: Agora was used live in an interview to build a brand-visibility monitor. Analysis, design, three slices and four test runs passed, but the run stopped at "review reply rejected twice" and all 12 acceptance criteria showed "?". Root causes and fixes ([lesson 0021](lessons/0021-review-parser-rejected-two-real-answers.md)):
 
-- **審查不再全有或全無**：
-  - 解析器接受真實審查者的寫法：驗證輪次寫在說明文字裡、路徑帶行號範圍，都照樣逐項查證。
-  - 重試後只剩「通過但證據查不到」時，只把那幾條改成「無法確認」，其他判定照常採用。
-  - 不通過一定會送回修訂。
-  - 重試時列出上次的不通過；要改判通過，必須說明理由。
-- **修訂與審查不同家**：修訂交給「不是審查者」的那一家，不會自己改、自己審。
-- **分析師自己決定細節，不清楚的才問，而且一定附預設答案**：
-  - 沒說的細節直接決定，寫進「假設與待確認問題」。
-  - 說得不清楚的寫進「需要你確認（沒回答就照預設）」。
-  - 驗收標準只來自使用者的要求；分析師自己補的要求不列入驗收。
-- **要你回答的地方都有回答框**：
-  - 核准關卡：「需要你回答」的每一題都有輸入框；「我替你決定的」也可以改。交付流程裡有回答時，先讓分析師依回答更新文件。
-  - 結果頁：每條沒通過的驗收條件都有「要修／算通過」和說明欄。「交給團隊繼續修」會開接續專案，沿用同一份文件、驗收合約和工作區，再重新驗收。
-- **驗收不合格一定附修改方案**：審查者對每條不通過、無法確認的條件都要寫 `fix`，會送進修訂，也會顯示在驗收頁和結果頁；沒寫就退回「依審查理由修正」。
-- **不是 git 的資料夾也能隔離**：第一次寫入前先 `git init` 並存一份初始快照，只多出 `.git`；`node_modules/`、`.env` 不進快照。
-- **新專案不用沙盒**：「新資料夾或其他資料夾」可以填一個還不存在的路徑，Agora 會建立這個資料夾並加成程式庫。
-- 驗收頁寫明為什麼沒有判定，例如被拒收或還沒審查；被拒收的回覆判定標「僅供參考，未採用」。
+- **Review is no longer all-or-nothing**: the parser accepts real reviewer formats; after a retry, only the criteria whose evidence cannot be found become "cannot confirm"; a failure always goes back for revision; changing a failure to a pass requires a reason.
+- **Revision and review are done by different families.**
+- **The analyst decides details and asks only about unclear points, always with a default answer.** Acceptance criteria come only from the user's requirements.
+- **Every question has an answer box**, at the approval gate and on the result page; "hand back to the team" opens a follow-up project with the same documents, contract and worktree.
+- **Failed acceptance always comes with a fix**, shown on the acceptance and result pages.
+- **Non-git folders can be isolated** (initial `git init` snapshot; `node_modules/` and `.env` excluded), and new projects can be created at a path that does not exist yet.
 
-**同一版的第二輪：蒸餾三個 agent 專案的心法**（Claude 與 Codex 用 Agora 的方案工作坊討論，全文見 [design/2026-12-02-distill](design/2026-12-02-distill/README.md)）：
+**Second round of the same version: lessons distilled from three agent projects** (Claude and Codex discussed them in Agora's plan workshop; full text in [design/2026-12-02-distill](design/2026-12-02-distill/README.md), Traditional Chinese):
 
-- skill 點名的參考資料跟著注入（5 個核心 skill 原本都讀不到，[lesson 0022](lessons/0022-skill-named-a-reference-the-model-could-not-read.md)）。
-- 驗收標準每條都要寫「（驗證：…）」；合約不完整時，先自動請分析師補一次。
-- 品質審查發現的位置由程式查證；查不到位置的「高」降為「中」，不單獨觸發修訂。
-- 套用前掃描新增的行：私鑰和已知 token 格式會阻擋，必須確認才套用；寫死的密碼只記錄。
+- References named by a skill are injected with it ([lesson 0022](lessons/0022-skill-named-a-reference-the-model-could-not-read.md)).
+- Every acceptance criterion must state how it is verified; an incomplete contract is sent back to the analyst once.
+- Code verifies the location of quality findings; a "high" without a findable location becomes "medium".
+- New lines are scanned before apply: private keys and known token formats block until confirmed; hard-coded passwords are logged.
 
-**安全、手機與部署**：
+**Security, mobile and deployment**: only local, private-network and Tailscale connections; paired devices expire after 30 idle days; API responses are `no-store`; the QR code updates when the network changes; Docker drafts with an admin token (not yet built or verified).
 
-- 只接受本機、私有網段、Tailscale 的連線。
-- 30 天沒使用的已配對裝置自動失效。
-- API 回應加 `no-store`。
-- QR code 在網路改變時自動更新（不再顯示舊 IP）。
-- Docker 草稿：`Dockerfile`、`compose.yml`、管理權杖 `AGORA_ADMIN_TOKEN`（[技術說明 19](tech/19-docker-and-security.md)，尚未建置驗證）。
+## 0.9.1: Codex review works end to end
 
-**介面化繁為簡**：
+Before this, the Codex weekly quota was above 97% in every real run, so all reviews were rerouted to Claude. The first real Codex review exposed three problems that only show up in real runs: read-only runs also need the Windows sandbox ([0018](lessons/0018-read-only-codex-reviewer-had-no-windows-sandbox.md)), the prompt must name the worktree as the working folder ([0019](lessons/0019-prompt-named-the-project-folder-not-the-worktree.md)), and the app-server probe must read stderr ([0020](lessons/0020-app-server-probe-never-read-stderr.md)).
 
-- 手機上的程式碼、表格、長網址都留在框內。
-- 專案頁把「套用／丟棄」移到結論下面。
-- 已通過的驗收條件收成一行「已通過（N）」。
+## 0.9: four nouns
 
-## 0.9.1：Codex 審查第一次真的跑通
-
-之前所有真實執行時，Codex 週額度都在 97% 以上，審查全部改派給 Claude。額度重置後第一次讓 Codex 審查，修了三個只有真實執行才看得到的問題：唯讀時也要帶 Windows 沙盒（[0018](lessons/0018-read-only-codex-reviewer-had-no-windows-sandbox.md)）、提示詞的工作目錄要寫 worktree（[0019](lessons/0019-prompt-named-the-project-folder-not-the-worktree.md)）、探測用的 app-server 要讀 stderr（[0020](lessons/0020-app-server-probe-never-read-stderr.md)）。
-
-## 0.9：只剩四個名詞
-
-| 名詞 | 一句話 |
+| Noun | In one sentence |
 |---|---|
-| **程式庫** | 一個資料夾（git repo）。Agora 在這裡工作，不替你 commit。 |
-| **議題** | 一個想法，還說不出「做完長什麼樣」。記下來、請 Claude 和 Codex 討論，想清楚了就**轉成專案**。 |
-| **專案** | 講得出「做完長什麼樣」的工作，**交給 Agent 團隊**：需求分析 → 垂直切片設計 → 你核准（可關）→ 每片實作並跑測試 → 逐條驗收 → 你套用。 |
-| **交付** | 專案套用後留下的紀錄；回歸驗收、維護都從這裡開始。 |
+| **Repository** | A folder (git repo). Agora works here and never commits for you. |
+| **Topic** | An idea you cannot yet describe as "done". Write it down, let Claude and Codex discuss it, then **turn it into a project**. |
+| **Project** | Work whose "done" you can describe, **handed to the Agent team**: requirements → vertical-slice design → your approval → implement and test each slice → per-criterion acceptance → you apply. |
+| **Delivery** | The record left after a project is applied; regression checks and maintenance start here. |
 
-捷徑：**小修改**（很小、很明確的改動：直接實作 → 測試 → 審查，不寫文件、不停下來）。
+Shortcut: **small change** (tiny and clear: implement → test → review, no documents, no stops). Before starting, ask one question: "Can I describe what done looks like?" Small and yes → small change; yes → project; no → topic.
 
-開工前只問一句：**「做完長什麼樣，你現在講得出來嗎？」** 講得出來而且很小 → 小修改；講得出來 → 專案；講不出來 → 議題。
+- The architect splits work into **vertical slices** (at most 3, each with its own tests). Discussion, debate, roundtable, workshop and templates moved to "Advanced".
+- **Evaluation set** ([eval/](../eval/README.md)): 12 tasks with hidden tests, pass@k / pass^k, compared with plain Claude Code.
 
-- 首頁就是「新專案」：填資料夾路徑（沒有對應的程式庫會自動建立）、寫做完長什麼樣、按「交給 Agent 團隊」。驗證指令沒填就用架構師在文件裡寫的。
-- 架構師用**垂直切片**拆任務（最多 3 片，每片自帶測試、可單獨驗證，不准有只寫測試的任務）；需求分析師先檢查環境，只用已安裝的套件。
-- 討論、辯論、圓桌、工作坊、範本收進「進階」；18 人的專案團隊在議題頁的「深入規劃」。
-- **評估集**（[eval/](../eval/README.md)）：12 題、隱藏測試、pass@k／pass^k，對照直接用 Claude Code。
-- 設計與取捨：[docs/design/2026-11-30-simplify](design/2026-11-30-simplify/README.md)（從 claude-Godzilla-z 與 AI Agent 課程蒸餾的原則）。
+## 0.8: maintenance after delivery
 
-## 0.8：交付之後的維護
+- **Delivery records** in `docs/agora/<project>/delivery.json` and `docs/agora/INDEX.md`: base commit, changed files with fingerprints, and for every criterion its task, files, latest verdict and evidence.
+- **Maintenance page**: health, to-dos, deliveries grouped by feature, impact analysis (which criteria to re-check when a file changes).
+- **Regression check**: read-only, criterion by criterion against current code; failures become to-dos automatically.
+- **VS Code "this file"** (0.8.1): the panel shows which deliveries and criteria the open file belongs to. Decisions: [ADR-0008](adr/0008-maintenance-after-delivery.md).
 
-- **交付紀錄**：按「套用」時，Agora 把這次交付記下來並寫進程式庫的 `docs/agora/<專案>/delivery.json` 與 `docs/agora/INDEX.md`：基準 commit、改過的檔案（含內容指紋）、每條驗收條件對應的任務、檔案、最近一次判定與證據。
-- **「維護」頁**：健康狀態（條件通過幾條、哪些失敗或沒有證據、哪些檔案在交付後被改過）、維護待辦、依功能線分組的交付、影響分析（改這個檔案要重驗哪些條件）。
-- **交給 Agora**：待辦按一下就開工，自動帶入原交付的需求、條件與檔案；修正走快速修改（先寫會失敗的測試），延伸功能與重構走完整流程（舊條件仍要成立、重構行為不變）。
-- **回歸驗收**：唯讀，對照目前的程式碼逐條判定（沿用 v0.6 的程式判定），失敗的條件自動成為待辦、通過的自動關閉。
-- **VS Code「這個檔案」**（0.8.1）：在編輯器切到哪個檔案，Agora 面板就顯示它屬於哪些交付、涉及哪些驗收條件與最近結果，可以直接回歸驗收；右鍵「Agora：回報這段程式的問題…」會帶入檔案與行號，加入待辦後可以馬上交給 Agora。
-- 決策見 [ADR-0008](adr/0008-maintenance-after-delivery.md)、[技術說明 17](tech/17-maintenance.md)。
+## 0.7: one-click hand-off, VS Code extension
 
-## 0.7：一鍵交辦、VS Code 擴充
+- **Delivery pipeline**: Claude writes the requirement analysis, Codex designs and assigns tasks, you approve before any code is written, tests run after each task, and acceptance is decided by code against sealed criteria. [ADR 0006](adr/0006-delivery-pipeline.md).
+- **Quick fix** (Claude implements → project tests → Codex reviews, one revision) and **full delivery** (plan with acceptance criteria, approved by you first).
+- Verification commands are auto-detected (`cargo test`, `npm test`, `pytest`, `go test ./...`).
+- **VS Code extension** ([`vscode/`](../vscode/README.md)): hand off work from the sidebar, watch each turn live, approve plans, compare files in the diff editor, then apply. Everything is written in an isolated worktree; Agora never commits.
 
-- **完整流程（交付流程）**：在 VS Code 把題目交給 Agora，Claude 先寫**需求分析**（套用你的系統設計 SOP），Codex 再做**設計並把任務分派**給 Claude／Codex；文件開在編輯器裡給你改、按核准才動工；執行者依任務分工實作、每個任務後跑測試；最後依封存的驗收標準**逐條驗收**（程式判定），有問題由 lead 修。每一則發言都記錄用了哪個 Serendipity skill。設計：[ADR 0006](adr/0006-delivery-pipeline.md)。
-- **一鍵交辦**：不用先選模式、參與者和一堆選項。「專案」頁最上方寫下要做的事，按其中一個：
-  - **快速修改**：Claude 實作 → 跑專案測試 → Codex 審查，最多修訂一次，不停下來等你；
-  - **完整交付**：先產出附驗收條件的方案，**你核准後**才實作 → 測試 → 逐條審查。
-- **驗證指令自動偵測**：`cargo test`、`npm test`／`pnpm test`／`yarn test`、`pytest`、`go test ./...`，可以改或清空。
-- **VS Code 擴充**（[`vscode/`](../vscode/README.md)）：在編輯器側邊欄交辦目前資料夾的工作，即時看每一則發言與驗證結果，在面板核准方案，用 VS Code 的 diff 編輯器比對每個檔案，再按「套用」。編輯器選取程式碼 → 右鍵就能把檔案與行號帶進任務。
-- 兩者都在隔離的 worktree 寫入，**套用仍由你決定**，Agora 不 commit。設計：[ADR 0005](adr/0005-one-click-presets-and-vscode.md)、[技術說明 16](tech/16-quick-presets-and-vscode.md)。
+## 0.6: auditable review, Serendipity skills
 
-```bash
-python -I scripts/package_vscode.py                      # → target/agora-vscode-0.9.0.vsix（只用標準函式庫）
-code --install-extension target/agora-vscode-0.9.0.vsix
-```
+- **Review verdicts decided by code** (after [review-bridge](https://github.com/fortes1219/review-bridge)): criteria are sealed as AC1…ACn on approval; spec review must give evidence for each pass; quality review runs only after all pass. Replies with missing criteria, missing evidence or a mismatched version do not count.
+- **Version fingerprints** before verification, before review and after review; a workspace change during review voids it.
+- **Read-only proof**: the settings page can prove the reviewer cannot write; unproven reviews are capped at "inferred".
+- **Serendipity skills**: [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) v2.0.0 with 9 core skills, injected by Agora per stage and recorded per turn.
 
-## 0.6：可稽核的審查、Serendipity skill
+## 0.5: project team
 
-- **審查結論由程式判定**（參考 [review-bridge](https://github.com/fortes1219/review-bridge)）：方案核准時，驗收條件被切成 AC1…ACn 並封存；實作後先做**規格審查**（逐條判定，通過一定要有證據），全部通過才做**品質審查**。缺條件、沒證據、版本對不上的審查回覆一律不算數。專案頁直接看得到每一條的判定與證據。
-- **版本指紋**：驗證前、交給審查者前、審查後各取一次 git 指紋；審查期間工作區有變動，那次審查就作廢。
-- **唯讀證明**：設定頁可以實際證明審查者寫不進檔案；沒證明過的，結論最高只到「推論」。
-- **Serendipity skill**：使用者自己的 harness [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany) 升級為 v2.0.0——9 個核心 skill（Agent Skills 標準，Claude Code 與 Codex 共用）。Agora 依團隊階段與工作坊步驟**自己注入**對應的 skill（不靠 CLI 自動觸發），每則發言都記錄用了哪個 skill；Skills 頁看得到版本、驗證狀態與使用次數。[Serendipity-Epiphany-Codex](https://github.com/cdexswzaq0110/Serendipity-Epiphany-Codex) 改為從同一份來源同步 skill。
-- **用語**：「議題」改叫**專案**；原本的「專案」（工作資料夾）改叫**程式庫**。
-- 設計、互評與紅隊：[docs/design/2026-11-17-v0.6](design/2026-11-17-v0.6/05-final-plan.md)；技術說明：[docs/tech/15](tech/15-review-and-skills.md)；驗收清單：[docs/ACCEPTANCE.md](ACCEPTANCE.md)；Skill 使用說明：[docs/SKILLS.md](SKILLS.md)。
-
-## 0.5：專案團隊
-
-- **專案團隊**（導覽「團隊」）：寫下一個構想，由 PM、UX、SA、Architect、SD、DBA、Dev、QA、DevOps/SRE、LLM、NLP、AI、系統設計師、系統架構師、資料分析師、ML、MLOps、DL 共 18 個角色，分五個階段替你做事：**構想收斂 → 可行性分析 → 需求與體驗 → 技術設計 → 任務拆分**。每個階段都停下來等你核准；可行性分析可以直接決定「不做」。任務清單核准後，每一項可以一鍵交給方案工作坊實作。
-- **成本看得見**：快速 5 次、標準 9 次（AI 類 11 次）模型呼叫；開始前顯示，超過工作流上限要你確認。每個角色都留下「完整／簡查／不適用」紀錄，缺席的角色標成「缺漏」，不會假裝通過。
-- 上游文件改版時，依據舊版的下游文件自動標成「已過期」；重複點擊不會多開專案；文件可以匯出到專案的 `docs/agora/`。設計與紅隊修訂：[docs/design/2026-11-16-v0.5](design/2026-11-16-v0.5/05-final-plan.md)；技術說明：[docs/tech/14](tech/14-team-workflow.md)。
-- **動態效果與命令面板**（GPT 實作）：參考 [cdexswzaq0110.github.io](https://cdexswzaq0110.github.io/) 的動態語彙；Ctrl／⌘＋K 開命令面板；設定可選自動／開／關，降低動態時全部停用。
-- **本機擴充**：個人的內容（例如自己的桌寵角色、助理人設）放在 本機擴充（`web/local/`，git 忽略，只在自己的電腦）；公開的 repo 與 Release 不包含它們，只有通用的助理聊天 API。
-- **Tailscale**：讀取實際的 `tailscale serve` 設定，只在空的連接埠（443／8443／10000）加上 Agora，不覆蓋你已有的服務。
+- 18 roles across five phases (idea → feasibility → requirements and experience → technical design → task breakdown), each phase waiting for approval; feasibility can decide "do not build". Visible cost: 5, 9 or 11 model calls.
+- Downstream documents based on an outdated upstream version are marked stale. Motion effects and a command palette (Ctrl/⌘+K). Tailscale integration that never overwrites existing services.
 
 ## 0.4
 
-- 一樣先讓 Claude 與 GPT 提案、互評、紅隊審視再實作（[docs/design/2026-11-16-v0.4](design/2026-11-16-v0.4/05-final-plan.md)）；手機 QR 連線則直接**分派給 GPT 實作**，Claude 審查後合併。
-- **推理強度可調**：每位參與者都能選 low…max（依模型實際支援的值；Codex 讀它自己的模型清單、Claude 讀 `--help`），伺服器會擋下不支援的值。
-- **情報對照昨天**：新上榜、升溫（同來源同指標 +30% 且 +10 以上）、連續上榜天數、關注主題的變化；不多花任何模型呼叫。導覽列有未讀點，手機讀過電腦也算讀過。
-- **方案段落留言**：核准前可以對方案的某一段留言，修訂時逐條送給總結者。結論會建議一句「存入程式庫記憶」，你可以改了再存。
-- 手機底部導覽、鍵盤快捷鍵（`?` 看全部，可關閉）、情報／用量／設定三頁重整（目錄、未儲存提醒）。
-- 修正：隔離 CLI 個人設定後，Codex 實作者其實寫不進檔案（[lessons/0011](lessons/0011-isolating-cli-config-dropped-codex-write-sandbox.md)）。
+- Adjustable reasoning effort (low…max, validated against each model's real options), digest comparison with yesterday, comments on plan sections, mobile bottom navigation and keyboard shortcuts.
+- Fix: after isolating personal CLI config, the Codex implementer could not write files ([lesson 0011](lessons/0011-isolating-cli-config-dropped-codex-write-sandbox.md)).
 
-## 0.3：介面
+## 0.3: interface
 
-- 先讓 Claude 與 GPT 各自提案、互評、整合，GPT 再紅隊審視，然後才實作：過程全文在 [docs/design/2026-11-16-ui-v0.3](design/2026-11-16-ui-v0.3/05-final-plan.md)。
-- **首頁工作台**：第一個畫面就能寫專案；頂部的待辦列與導覽徽章告訴你哪個方案在等你核准；一行流程摘要說清楚會發生什麼。
-- **專案頁先看成果**：核准面板是「方案文件＋固定的決策欄」；討論依輪收合，每則發言留一行摘要；側欄有階段目錄。
-- 鍵盤操作、ARIA 語意與 `aria-live` 宣告、手機 44px 觸控、深色主題都在瀏覽器量測過（還沒用實際的螢幕閱讀器測）；示範模式現在預設只用模擬模型。
+- Proposals by Claude and GPT, cross-critique, merge and red-team before implementation. Home workbench, results-first project page, keyboard and ARIA support, 44px touch targets, dark theme.
 
 ## 0.2
 
-- **方案工作坊**（預設模式）：獨立提案 → 互評 → 整合成有驗收標準的方案 →（紅隊）→ **你核准** → 在 git worktree 實作 → 驗證 → 依驗收標準審查 → 你看 diff 再決定套用。
-- **每日技術情報**：每天整理 Hacker News、GitHub Trending、Lobsters、Reddit、dev.to、Hugging Face Papers 的熱門項目，產出附來源編號的繁體中文摘要。
-- 另有專案範本、ADR 與 lesson 匯出、額度不足時自動改派、分岔、盲審、檢索式記憶、模式比較、排程專案、QR 配對、語音輸入、用量圖表、MCP server。
-- 文件：[技術文件](tech/README.md)、[開發日誌](devlog/README.md)、[講解指南](tech/presentation-guide.md)。
+- **Plan workshop**: independent proposals → cross-critique → merged plan with acceptance criteria → (red team) → **your approval** → implementation in a git worktree → verification → review → you check the diff and apply.
+- **Daily tech digest** from Hacker News, GitHub Trending, Lobsters, Reddit, dev.to and Hugging Face Papers, with numbered sources.
+- Also: templates, ADR and lesson export, rerouting when a quota is low, blind review, retrieval memory, scheduled projects, QR pairing, voice input, usage charts, MCP server.

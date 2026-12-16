@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Agora, please cite it as below."
+title: "Agora: a cross-model coding-agent harness for Claude Code and Codex"
+abstract: "Agora turns Claude Code and OpenAI Codex CLI into one reviewed software team: an 11-stage role pipeline with cross-model review, hashed approvals with rollback, isolated git worktrees and subscription-only model access."
+authors:
+  - family-names: "Huang"
+    given-names: "Hua Yu"
+    alias: "TerryH"
+repository-code: "https://github.com/cdexswzaq0110/Agora"
+url: "https://cdexswzaq0110.github.io/"
+license: MIT
+version: "0.11.0"
+date-released: "2026-12-13"
+keywords:
+  - claude-code
+  - codex
+  - ai-coding-agent
+  - multi-agent
+  - code-review
+  - agent-harness
+  - llm
