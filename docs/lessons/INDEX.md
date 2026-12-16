@@ -33,3 +33,4 @@
 | 0027 | [每輪修訂都換一批高嚴重度異議，Architect 修了 6 次仍不收斂](0027-revisions-did-not-converge.md) | 已確認 | 連續被擋 3 輪就改修上游、縮小範圍，修訂優先刪減機制 |
 | 0028 | [審查標準校準：high 要附原文、複審對照上一輪](0028-review-standard-calibration.md) | 已確認 | high 需逐字依據；修訂稿對照上一輪 high 審；圖一起送審 |
 | 0029 | [修訂要在上一版上改，不能整份重寫](0029-revise-on-the-previous-draft.md) | 已確認 | 被擋時 brief 附上一版草稿，只改異議段落 |
+| 0030 | [單一 agent 對照：同一題快 6 倍、盲審沒有 high](0030-single-agent-baseline.md) | 已確認（n=1） | 推薦選項不能悄悄刪需求；GPT 恢復後用同模型重跑 |
