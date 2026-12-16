@@ -1,7 +1,8 @@
 {
   "name": "agora-vscode",
   "displayName": "Agora Agent",
-  "description": "GPT 主責、Claude 審查。從 PM 訪談到驗收與維運，使用 CLI 訂閱，保留舊版交辦流程。",
+  "keywords": ["claude code", "codex", "ai agent", "multi-agent", "code review", "llm"],
+  "description": "Claude Code and OpenAI Codex as one reviewed software team: 11 roles from PM interview to QA and DevOps, cross-model review, rollback at every stage, subscription CLIs only.",
   "version": "0.11.0",
   "publisher": "cdexswzaq0110",
   "license": "MIT",
