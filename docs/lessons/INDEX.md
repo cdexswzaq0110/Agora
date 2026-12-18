@@ -34,3 +34,4 @@
 | 0028 | [審查標準校準：high 要附原文、複審對照上一輪](0028-review-standard-calibration.md) | 已確認 | high 需逐字依據；修訂稿對照上一輪 high 審；圖一起送審 |
 | 0029 | [修訂要在上一版上改，不能整份重寫](0029-revise-on-the-previous-draft.md) | 已確認 | 被擋時 brief 附上一版草稿，只改異議段落 |
 | 0030 | [單一 agent 對照：同一題快 6 倍、盲審沒有 high](0030-single-agent-baseline.md) | 已確認（n=1） | 推薦選項不能悄悄刪需求；GPT 恢復後用同模型重跑 |
+| 0031 | [BrandRadar 實測：盲審第一、成本約 5 倍；設計看主機、實作在容器](0031-brandradar-vscode-run.md) | 已確認（n=1） | 抽指令要測程式碼區塊；讀與跑的環境不同要告知決策者；對照結論 n≥3 |

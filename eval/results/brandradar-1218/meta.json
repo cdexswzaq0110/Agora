@@ -1,0 +1,15 @@
+{
+  "id": "brandradar-1218",
+  "date": "2026-12-18",
+  "agora": {"version": "0.11.0", "commit": "a341687", "client": "vscode-extension 0.11.0", "session": "s-1a28937d4874e254e", "lead": "claude", "reviewer": "codex", "isolation": "worktree+container"},
+  "task": "Solwen BrandRadar: 3 engines, <=50 queries per client, weekly, rerun failures in the same week",
+  "base_commit": "11b8dbb",
+  "runs": {
+    "agora": {"wall_s": 1178, "model_s": 1040, "calls": 9, "input_tokens": 3131455, "cached_input_tokens": 2740446, "output_tokens": 70707, "py_lines": 1031, "tests_passed": 37, "blind_high": 0, "blind_medium": 4, "blind_low": 4, "blind_score": 8.88, "windows": true},
+    "solo_claude": {"model": "claude-opus-5-5", "wall_s": 295, "turns": 14, "input_tokens": 561176, "cached_input_tokens": 515842, "output_tokens": 31043, "py_lines": 1299, "tests_passed": 48, "blind_high": 3, "blind_medium": 5, "blind_low": 4, "blind_score": 8.00, "windows": true},
+    "solo_codex": {"model": "gpt-6.3-astra (CLI default)", "wall_s": 140, "commands": 7, "input_tokens": 172054, "cached_input_tokens": 158249, "output_tokens": 5513, "py_lines": 322, "tests_passed": 7, "blind_high": 1, "blind_medium": 3, "blind_low": 3, "blind_score": 7.25, "windows": false}
+  },
+  "blind_review": {"model": "gpt-6.3-astra", "access": "read-only", "input_tokens": 285247, "output_tokens": 10382, "key": "A=solo_codex B=agora C=solo_claude"},
+  "human_interventions": ["prompt sent via /api/quick (VS Code is click-only for computer use)", "verify command python3 -m pytest -q given at approval"],
+  "fixes": "9c3d954"
+}
