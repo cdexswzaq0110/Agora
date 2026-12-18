@@ -393,6 +393,11 @@ mod tests {
         assert!(text.contains("/work/.venv\n"), "sys.prefix is the venv: {text}");
         assert!(text.contains("pytest"), "the image's pytest is visible: {text}");
         assert!(text.contains("/work/.venv/bin/pip"), "pip installs into the venv: {text}");
+        // The verify command goes through the real path, not a copy of its arguments: a login
+        // shell there once reset PATH and every verify said `python: not found` (lesson 0032).
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let v = crate::verify::run_verify_in("python -c 'import sys; print(sys.prefix)'", &dir, 1, std::time::Duration::from_secs(120), &cancel, Some(&c)).await;
+        assert!(v.ok && v.output_tail.contains("/work/.venv"), "verify sees the venv's python: {}", v.output_tail);
         remove_session_deps(c.deps.trim_start_matches(DEPS_PREFIX)).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
