@@ -1,15 +1,140 @@
 {
   "id": "brandradar-1218",
   "date": "2026-12-18",
-  "agora": {"version": "0.11.0", "commit": "a341687", "client": "vscode-extension 0.11.0", "session": "s-1a28937d4874e254e", "lead": "claude", "reviewer": "codex", "isolation": "worktree+container"},
+  "agora": {
+    "version": "0.11.0",
+    "commit": "a341687",
+    "client": "vscode-extension 0.11.0",
+    "session": "s-1a28937d4874e254e",
+    "lead": "claude",
+    "reviewer": "codex",
+    "isolation": "worktree+container"
+  },
   "task": "Solwen BrandRadar: 3 engines, <=50 queries per client, weekly, rerun failures in the same week",
   "base_commit": "11b8dbb",
   "runs": {
-    "agora": {"wall_s": 1178, "model_s": 1040, "calls": 9, "input_tokens": 3131455, "cached_input_tokens": 2740446, "output_tokens": 70707, "py_lines": 1031, "tests_passed": 37, "blind_high": 0, "blind_medium": 4, "blind_low": 4, "blind_score": 8.88, "windows": true},
-    "solo_claude": {"model": "claude-opus-5-5", "wall_s": 295, "turns": 14, "input_tokens": 561176, "cached_input_tokens": 515842, "output_tokens": 31043, "py_lines": 1299, "tests_passed": 48, "blind_high": 3, "blind_medium": 5, "blind_low": 4, "blind_score": 8.00, "windows": true},
-    "solo_codex": {"model": "gpt-6.3-astra (CLI default)", "wall_s": 140, "commands": 7, "input_tokens": 172054, "cached_input_tokens": 158249, "output_tokens": 5513, "py_lines": 322, "tests_passed": 7, "blind_high": 1, "blind_medium": 3, "blind_low": 3, "blind_score": 7.25, "windows": false}
+    "agora": {
+      "wall_s": 1178,
+      "model_s": 1040,
+      "calls": 9,
+      "input_tokens": 3131455,
+      "cached_input_tokens": 2740446,
+      "output_tokens": 70707,
+      "py_lines": 1031,
+      "tests_passed": 37,
+      "blind_high": 0,
+      "blind_medium": 4,
+      "blind_low": 4,
+      "blind_score": 8.88,
+      "windows": true
+    },
+    "solo_claude": {
+      "model": "claude-opus-5-5",
+      "wall_s": 295,
+      "turns": 14,
+      "input_tokens": 561176,
+      "cached_input_tokens": 515842,
+      "output_tokens": 31043,
+      "py_lines": 1299,
+      "tests_passed": 48,
+      "blind_high": 3,
+      "blind_medium": 5,
+      "blind_low": 4,
+      "blind_score": 8.0,
+      "windows": true
+    },
+    "solo_codex": {
+      "model": "gpt-6.3-astra (CLI default)",
+      "wall_s": 140,
+      "commands": 7,
+      "input_tokens": 172054,
+      "cached_input_tokens": 158249,
+      "output_tokens": 5513,
+      "py_lines": 322,
+      "tests_passed": 7,
+      "blind_high": 1,
+      "blind_medium": 3,
+      "blind_low": 3,
+      "blind_score": 7.25,
+      "windows": false
+    },
+    "agora_gpt_lead": {
+      "session": "s-1a2898734f5804b3e",
+      "lead": "gpt",
+      "reviewer": "claude",
+      "wall_s": 745,
+      "model_s": 653,
+      "calls": 5,
+      "input_tokens": 1714563,
+      "cached_input_tokens": 1517493,
+      "output_tokens": 52938,
+      "py_lines": 1051,
+      "tests_passed_host": 70,
+      "clean_container": "22 passed, 48 errors (pytest 7.2.1)",
+      "ac": "23/25",
+      "grade": "candidate",
+      "windows": true
+    }
   },
-  "blind_review": {"model": "gpt-6.3-astra", "access": "read-only", "input_tokens": 285247, "output_tokens": 10382, "key": "A=solo_codex B=agora C=solo_claude"},
-  "human_interventions": ["prompt sent via /api/quick (VS Code is click-only for computer use)", "verify command python3 -m pytest -q given at approval"],
-  "fixes": "9c3d954"
+  "blind_review": {
+    "model": "gpt-6.3-astra",
+    "access": "read-only",
+    "input_tokens": 285247,
+    "output_tokens": 10382,
+    "key": "A=solo_codex B=agora C=solo_claude"
+  },
+  "human_interventions": [
+    "prompt sent via /api/quick (VS Code is click-only for computer use)",
+    "verify command python3 -m pytest -q given at approval"
+  ],
+  "fixes": "9c3d954, 1f79c16",
+  "blind_review_4way": {
+    "folder": "blind4 (docs/agora and .gitignore excluded)",
+    "key": "W=agora_gpt_lead X=solo_claude Y=agora(claude lead) Z=solo_codex",
+    "claude": {
+      "model": "claude-opus-5-5",
+      "tool": "claude -p, Read/Glob/Grep only",
+      "duration_s": 235,
+      "output_tokens": 25666,
+      "scores_40": {
+        "W": 33,
+        "X": 34,
+        "Y": 30,
+        "Z": 19
+      },
+      "high": {
+        "W": 0,
+        "X": 0,
+        "Y": 0,
+        "Z": 1
+      },
+      "pick": "X"
+    },
+    "gpt": {
+      "model": "gpt-6.3-astra",
+      "tool": "codex exec -s read-only",
+      "input_tokens": 302254,
+      "cached_input_tokens": 259787,
+      "output_tokens": 12187,
+      "scores_40": {
+        "W": 33,
+        "X": 32,
+        "Y": 36,
+        "Z": 29.5
+      },
+      "high": {
+        "W": 1,
+        "X": 2,
+        "Y": 0,
+        "Z": 1
+      },
+      "pick": "Y"
+    },
+    "combined_80": {
+      "W": 66,
+      "X": 66,
+      "Y": 66,
+      "Z": 48.5
+    }
+  }
 }
