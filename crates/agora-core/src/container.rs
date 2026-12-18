@@ -103,7 +103,14 @@ impl Container {
         }
         a.push("--mount".into());
         a.push(mount_arg("volume", HOME_VOLUME, "/home/agora", false));
-        for x in ["-e", "HOME=/home/agora", "-w", &self.workdir, &self.image, program] {
+        // The session's own Python venv (made by `prepare_deps`) comes first on PATH: `python`,
+        // `pip install` and `python -m pytest` all use it, so an install by a builder is there
+        // for the verify run too (2026-12-18: the builder installed httpx into `.venv` and
+        // verify ran the system `python3` without it).
+        let venv = format!("{}/.venv", self.workdir);
+        let path = format!("PATH={venv}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+        let virtual_env = format!("VIRTUAL_ENV={venv}");
+        for x in ["-e", "HOME=/home/agora", "-e", &virtual_env, "-e", &path, "-w", &self.workdir, &self.image, program] {
             a.push(x.to_string());
         }
         a.extend(args.iter().cloned());
@@ -197,6 +204,17 @@ pub async fn prepare_deps(c: &Container) -> Result<()> {
     if !out.status.success() {
         bail!("無法準備依賴 volume：{}", String::from_utf8_lossy(&out.stderr).trim());
     }
+    // A venv at the path it is mounted at in every turn (its scripts carry that path), seeing
+    // the image's pytest. Made once per session; an existing one is kept.
+    let at = format!("{}/.venv", c.workdir);
+    let venv_here = mount_arg("volume", &format!("{}-venv", c.deps), &at, false);
+    let script = format!("test -x {at}/bin/python || python3 -m venv --system-site-packages {at}");
+    let out = docker_out(&["run", "--rm", "--label", LABEL, "--user", "10001:10001", "-e", "HOME=/tmp", "--mount", &venv_here, &c.image, "sh", "-c", &script], 120)
+        .await
+        .ok_or_else(|| anyhow!("無法建立 Python venv"))?;
+    if !out.status.success() {
+        bail!("無法建立 Python venv：{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
     Ok(())
 }
 
@@ -289,6 +307,7 @@ mod tests {
         assert!(s.contains("type=volume,source=agora-deps-s-1a2b-node,target=/work/app/node_modules"), "Linux installs go to a volume");
         assert!(s.contains("type=volume,source=agora-deps-s-1a2b-venv,target=/work/app/.venv"));
         assert!(s.contains("type=volume,source=agora-runner-home,target=/home/agora"), "its own login, not yours");
+        assert!(s.contains("-e VIRTUAL_ENV=/work/app/.venv -e PATH=/work/app/.venv/bin:"), "the session venv first on PATH: {s}");
         assert!(!s.contains(".claude") && !s.contains(".codex") && !s.contains("--env-file"), "your logins and environment never go in");
         assert!(!c.run_args("sh", &[], false).contains(&"-i".to_string()));
     }
@@ -336,7 +355,7 @@ mod tests {
         prepare_deps(&c).await.unwrap();
         let script = "set +e; echo new > made.txt; mkdir -p node_modules/pkg && echo linux > node_modules/pkg/x && echo deps-ok; \
                       echo hacked > .git/HEAD 2>/dev/null || echo git-ro; ls node_modules; id -u; \
-                      ls /home/agora/.claude/.credentials.json 2>/dev/null || echo no-host-login; env | grep -c -i api_key";
+                      env | grep -c -i api_key";
         let out = docker_out(&c.run_args("sh", &["-c".into(), script.into()], false).iter().map(String::as_str).collect::<Vec<_>>(), 120).await.unwrap();
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
         assert!(dir.join("made.txt").exists(), "the run may change the folder's files: {text}");
@@ -346,8 +365,34 @@ mod tests {
         assert!(text.contains("git-ro"), "{text}");
         assert_eq!(std::fs::read_to_string(dir.join(".git").join("HEAD")).unwrap(), "ref: refs/heads/main\n", ".git is read-only");
         assert!(text.contains("10001"), "not root: {text}");
-        assert!(text.contains("no-host-login") || !text.contains("credentials"), "your login is not mounted: {text}");
+        // The runner home has its own login once you sign in there (2026-12-09), so a credentials
+        // file inside is expected; that yours is never mounted is checked on the arguments in
+        // `the_container_sees_the_worktree_and_its_own_volumes_only`.
         assert!(text.trim_end().ends_with('0'), "no API key variables inside: {text}");
+        remove_session_deps(c.deps.trim_start_matches(DEPS_PREFIX)).await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Against a real Docker: `python`, `pip` and `python -m pytest` use the session's venv, so
+    /// what a builder installs is there for the verify run, and nothing lands in the shared
+    /// login home (2026-12-18 BrandRadar run: `pip install --user` went into agora-runner-home).
+    #[tokio::test]
+    #[ignore]
+    async fn real_docker_python_uses_the_session_venv() {
+        let total = check(RUNNER_IMAGE).await.expect("Docker and the runner image");
+        let dir = std::env::temp_dir().join(format!("agora-venv-{}", crate::model::random_hex(3)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let c = Container::new(RUNNER_IMAGE, &dir, &dir, &format!("s-test-{}", crate::model::random_hex(3)), memory_for(total));
+        prepare_deps(&c).await.unwrap();
+        prepare_deps(&c).await.unwrap(); // a second turn keeps the venv
+        let script = "set +e; command -v python; python -c 'import sys; print(sys.prefix)'; python -m pytest --version 2>&1 | head -1; \
+                      command -v pip; python -m pip install --quiet --no-index /nonexistent 2>/dev/null; python -m site --user-site";
+        let out = docker_out(&c.run_args("sh", &["-c".into(), script.into()], false).iter().map(String::as_str).collect::<Vec<_>>(), 120).await.unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(text.contains("/work/.venv/bin/python\n"), "python is the venv's: {text}");
+        assert!(text.contains("/work/.venv\n"), "sys.prefix is the venv: {text}");
+        assert!(text.contains("pytest"), "the image's pytest is visible: {text}");
+        assert!(text.contains("/work/.venv/bin/pip"), "pip installs into the venv: {text}");
         remove_session_deps(c.deps.trim_start_matches(DEPS_PREFIX)).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
