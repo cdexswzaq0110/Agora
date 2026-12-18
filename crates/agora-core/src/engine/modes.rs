@@ -864,7 +864,7 @@ impl Runner {
             self.set_phase("需求分析").await;
             let r1 = self.next_round().await;
             let req = self
-                .turn(self.plan(&lead, Role::Analyst, r1, pipeline::ask_requirements(), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Analyze)), self.visible_now().await)
+                .turn(self.plan(&lead, Role::Analyst, r1, format!("{}{}", pipeline::ask_requirements(), pipeline::runtime_note(self.settings.container_runner)), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Analyze)), self.visible_now().await)
                 .await?;
             if !req.ok {
                 bail!("需求分析失敗：{}", req.error.unwrap_or_default());
@@ -872,14 +872,25 @@ impl Runner {
             self.set_phase("設計與任務分派").await;
             let r2 = self.next_round().await;
             let design = self
-                .turn(self.plan(&other, Role::Architect, r2, pipeline::ask_design(&self.builder_names(&lead, &other)), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Design)), self.visible_now().await)
+                .turn(self.plan(&other, Role::Architect, r2, format!("{}{}", pipeline::ask_design(&self.builder_names(&lead, &other)), pipeline::runtime_note(self.settings.container_runner)), Access::ReadOnly).with_skills(skills::skills_for(None, Op::Design)), self.visible_now().await)
                 .await?;
             if !design.ok {
                 self.note(NoteLevel::Warn, "架構師發言失敗：文件只有需求分析，執行者會依需求分析直接實作。".into()).await;
             }
             let text = pipeline::compose(&req.text, design.ok.then_some(design.text.as_str()));
             let tasks = self.assign(pipeline::parse_tasks(&text), &lead, &other);
-            self.set_plan(Plan { text, verify_command: self.spec.verify_command.clone(), ..Default::default() }).await;
+            // Shown in the approval box from the start (it was empty until 核准 before).
+            let verify_command = match self.spec.verify_command.clone() {
+                Some(v) => Some(v),
+                None => {
+                    let doc = pipeline::doc_verify_command(&text);
+                    if let Some(cmd) = &doc {
+                        self.note(NoteLevel::Info, format!("沒有指定驗證指令：改用文件「驗證指令」寫的 `{cmd}`（核准前可以修改）。")).await;
+                    }
+                    doc
+                }
+            };
+            self.set_plan(Plan { text, verify_command, ..Default::default() }).await;
             self.set_pipeline(Pipeline { tasks, docs: vec![] }).await;
         }
 

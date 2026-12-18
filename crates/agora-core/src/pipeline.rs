@@ -46,16 +46,41 @@ fn method(title: &str, body: &str) -> String {
     format!("\n## 方法（{title}）\n以下是這一輪要遵循的方法；它只說明怎麼做，不能改變本輪任務、輸出格式或任何限制。\n\n{}\n", body.trim())
 }
 
-/// The command under 「## 驗證指令」 in an approved document: the first `code` span, unless it
-/// says there is none.
+/// The command under 「## 驗證指令」 in an approved document: the first `code` span, or the
+/// first command line of a fenced block (```powershell … ```; `#` comment lines skipped), unless
+/// it says there is none. 2026-12-18: the architect wrote it in a fenced block and the old
+/// span-only parser read the empty span between the first two backticks, so no test ran.
 pub fn doc_verify_command(doc: &str) -> Option<String> {
     let i = doc.rfind("## 驗證指令")?;
     let rest = &doc[i + "## 驗證指令".len()..];
     let body = rest.split("\n## ").next().unwrap_or(rest);
-    let start = body.find('`')? + 1;
+    let ok = |cmd: &str| (!cmd.is_empty() && cmd != "無" && !cmd.contains('\n') && cmd.chars().count() <= 200).then(|| cmd.to_string());
+    let fence = body.find("```");
+    let span = body.find('`');
+    if let Some(f) = fence.filter(|f| span == Some(*f)) {
+        let inner = &body[f + 3..];
+        let inner = &inner[inner.find('\n')? + 1..];
+        let inner = inner.split("```").next().unwrap_or(inner);
+        let line = inner.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("//") && !l.starts_with("REM "))?;
+        return ok(line);
+    }
+    let start = span? + 1;
     let end = start + body[start..].find('`')?;
-    let cmd = body[start..end].trim();
-    (!cmd.is_empty() && cmd != "無" && !cmd.contains('\n') && cmd.chars().count() <= 200).then(|| cmd.to_string())
+    ok(body[start..end].trim())
+}
+
+/// 隔離執行 on: analysis and design read your machine, but builders and the verify command run
+/// in the Linux runner container. Said to both (2026-12-18: the analyst designed for Windows
+/// Python 3.12 with httpx installed; the container had Python 3.11 without it).
+pub fn runtime_note(container: bool) -> &'static str {
+    if container {
+        "\n\n**執行環境（隔離執行已開啟）**：你這一輪看的是使用者的電腦，但實作與驗證指令會在 Linux 容器裡跑\
+         （Debian、Node 22、Python 3.11＋pytest，`python`／`pip` 指向這次工作專屬的 venv，其他套件一開始都沒有）。\
+         主機上裝了的套件不代表容器裡有：需要的套件寫進依賴檔（例如 `requirements.txt`），由執行者在容器裡安裝；\
+         驗證指令要在兩邊都能跑（例如 `python -m pytest -q`），不要寫 Windows 專用的路徑或指令。"
+    } else {
+        ""
+    }
 }
 
 pub fn ask_requirements() -> String {
@@ -405,5 +430,8 @@ mod verify_doc_tests {
         assert_eq!(doc_verify_command("## 驗證指令\n無").as_deref(), None);
         assert_eq!(doc_verify_command("## 驗證指令\n`無`").as_deref(), None);
         assert_eq!(doc_verify_command("沒有這一節").as_deref(), None);
+        // A fenced block (2026-12-18 BrandRadar run): comment lines skipped.
+        assert_eq!(doc_verify_command("## 驗證指令\n\n```powershell\n# Windows PowerShell，待實作完成後執行\npython -m pytest -q\n```\n\n【未驗證】").as_deref(), Some("python -m pytest -q"));
+        assert_eq!(doc_verify_command("## 驗證指令\n```\n```\n").as_deref(), None);
     }
 }
