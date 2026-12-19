@@ -180,10 +180,13 @@ pub async fn serve(state: AppState, listener: tokio::net::TcpListener) -> anyhow
 pub fn spawn_background(engine: Arc<Engine>) {
     agora_core::scheduler::spawn(engine.clone());
     // 隔離執行: containers a closed Agora left running, dependency volumes of finished sessions.
-    let e = engine.clone();
-    tokio::spawn(async move {
-        let _ = e.runner_housekeeping().await;
-    });
+    // A disposable demo server does not own a concurrently running desktop's containers.
+    if !engine.providers().iter().any(|p| p.is_mock()) {
+        let e = engine.clone();
+        tokio::spawn(async move {
+            let _ = e.runner_housekeeping().await;
+        });
+    }
     tokio::spawn(async move {
         engine.refresh_health().await;
         engine.refresh_quotas().await;
@@ -405,6 +408,7 @@ async fn whoami(State(st): State<AppState>, axum::Extension(c): axum::Extension<
         "version": agora_core::VERSION,
         "demo": st.engine.providers().iter().any(|p| p.is_mock()),
         "gpt_harness": 1,
+        "team_docker_required": true,
         "harness_leads": ["gpt", "claude"],
         "extensions": local_extensions(),
     }))

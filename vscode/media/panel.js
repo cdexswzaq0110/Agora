@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const vscode = acquireVsCodeApi();
+  window.agoraWorkbench(vscode);
   const app = document.getElementById('app');
   const saved = vscode.getState() || {};
   let state = null;
@@ -20,17 +21,16 @@
   app.innerHTML = `
     <div id="server"></div>
     <section class="card" id="composer">
-      <div class="row between"><b>新專案</b><span class="muted small" id="folderBox"></span></div>
+      <div class="row between"><b>小修改</b><span class="muted small" id="folderBox"></span></div>
       <textarea id="task" rows="4" placeholder="要做什麼、做完長什麼樣？例：修好空白密碼時登入頁的錯誤，並補上測試（Ctrl+Enter＝小修改）"></textarea>
       <label class="small muted" for="verify">驗證指令</label>
       <input id="verify" type="text" spellcheck="false" autocomplete="off" placeholder="偵測中…">
       <p class="small muted" id="who"></p>
-      <label class="small check"><input id="gate" type="checkbox" checked> 核准後才實作（建議）</label>
+      <input id="gate" type="checkbox" checked hidden>
       <div class="row wrap">
-        <button id="deliver" class="primary" type="button">交給 Agent 團隊</button>
-        <button id="fast" type="button">小修改</button>
+        <button id="fast" class="primary" type="button">執行小修改</button>
       </div>
-      <p class="small muted" id="desc">交給 Agent 團隊：需求分析 → 切片設計 → 你核准 → 每片實作並測試 → 逐條驗收。小修改：很小、很明確的改動，直接實作 → 測試 → 審查，不停下來。</p>
+      <p class="small muted" id="desc">單次實作、測試、審查。多階段專案請切回團隊工作台。</p>
     </section>
     <div id="flash" class="flash" hidden></div>
     <section id="file"></section>
@@ -43,7 +43,6 @@
   task.addEventListener('input', () => { draft = task.value; keep(); });
   task.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); start('fast'); } });
   verify.addEventListener('input', () => { verifyTouched = true; });
-  $('#deliver').addEventListener('click', () => start('deliver'));
   $('#fast').addEventListener('click', () => start('fast'));
 
   function start(preset) {
@@ -61,7 +60,6 @@
 
   function setButtons() {
     const up = state && state.server.state === 'up' && state.folder;
-    $('#deliver').disabled = busy || !up;
     $('#fast').disabled = busy || !up;
   }
 
@@ -290,6 +288,7 @@
       keep();
       verifyTouched = false;
     } else if (m.type === 'prefill') {
+      document.body.classList.add('quick-mode');
       task.value = m.text + (task.value ? '\n' + task.value : '');
       draft = task.value;
       keep();

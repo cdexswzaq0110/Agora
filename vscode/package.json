@@ -1,8 +1,8 @@
 {
   "name": "agora-vscode",
   "displayName": "Agora Agent",
-  "description": "GPT 主責、Claude 審查。從 PM 訪談到驗收與維運，使用 CLI 訂閱，保留舊版交辦流程。",
-  "version": "0.11.0",
+  "description": "團隊工作台可選 GPT 或 Claude 主責，由另一家審查。從 PM 訪談到驗收維運，使用 CLI 訂閱。",
+  "version": "0.12.0",
   "publisher": "cdexswzaq0110",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/cdexswzaq0110/Agora" },
@@ -19,14 +19,14 @@
     },
     "views": {
       "agora": [
-        { "type": "webview", "id": "agora.panel", "name": "交辦給 Agent" }
+        { "type": "webview", "id": "agora.panel", "name": "團隊工作台" }
       ]
     },
     "commands": [
-      { "command": "agora.team", "title": "雙模型團隊 · 開始或接續", "category": "Agora" },
-      { "command": "agora.teamAsk", "title": "雙模型團隊 · 唯讀旁問", "category": "Agora" },
-      { "command": "agora.teamStop", "title": "雙模型團隊 · 停止本輪", "category": "Agora" },
-      { "command": "agora.teamPM", "title": "雙模型團隊 · PM 驗收摘要", "category": "Agora" },
+      { "command": "agora.team", "title": "團隊工作台 · 開始或接續", "category": "Agora" },
+      { "command": "agora.teamAsk", "title": "團隊工作台 · 唯讀旁問", "category": "Agora" },
+      { "command": "agora.teamStop", "title": "團隊工作台 · 停止本輪", "category": "Agora" },
+      { "command": "agora.teamPM", "title": "團隊工作台 · PM 驗收摘要", "category": "Agora" },
       { "command": "agora.focus", "title": "開啟面板", "category": "Agora" },
       { "command": "agora.delegateSelection", "title": "把選取的程式碼交辦給 Agent…", "category": "Agora" },
       { "command": "agora.reportSelection", "title": "回報這段程式的問題…", "category": "Agora" },

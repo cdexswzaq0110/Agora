@@ -107,7 +107,7 @@ class Controller {
         return false;
       }
       const moved = base !== url ? `使用備用連接埠 ${FALLBACK_PORT}` : '';
-      this.server = { state: 'up', version: who.version, message: [who.demo ? '示範模式（模擬模型）' : '', moved].filter(Boolean).join('・') };
+      this.server = { state: 'up', version: who.version, demo:who.demo, message: [who.demo ? '示範模式（模擬模型）' : '', moved].filter(Boolean).join('・') };
       return true;
     }
     this.client = new AgoraClient(url);
@@ -427,18 +427,23 @@ class Controller {
     view.webview.options = { enableScripts: true, localResourceRoots: [media] };
     view.webview.html = this.html(view.webview, media);
     view.webview.onDidReceiveMessage((m) => this.onMessage(m).catch((e) => this.flash(e.message, true)));
-    view.onDidChangeVisibility(() => { if (view.visible) this.refresh(); });
-    view.onDidDispose(() => { this.view = null; });
+    view.onDidChangeVisibility(() => { this.board.visibility(view.visible); if (view.visible) this.refresh(); });
+    view.onDidDispose(() => { this.board.visibility(false); this.view = null; });
   }
 
   html(webview, media) {
     const n = nonce();
     const css = webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.css'));
     const js = webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.js'));
+    const resource=file=>webview.asWebviewUri(vscode.Uri.joinPath(media,file));
     return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${n}'; img-src ${webview.cspSource} data:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${n}'; img-src ${webview.cspSource} data:;">
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${css}"><title>Agora</title></head>
-<body><div id="app"><p class="muted">載入中…</p></div><script nonce="${n}" src="${js}"></script></body></html>`;
+<link rel="stylesheet" href="${resource('workbench.css')}">
+<body><main id="workbench"></main><div id="app"><p class="muted">載入中…</p></div>
+<script nonce="${n}" src="${resource('mermaid.min.js')}"></script>
+<script nonce="${n}" src="${resource('workbench.js')}"></script>
+<script nonce="${n}" src="${js}"></script></body></html>`;
   }
 
   post(msg) {
@@ -502,7 +507,11 @@ class Controller {
   async onMessage(m) {
     const a = this.active;
     switch (m.type) {
+      case 'team':
+        return this.board.handle(m);
       case 'ready':
+        this.board.visibility(true);
+        return this.refresh();
       case 'refresh':
         return this.refresh();
       case 'startServer':

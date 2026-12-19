@@ -61,6 +61,8 @@ export function loadExtension({ base, folder, isolate = true, settings: extra = 
   const Module = require('module');
   const load = Module._load;
   Module._load = function (req, ...rest) { return req === 'vscode' ? stub : load.call(this, req, ...rest); };
+  delete require.cache[require.resolve('../lib/team-view.js')];
+  delete require.cache[require.resolve('../extension.js')];
   const ext = require('../extension.js');
   const store = new Map();
   ext.activate({ subscriptions: [], extensionUri: {}, workspaceState: { get: (k) => store.get(k), update: async (k, v) => store.set(k, v) } });
