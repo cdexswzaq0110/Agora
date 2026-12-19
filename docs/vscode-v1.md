@@ -1,6 +1,12 @@
-# Agora V1 · from idea to engineering acceptance
+# Agora Team Workbench
 
-V1 has two leads. When GPT leads, Claude reviews; when Claude leads, GPT reviews. The lead interviews, plans, implements and revises; the other family independently reviews the core design documents and the code. Model tiers and escalation rules are in the [README](../README.md#two-leads-three-model-tiers). You make the decisions, choose the verification command and apply the final change. The older desktop and sidebar "Hand to the Agent team" flow keeps its original roles.
+## Team Workbench 0.12.0
+
+1. Install `agora-vscode-0.12.0.vsix` and start the matching desktop app. Open the target folder and press `Ctrl+Alt+A` or run **Agora: 團隊工作台 · 開始或接續**. With the repository skills installed you can also type `/start` in Claude Code or `$start` in Codex. Native chats keep their explicit approval rules.
+2. Enter an idea or `@` followed by a full document path. Choose the lead. The other provider reviews each stage in a new panel run. Reuse the run name to resume, or choose a new name to change leads. Expand the timeline for model, time and token usage. Select a stage to see its handoff, rendered Mermaid diagram, original Markdown and prior revisions. Switch to PM for the summary.
+3. Review options and tradeoffs. The 60-second default applies only when an ordinary question displays a countdown. Click the countdown or edit an answer to pause. Document sign-off, commands, apply and discard require explicit action. High-severity objections block approval. Adopt the proposed fix to start another review. Architect offers language, framework, storage, HTTP and test choices.
+4. Ask about progress locally or start a read-only side question. Send feedback for a role’s next draft, or stop and revise to interrupt work immediately. Reopening a stage invalidates downstream revisions while preserving history. Name a new output and describe its purpose to add a deliverable. Reopen Architect to switch languages.
+5. Commit the intended baseline and confirm the verification command. Real implementation and verification require a git worktree and Docker. Inspect the workspace, source files and diff before applying or discarding. Use the separate small-change tab for short edits. Subscription CLIs only.
 
 ## First use
 
@@ -64,17 +70,6 @@ Enter a one-line idea or `@D:\Projects\shop\requirements.md`. Requirements are l
 | `/apply` | After the final approval and with an unchanged diff, apply the change to the working folder (may stage in Git, never pushes) |
 
 Reopen the same folder and run name to resume. Use one interface per run at a time. If work was still running when you closed it, check the session record on the server, then `/pause` the old turn and `/next` to retry. Start a new run name after a run has been applied. Numbered Markdown files are the basis of approval; change them through commands, because direct edits trigger the hash check.
-
-### VS Code menu
-
-Install `agora-vscode-0.11.0.vsix` with "Extensions: Install from VSIX" (after a source build it is in `target`). Start the local server, then open **the project you are developing**. From the template root:
-
-```powershell
-# Windows PowerShell
-.\target\debug\agora-server.exe --port 4717 --data .agora-data
-```
-
-Press Ctrl+Shift+P and choose the Agora start-or-resume command (menu labels are currently in Traditional Chinese), confirm the mode, then read each draft. Markdown preview shows diagrams when the editor supports Mermaid; otherwise it shows the source. A star marks the recommendation; choosing an option approves it. Esc keeps the draft, and reopening the same run name continues it. The command palette also has read-only side questions, stop current turn and the PM acceptance summary. For a demo inside the extension, start the server in a throwaway project with `--demo` and a throwaway `--data`, on the port set in `agora.serverUrl`.
 
 ## Who decides what
 

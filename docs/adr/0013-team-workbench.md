@@ -1,0 +1,3 @@
+# 0013 Reuse the harness in the VS Code workbench
+
+The former handoff button hid intermediate documents and made it easy to select the wrong workflow. The extension host owns state, approval version checks, file access and timers. The Webview presents snapshots and sends actions. It renders diagrams using a local Mermaid bundle. New panel runs spend more subscription turns to review every stage. Existing native runs keep their review scope. Wait for cancellation before invalidating revisions. Reopening a stage cannot undo external side effects.

@@ -1,47 +1,14 @@
 # Agora Agent (VS Code extension)
 
-Agora Agent turns Claude Code and OpenAI Codex CLI into one reviewed software team inside VS Code. It runs on your own CLI subscriptions, never a paid API key.
+## Team Workbench 0.12.0
 
-**V1 entry point.** Press Ctrl+Shift+P and pick "Agora: GPT 團隊 · 開始或接續" (GPT team · start or continue). In this mode GPT leads and Claude reviews. It needs a server new enough to support `gpt_harness`.
+1. Install `agora-vscode-0.12.0.vsix` and start the matching desktop app. Open the target folder and press `Ctrl+Alt+A` or run **Agora: 團隊工作台 · 開始或接續**. With the repository skills installed you can also type `/start` in Claude Code or `$start` in Codex. Native chats keep their explicit approval rules.
+2. Enter an idea or `@` followed by a full document path. Choose the lead. The other provider reviews each stage in a new panel run. Reuse the run name to resume, or choose a new name to change leads. Expand the timeline for model, time and token usage. Select a stage to see its handoff, rendered Mermaid diagram, original Markdown and prior revisions. Switch to PM for the summary.
+3. Review options and tradeoffs. The 60-second default applies only when an ordinary question displays a countdown. Click the countdown or edit an answer to pause. Document sign-off, commands, apply and discard require explicit action. High-severity objections block approval. Adopt the proposed fix to start another review. Architect offers language, framework, storage, HTTP and test choices.
+4. Ask about progress locally or start a read-only side question. Send feedback for a role’s next draft, or stop and revise to interrupt work immediately. Reopening a stage invalidates downstream revisions while preserving history. Name a new output and describe its purpose to add a deliverable. Reopen Architect to switch languages.
+5. Commit the intended baseline and confirm the verification command. Real implementation and verification require a git worktree and Docker. Inspect the workspace, source files and diff before applying or discarding. Use the separate small-change tab for short edits. Subscription CLIs only.
 
-Other commands are "唯讀旁問" (read-only side question), "停止本輪" (stop this round) and "PM 驗收摘要" (PM acceptance summary). Menu labels are still in Traditional Chinese. See the [full manual](../docs/vscode-v1.md). The buttons described below keep the earlier flow.
-
-Hand coding work to Agora from inside VS Code:
-
-- **Claude Code implements and Codex reviews.** The work happens in an isolated git worktree and runs your project's own tests.
-- **You check the change in the VS Code diff editor**, then press "Apply".
-- **Only your CLI subscription quota is used**, and Agora never commits for you.
-
-## Two buttons (0.9)
-
-| Button | Flow | Does it stop for you? |
-|---|---|---|
-| **Hand to the agent team** (project) | Requirements analysis → vertical-slice design → **your approval** → implement each slice and run tests → check every acceptance criterion | By default it stops when the documents are ready. Untick "approve before implementing" to run fully automatically (server 0.9.0+). |
-| **Small change** | Builder implements → tests run → the other model family reviews, with at most one revision | No. You decide whether to apply the result. |
-
-The verification command is detected per project:
-
-| Project file | Command |
-|---|---|
-| `Cargo.toml` | `cargo test` |
-| `scripts.test` in `package.json` | `npm test` / `pnpm test` / `yarn test` |
-| Python project | `pytest` |
-| `go.mod` | `go test ./...` |
-
-You can edit the command in the panel. An empty command means no verification, and conclusions are then capped at "inferred".
-
-## Usage
-
-1. Click the **Agora** icon in the activity bar, or press `Ctrl+Alt+A`.
-2. Describe what to build and what done looks like, then press "Hand to the agent team" or "Small change". `Ctrl+Enter` sends it as a small change.
-3. The panel streams every turn, verification result and review verdict.
-   - A project notifies you when the requirements analysis and the design documents are ready. The documents open in the editor and can be edited.
-   - Approve, request a revision or keep the documents only, all from the panel.
-4. When it finishes, click a changed file to compare "current ↔ agent version" in the VS Code diff editor.
-   - "Apply to folder" turns the changes into uncommitted, staged edits.
-   - "Discard" drops them.
-
-You can also select code in the editor, right-click and choose "Agora：把選取的程式碼交辦給 Agent…" (hand the selected code to the agent). The file and line numbers go into the task.
+[Full guide](../docs/vscode-v1.md) · [Screenshot](../docs/images/workbench-role.png)
 
 ## This file (0.8.1, server 0.8.0+)
 
@@ -84,7 +51,7 @@ One-click hand-off needs server **0.7.0 or newer**; the panel tells you when the
 
 ```bash
 uv run --locked scripts/package_vscode.py                  # → target/agora-vscode-<version>.vsix (standard library only)
-code --install-extension target/agora-vscode-0.11.0.vsix
+code --install-extension target/agora-vscode-0.12.0.vsix
 # End-to-end tests in demo mode (mock models, no quota used)
 cargo run -p agora-server -- --demo --port 4799 --data <scratch folder>
 node vscode/test/e2e.mjs http://127.0.0.1:4799 <a git repository folder>

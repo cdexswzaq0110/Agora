@@ -37,6 +37,20 @@ Agora is a **coding-agent harness**, not another agent. The workflow around the 
 | Platform verified | Windows 10/11 |
 | License | MIT |
 
+## Team Workbench 0.12.0
+
+1. Install `agora-vscode-0.12.0.vsix` and start the matching desktop app. Open the target folder and press `Ctrl+Alt+A` or run **Agora: 團隊工作台 · 開始或接續**. With the repository skills installed you can also type `/start` in Claude Code or `$start` in Codex. Native chats keep their explicit approval rules.
+2. Enter an idea or `@` followed by a full document path. Choose the lead. The other provider reviews each stage in a new panel run. Reuse the run name to resume, or choose a new name to change leads. Expand the timeline for model, time and token usage. Select a stage to see its handoff, rendered Mermaid diagram, original Markdown and prior revisions. Switch to PM for the summary.
+3. Review options and tradeoffs. The 60-second default applies only when an ordinary question displays a countdown. Click the countdown or edit an answer to pause. Document sign-off, commands, apply and discard require explicit action. High-severity objections block approval. Adopt the proposed fix to start another review. Architect offers language, framework, storage, HTTP and test choices.
+4. Ask about progress locally or start a read-only side question. Send feedback for a role’s next draft, or stop and revise to interrupt work immediately. Reopening a stage invalidates downstream revisions while preserving history. Name a new output and describe its purpose to add a deliverable. Reopen Architect to switch languages.
+5. Commit the intended baseline and confirm the verification command. Real implementation and verification require a git worktree and Docker. Inspect the workspace, source files and diff before applying or discarding. Use the separate small-change tab for short edits. Subscription CLIs only.
+
+| Role handoff and conversation | Stack choices |
+|---|---|
+| ![PM and Mermaid](docs/images/workbench-role.png) | ![Stack choices](docs/images/workbench-choices.png) |
+
+Captured from the Webview component against the demo server with simulated metrics. [Verification record](docs/devlog/2026-12-19-workbench.md)
+
 ## Quick start
 
 ### VS Code (recommended)
@@ -156,7 +170,7 @@ flowchart TB
 | Server | `crates/agora-server` | HTTP API, SSE events, pairing and trust, embedded front end, MCP server |
 | Engine | `crates/agora-core` | All workflow rules, independent of any UI |
 | Providers | `crates/agora-core/src/provider` | Starting CLIs, parsing streams, paid-API guard, quota reading |
-| V1 harness | `vscode/lib/harness.js`, `vscode/lib/roles.json` | 11 roles, model routing, cross-review, rollback |
+| Team Workbench harness | `vscode/lib/harness.js`, `vscode/lib/roles.json` | 11 roles, model routing, cross-review, rollback |
 
 ### Integrated tools
 
@@ -280,7 +294,7 @@ claude mcp add agora -- "C:\path\to\agora-mcp.exe"
 
 | Topic | Where |
 |---|---|
-| VS Code V1 manual | [docs/vscode-v1.md](docs/vscode-v1.md) |
+| Team Workbench manual | [docs/vscode-v1.md](docs/vscode-v1.md) |
 | Tools and measurements | [docs/v1-tools.md](docs/v1-tools.md) |
 | Version history | [docs/CHANGELOG.md](docs/CHANGELOG.md) |
 | Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) |
