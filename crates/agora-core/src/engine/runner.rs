@@ -494,10 +494,18 @@ impl Runner {
     /// 隔離執行: the container for this session's worktree, `None` when the setting is off or
     /// nothing was written yet; `Err` says why it cannot run (Docker off, image not built).
     async fn container(&self) -> std::result::Result<Option<crate::container::Container>, String> {
-        if !self.settings.container_runner {
+        // Live team writes and verification always share the same container policy.
+        // Only an entirely simulated team may run offline without a Docker daemon.
+        let live_team = crate::team::is_v1_harness(self.spec.template.as_deref())
+            && !self.spec.participants.iter().all(|p| self.engine.provider(&p.provider).is_some_and(|p| p.is_mock()));
+        if !self.settings.container_runner && !live_team {
             return Ok(None);
         }
-        let Some(ws) = self.ctl.record.lock().await.workspace.clone() else { return Ok(None) };
+        let workspace = self.ctl.record.lock().await.workspace.clone();
+        if live_team && !matches!(workspace.as_ref().map(|w| &w.kind), Some(WorkspaceKind::Worktree)) {
+            return Err("團隊實作及驗證需要獨立 worktree".into());
+        }
+        let Some(ws) = workspace else { return Ok(None) };
         let total = crate::container::check(crate::container::RUNNER_IMAGE).await.map_err(|e| format!("{e:#}"))?;
         let mount = PathBuf::from(ws.root.clone().unwrap_or_else(|| ws.path.clone()));
         let c = crate::container::Container::new(crate::container::RUNNER_IMAGE, &mount, &self.cwd(), &self.session_id, crate::container::memory_for(total));

@@ -179,6 +179,10 @@ impl MockProvider {
             let roles: Vec<serde_json::Value> = serde_json::from_str(crate::team::V1_ROLES).unwrap();
             if let Some(role) = roles.iter().find(|r| r["id"] == id) {
                 let mut outputs = role["outputs"].clone();
+                if let Some(spec) = prompt.lines().filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+                    .find(|r| r["id"] == id && r["outputs"].is_object()) {
+                    outputs = spec["outputs"].clone();
+                }
                 for (name, value) in outputs.as_object_mut().unwrap() {
                     *value = format!("模擬 {name}：訂單取消逾時後先查原單狀態，已取消不可重複退款。待人工驗收。").into();
                 }
@@ -230,6 +234,15 @@ paths:
                     "options": ["查原單｜避免重複退款｜多一次查詢", "交人工對帳｜不重送｜較慢"],
                     "recommend": 1, "why": "原單狀態可查且不需要再次發起退款。", "blocked": false
                 });
+                if id == "arch" {
+                    answer["stack"] = serde_json::json!({
+                        "language":["TypeScript","JavaScript","用型別檢查狀態轉移"],
+                        "framework":["Fastify","Express","用結構驗證請求"],
+                        "storage":["PostgreSQL","SQLite","交易與唯一鍵保護退款"],
+                        "http":["REST","GraphQL","查詢狀態可獨立重試"],
+                        "testing":["Vitest","node:test","可模擬逾時與計時器"]
+                    });
+                }
                 if id == "sd" {
                     answer["budget"] = serde_json::json!({
                         "operation":"查原單", "deadlineMs":2000, "timeoutMs":800, "backoffMs":[200]
@@ -413,7 +426,13 @@ impl Provider for MockProvider {
     }
 
     async fn run(&self, req: TurnRequest, sink: Sink) -> TurnOutput {
-        let n = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
+        // A workbench demo already has its own 36-turn budget. Don't exhaust the
+        // separate simulated account by reviewing all 11 drafts during a walkthrough.
+        let n = if req.prompt.contains("[agora-workbench-demo]") {
+            self.calls.load(Ordering::SeqCst)
+        } else {
+            self.calls.fetch_add(1, Ordering::SeqCst) + 1
+        };
         if req.prompt.contains("[mock:fail]") {
             return TurnOutput::fail("模擬失敗");
         }

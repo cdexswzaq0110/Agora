@@ -26,7 +26,7 @@ await until(() => opened.length > 0, 'the document tab');
 assert.ok(shown.some((m) => m.includes('等你核准')), 'a notification asked for approval');
 const doc = opened[opened.length - 1];
 assert.ok(doc.getText().includes('## 需求分析'));
-doc.text = doc.getText().replace('### 驗收標準\n', '### 驗收標準\n0. 匯出的檔案名稱包含日期\n');
+doc.text = doc.getText().replace('### 驗收標準\n', '### 驗收標準\n0. 匯出的檔案名稱包含日期（驗證：以固定日期匯出並比對檔名）\n');
 await provider.onMessage({ type: 'decide', action: 'approve', verify: 'echo ok' });
 
 const settled = () => { const x = lastState().active; return x.status === 'done' && x.files && x.acceptance && x.acceptance.every((c) => c.mark !== '…') && x.acceptance.every((c) => c.mark === '✅'); };

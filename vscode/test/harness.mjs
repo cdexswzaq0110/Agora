@@ -161,13 +161,14 @@ try {
     assert.equal(r.review.status,'blocked','severity is case-insensitive');
     r=await review(JSON.stringify({objections:[one('urgent')]}));
     assert.equal(r.review.status,'failed','an unknown severity fails the review instead of becoming medium');
-    // A high objection without quoted evidence cannot block; it is kept as medium and marked.
+    // An unsupported high objection still needs clarification and may not be approved.
     r=await review(JSON.stringify({objections:[{severity:'high',output:'ERD',claim:'可能有競態'}]}));
-    assert.deepEqual([r.review.status,r.review.objections[0].severity],['passed','medium']);
+    assert.deepEqual([r.review.status,r.review.objections[0].severity,r.blocked],['blocked','high',true]);
     assert.match(r.review.objections[0].claim,/缺依據/);
     let asked='';
     stub.call=async(label,prompt)=>{asked=prompt;return {turns:[{text:'{"objections":[]}'}]};};
-    await stub.crossReview({outputs:{},summary:'s',diagram:'sequenceDiagram\n A->>B: refund'});
+    await stub.crossReview({outputs:{},summary:'s',diagram:'sequenceDiagram\n A->>B: refund',budget:null,noBudgetReason:'純本機不使用網路'});
+    assert.match(asked,/"budget":null,"noBudgetReason":"純本機不使用網路"/);
     assert.match(asked,/逐字引用/,'the reviewer gets the severity rubric');
     assert.match(asked,/A->>B: refund/,'the reviewer sees the top-level diagram');
     assert.doesNotMatch(asked,/上輪高嚴重度異議/,'a first draft has no prior objections');
@@ -271,12 +272,19 @@ try {
     await run.draft();
     assert.ok(await question);
     assert.equal(run.state.approved.length,0);
-    const ui=loadExtension({base:api.base,folder,answers:{input:['viewtest','訂單取消逾時'],quickPick:['全程模擬','★ 查原單｜避免重複退款｜多一次查詢']}});
+    const ui=loadExtension({base:api.base,folder});
     await ui.stub.commands.executeCommand('agora.team');
+    const team=payload=>ui.provider.onMessage({type:'team',...payload});
+    await team({action:'start',name:'viewtest',idea:'訂單取消逾時',demo:true,lead:'gpt'});
+    const board=ui.provider.board;
+    assert.equal(board.run.state.draft.id,'pm',board.error);
+    await team({action:'approve',file:board.run.state.draft.file,choice:1});
     await ui.stub.commands.executeCommand('agora.teamPM');
-    assert.match(ui.opened.at(-1).text,/2-plan\.md/);
-    assert.match(ui.opened.at(-1).text,/查原單/);
-    console.log('PASS · concurrent side question, extension PM interview, decision picker and PM summary');
+    assert.equal(ui.posted.at(-1).action,'pm');
+    assert.match(board.run.summary(),/2-plan\.md/);
+    assert.match(board.run.summary(),/查原單/);
+    board.clear();
+    console.log('PASS · concurrent side question, workbench PM interview, decision card and PM summary');
     continue;
   }
   await run.draft();
